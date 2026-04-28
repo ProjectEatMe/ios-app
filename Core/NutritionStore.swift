@@ -109,6 +109,11 @@ final class NutritionStore: ObservableObject {
         recalculateTotals()
     }
 
+    func deleteMeal(id: Meal.ID) {
+        meals.removeAll { $0.id == id }
+        recalculateTotals()
+    }
+
     private func resolvedTitle(from analysis: MealAnalysis) -> String {
         let trimmedMealTitle = analysis.mealTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmedMealTitle.isEmpty == false {

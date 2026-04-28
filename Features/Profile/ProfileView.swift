@@ -1,281 +1,334 @@
 import SwiftUI
 
-private struct ProfileDetail: Identifiable {
-    let id = UUID()
-    let title: String
-    let value: String
-    let systemImage: String
-    let showsChevron: Bool
-}
-
-private struct PreferenceLink: Identifiable {
-    let id = UUID()
-    let title: String
-    let value: String?
-    let systemImage: String
-}
-
 struct ProfileView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @State private var notificationsEnabled = true
 
-    private let personalInfo = [
-        ProfileDetail(title: "Name", value: "Alex", systemImage: "person", showsChevron: false),
-        ProfileDetail(title: "Age", value: "28", systemImage: "calendar", showsChevron: false),
-        ProfileDetail(title: "Weight", value: "72 kg", systemImage: "scalemass", showsChevron: false),
-        ProfileDetail(title: "Height", value: "175 cm", systemImage: "ruler", showsChevron: false),
-        ProfileDetail(title: "Activity Level", value: "Moderate", systemImage: "target", showsChevron: true)
-    ]
-
-    private let preferenceLinks = [
-        PreferenceLink(title: "Appearance", value: "Light", systemImage: "paintpalette"),
-        PreferenceLink(title: "Privacy & Data", value: nil, systemImage: "lock.shield"),
-        PreferenceLink(title: "Help & Support", value: nil, systemImage: "questionmark.circle")
-    ]
-
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 26) {
-                header
-
-                section(title: "Personal Info") {
-                    outlinedCard {
-                        detailRows(personalInfo)
-                    }
-                }
-
-                section(title: "My Goals") {
-                    outlinedCard {
-                        detailRows(goalDetails)
-                    }
-                }
-
-                section(title: "Preferences") {
-                    outlinedCard {
-                        VStack(spacing: 0) {
-                            notificationRow
-
-                            ForEach(preferenceLinks.indices, id: \.self) { index in
-                                if index > 0 {
-                                    Divider()
-                                        .overlay(Color.black.opacity(0.55))
-                                }
-
-                                preferenceRow(preferenceLinks[index])
-                            }
-                        }
-                    }
-                }
-
-                logoutButton
+            VStack(spacing: 24) {
+                profileHeader
+                goalsCard
+                settingsCard
+                accountSection
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 24)
-            .padding(.bottom, 130)
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 120)
         }
-        .background(screenBackground)
+        .background(Color(uiColor: .systemGroupedBackground))
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 18) {
-            Text("My Profile")
-                .font(.system(size: 40, weight: .medium, design: .rounded))
-                .foregroundStyle(primaryTextColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    // MARK: - Profile Header
 
+    private var profileHeader: some View {
+        VStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .fill(cardBackgroundColor)
-                    .overlay(
-                        Circle()
-                            .stroke(borderColor, lineWidth: 2.5)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 0.35, green: 0.78, blue: 0.48), Color(red: 0.28, green: 0.65, blue: 0.40)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
                     )
+                    .frame(width: 88, height: 88)
 
-                Image(systemName: "person.crop.circle")
-                    .font(.system(size: 68, weight: .ultraLight))
-                    .foregroundStyle(primaryTextColor.opacity(0.9))
+                Text("A")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
             }
-            .frame(width: 108, height: 108)
+
+            VStack(spacing: 4) {
+                Text("Alex")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Text("Member since 2024")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+            }
+
+            HStack(spacing: 24) {
+                statItem(value: "28", label: "Age")
+                statDivider
+                statItem(value: "72", label: "kg")
+                statDivider
+                statItem(value: "175", label: "cm")
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .background(cardBackground)
+    }
+
+    private func statItem(value: String, label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            Text(label)
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.tertiary)
         }
     }
 
-    private func section<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(primaryTextColor)
-
-            content()
-        }
+    private var statDivider: some View {
+        Rectangle()
+            .fill(Color(uiColor: .separator))
+            .frame(width: 1, height: 32)
     }
 
-    private func outlinedCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 0) {
-            content()
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(cardBackgroundColor)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(borderColor, lineWidth: 2)
-        )
-    }
+    // MARK: - Goals Card
 
-    private func detailRows(_ items: [ProfileDetail]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(items.indices, id: \.self) { index in
-                if index > 0 {
-                    Divider()
-                        .overlay(dividerColor)
+    private var goalsCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Daily Goals")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Button {
+                } label: {
+                    Text("Edit")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(accentColor)
                 }
+            }
 
-                detailRow(items[index])
+            VStack(spacing: 12) {
+                goalRow(
+                    icon: "flame.fill",
+                    iconColor: Color(red: 0.95, green: 0.45, blue: 0.35),
+                    title: "Calories",
+                    value: "\(nutritionStore.goals.calories) kcal"
+                )
+
+                goalRow(
+                    icon: "bolt.fill",
+                    iconColor: Color(red: 0.95, green: 0.62, blue: 0.22),
+                    title: "Protein",
+                    value: "\(Int(nutritionStore.goals.proteinGrams))g"
+                )
+
+                goalRow(
+                    icon: "leaf.fill",
+                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
+                    title: "Carbs",
+                    value: "\(Int(nutritionStore.goals.carbGrams))g"
+                )
+
+                goalRow(
+                    icon: "drop.fill",
+                    iconColor: Color(red: 0.85, green: 0.35, blue: 0.45),
+                    title: "Fat",
+                    value: "\(Int(nutritionStore.goals.fatGrams))g"
+                )
             }
         }
+        .padding(20)
+        .background(cardBackground)
     }
 
-    private func detailRow(_ item: ProfileDetail) -> some View {
+    private func goalRow(icon: String, iconColor: Color, title: String, value: String) -> some View {
         HStack(spacing: 14) {
-            rowIcon(item.systemImage)
+            Circle()
+                .fill(iconColor.opacity(0.15))
+                .frame(width: 40, height: 40)
+                .overlay(
+                    Image(systemName: icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(iconColor)
+                )
 
-            Text(item.title)
-                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                .foregroundStyle(primaryTextColor)
+            Text(title)
+                .font(.system(size: 16, weight: .medium, design: .rounded))
+                .foregroundStyle(.primary)
 
-            Spacer(minLength: 12)
+            Spacer()
 
-            Text(item.value)
-                .font(.system(size: 18, weight: .medium, design: .rounded))
-                .foregroundStyle(secondaryTextColor)
+            Text(value)
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
 
-            if item.showsChevron {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(tertiaryTextColor)
+    // MARK: - Settings Card
+
+    private var settingsCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Settings")
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            VStack(spacing: 4) {
+                settingsToggleRow(
+                    icon: "bell.fill",
+                    iconColor: Color(red: 0.95, green: 0.35, blue: 0.45),
+                    title: "Notifications",
+                    isOn: $notificationsEnabled
+                )
+
+                settingsNavigationRow(
+                    icon: "paintpalette.fill",
+                    iconColor: Color(red: 0.55, green: 0.45, blue: 0.85),
+                    title: "Appearance",
+                    value: "System"
+                )
+
+                settingsNavigationRow(
+                    icon: "person.fill",
+                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
+                    title: "Activity Level",
+                    value: "Moderate"
+                )
+
+                settingsNavigationRow(
+                    icon: "lock.fill",
+                    iconColor: Color(red: 0.45, green: 0.55, blue: 0.60),
+                    title: "Privacy",
+                    value: nil
+                )
             }
         }
-        .padding(.vertical, 18)
+        .padding(20)
+        .background(cardBackground)
     }
 
-    private var notificationRow: some View {
+    private func settingsToggleRow(icon: String, iconColor: Color, title: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 14) {
-            rowIcon("bell")
+            Circle()
+                .fill(iconColor.opacity(0.15))
+                .frame(width: 40, height: 40)
+                .overlay(
+                    Image(systemName: icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(iconColor)
+                )
 
-            Text("Notifications")
-                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                .foregroundStyle(primaryTextColor)
+            Text(title)
+                .font(.system(size: 16, weight: .medium, design: .rounded))
+                .foregroundStyle(.primary)
 
-            Spacer(minLength: 12)
+            Spacer()
 
-            Toggle("", isOn: $notificationsEnabled)
+            Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(Color(red: 0.48, green: 0.75, blue: 0.34))
+                .tint(accentColor)
         }
-        .padding(.vertical, 18)
+        .padding(.vertical, 8)
     }
 
-    private func preferenceRow(_ item: PreferenceLink) -> some View {
-        HStack(spacing: 14) {
-            rowIcon(item.systemImage)
-
-            Text(item.title)
-                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                .foregroundStyle(primaryTextColor)
-
-            Spacer(minLength: 12)
-
-            if let value = item.value {
-                Text(value)
-                    .font(.system(size: 18, weight: .medium, design: .rounded))
-                    .foregroundStyle(secondaryTextColor)
-            }
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tertiaryTextColor)
-        }
-        .padding(.vertical, 18)
-    }
-
-    private var logoutButton: some View {
+    private func settingsNavigationRow(icon: String, iconColor: Color, title: String, value: String?) -> some View {
         Button {
         } label: {
-            Text("Log Out")
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(primaryTextColor)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
-                .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(cardBackgroundColor)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(borderColor, lineWidth: 2)
-                )
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(iconColor.opacity(0.15))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: icon)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(iconColor)
+                    )
+
+                Text(title)
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                if let value = value {
+                    Text(value)
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.quaternary)
+            }
+            .padding(.vertical, 8)
         }
         .buttonStyle(.plain)
     }
 
-    private func rowIcon(_ systemImage: String) -> some View {
-        Image(systemName: systemImage)
-            .font(.system(size: 22, weight: .medium))
-            .foregroundStyle(primaryTextColor.opacity(0.9))
-            .frame(width: 30)
+    // MARK: - Account Section
+
+    private var accountSection: some View {
+        VStack(spacing: 12) {
+            Button {
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "questionmark.circle.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    Text("Help & Support")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.quaternary)
+                }
+                .padding(18)
+                .background(cardBackground)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+            } label: {
+                HStack {
+                    Spacer()
+
+                    Text("Log Out")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
+
+                    Spacer()
+                }
+                .padding(18)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
+                )
+            }
+            .buttonStyle(.plain)
+
+            Text("Version 1.0.0")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.quaternary)
+                .padding(.top, 8)
+        }
     }
 
-    private var screenBackground: some View {
-        Color(uiColor: .systemGroupedBackground)
-            .ignoresSafeArea()
+    // MARK: - Helpers
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(Color(uiColor: .secondarySystemGroupedBackground))
     }
 
-    private var cardBackgroundColor: Color {
-        Color(uiColor: .secondarySystemGroupedBackground)
-    }
-
-    private var primaryTextColor: Color {
-        Color(uiColor: .label)
-    }
-
-    private var secondaryTextColor: Color {
-        Color(uiColor: .secondaryLabel)
-    }
-
-    private var tertiaryTextColor: Color {
-        Color(uiColor: .tertiaryLabel)
-    }
-
-    private var borderColor: Color {
-        Color(uiColor: .separator)
-    }
-
-    private var dividerColor: Color {
-        Color(uiColor: .separator)
-    }
-
-    private var goalDetails: [ProfileDetail] {
-        [
-            ProfileDetail(
-                title: "Protein Goal",
-                value: "\(Int(nutritionStore.goals.proteinGrams.rounded())) g/day",
-                systemImage: "target",
-                showsChevron: true
-            ),
-            ProfileDetail(
-                title: "Calorie Goal",
-                value: "\(nutritionStore.goals.calories) kcal/day",
-                systemImage: "flame",
-                showsChevron: true
-            ),
-            ProfileDetail(title: "Weight Goal", value: "68 kg", systemImage: "scalemass", showsChevron: true)
-        ]
+    private var accentColor: Color {
+        Color(red: 0.35, green: 0.78, blue: 0.48)
     }
 }
+
+// MARK: - Preview
 
 struct ProfileView_Previews: PreviewProvider {
     static var previews: some View {

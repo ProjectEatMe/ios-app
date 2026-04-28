@@ -15,15 +15,15 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                macroHeader
-                calorieGauge
-                insightCard
-                mealList
+            VStack(spacing: 24) {
+                headerSection
+                calorieCard
+                macroRow
+                mealsSection
             }
             .padding(.horizontal, 20)
-            .padding(.top, 30)
-            .padding(.bottom, 130)
+            .padding(.top, 16)
+            .padding(.bottom, 120)
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .toolbar(.hidden, for: .navigationBar)
@@ -34,151 +34,269 @@ struct HomeView: View {
         }
     }
 
-    private var macroHeader: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ForEach(macroSummaries) { macro in
-                VStack(spacing: 10) {
-                    ZStack {
-                        Circle()
-                            .stroke(Color(uiColor: .systemGray5), lineWidth: 7)
+    // MARK: - Header
 
-                        Circle()
-                            .trim(from: 0, to: macro.progress)
-                            .stroke(
-                                macro.color,
-                                style: StrokeStyle(lineWidth: 7, lineCap: .round)
-                            )
-                            .rotationEffect(.degrees(-90))
+    private var headerSection: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(greeting)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
 
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text("\(macro.value)")
-                                .font(.system(size: 19, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color(uiColor: .label))
-
-                            Text("/\(macro.goal)")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color(uiColor: .secondaryLabel))
-                        }
-                    }
-                    .frame(width: 72, height: 72)
-
-                    Text(macro.name)
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .label))
-                }
-                .frame(maxWidth: .infinity)
+                Text("Today")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
             }
+
+            Spacer()
+
+            Text(formattedDate)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    Capsule()
+                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                )
         }
     }
 
-    private var calorieGauge: some View {
-        ZStack {
-            ArcShape()
-                .stroke(
-                    Color(uiColor: .systemGray4),
-                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                )
+    // MARK: - Calorie Card
 
-            ArcShape(progress: calorieProgress)
-                .stroke(
-                    Color(red: 0.40, green: 0.77, blue: 0.24),
-                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                )
+    private var calorieCard: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                ArcShape()
+                    .stroke(
+                        Color(uiColor: .systemGray5),
+                        style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                    )
 
-            VStack(spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                ArcShape(progress: calorieProgress)
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color(red: 0.35, green: 0.78, blue: 0.48), Color(red: 0.28, green: 0.65, blue: 0.40)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                    )
+
+                VStack(spacing: 2) {
                     Text("\(nutritionStore.totals.calories)")
-                        .font(.system(size: 60, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .label))
+                        .font(.system(size: 56, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
 
-                    Text("/\(nutritionStore.goals.calories)")
-                        .font(.system(size: 18, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    Text("of \(nutritionStore.goals.calories) kcal")
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
                 }
-
-                Text("kcal")
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                .offset(y: 50)
             }
-            .offset(y: 68)
+            .frame(height: 200)
+            .padding(.top, 20)
+            .padding(.bottom, 8)
+
+            insightPill
+                .padding(.top, 12)
         }
-        .frame(height: 280)
-        .padding(.top, -30)
-        .padding(.horizontal, 12)
+        .padding(20)
+        .background(cardBackground)
     }
 
-    private var insightCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var insightPill: some View {
+        HStack(spacing: 8) {
+            Image(systemName: insightIcon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(insightColor)
+
             Text(insightMessage)
-                .font(.system(size: 22, weight: .medium, design: .rounded))
-                .foregroundStyle(Color(uiColor: .label))
-                .fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundStyle(.secondary)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color(uiColor: .separator), lineWidth: 1)
+            Capsule()
+                .fill(Color(uiColor: .tertiarySystemGroupedBackground))
         )
     }
 
-    private var mealList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Meals")
-                .font(.system(size: 24, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color(uiColor: .label))
+    // MARK: - Macro Row
 
-            VStack(spacing: 0) {
-                if nutritionStore.meals.isEmpty {
-                    Text("Upload a meal to start tracking.")
-                        .font(.system(size: 18, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .secondaryLabel))
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    ForEach(nutritionStore.meals.indices, id: \.self) { index in
-                        if index > 0 {
-                            Divider()
-                        }
+    private var macroRow: some View {
+        HStack(spacing: 12) {
+            ForEach(macroSummaries) { macro in
+                macroCard(macro)
+            }
+        }
+    }
 
-                        mealRow(nutritionStore.meals[index])
-                            .padding(.vertical, 16)
+    private func macroCard(_ macro: MacroSummary) -> some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .stroke(Color(uiColor: .systemGray5), lineWidth: 6)
+
+                Circle()
+                    .trim(from: 0, to: macro.progress)
+                    .stroke(
+                        macro.color,
+                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+
+                Text("\(macro.value)")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+            }
+            .frame(width: 56, height: 56)
+
+            VStack(spacing: 2) {
+                Text(macro.name)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Text("\(macro.goal)g")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(cardBackground)
+    }
+
+    // MARK: - Meals Section
+
+    private var mealsSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Meals")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Text("\(nutritionStore.meals.count)")
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                    )
+            }
+
+            if nutritionStore.meals.isEmpty {
+                emptyMealsCard
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(nutritionStore.meals) { meal in
+                        mealCard(meal)
                     }
                 }
             }
         }
-        .padding(.top, 20)
-        .padding(.horizontal, 6)
     }
 
-    private func mealRow(_ meal: Meal) -> some View {
+    private var emptyMealsCard: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 32, weight: .medium))
+                .foregroundStyle(.tertiary)
+
+            Text("No meals logged yet")
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+
+            Text("Snap a photo to get started")
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+        .background(cardBackground)
+    }
+
+    private func mealCard(_ meal: Meal) -> some View {
         Button {
             selectedMeal = meal
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(meal.title)
-                        .font(.system(size: 24, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .label))
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(mealAccentColor(for: meal).opacity(0.15))
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        Image(systemName: mealIcon(for: meal))
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(mealAccentColor(for: meal))
+                    )
 
-                    Text("\(meal.totals.calories) kcal")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .secondaryLabel))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(meal.title)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    if !meal.detectedItems.isEmpty {
+                        Text(meal.detectedItems.joined(separator: " · "))
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
                 }
 
-                if meal.detectedItems.isEmpty == false {
-                    Text(meal.detectedItems.joined(separator: ", "))
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color(uiColor: .secondaryLabel))
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(meal.totals.calories)")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+
+                    Text("kcal")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
                 }
             }
+            .padding(16)
+            .background(cardBackground)
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .contextMenu {
+            Button(role: .destructive) {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    nutritionStore.deleteMeal(id: meal.id)
+                }
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+
+    private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 5..<12: return "Good morning"
+        case 12..<17: return "Good afternoon"
+        case 17..<21: return "Good evening"
+        default: return "Good night"
+        }
+    }
+
+    private var formattedDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        return formatter.string(from: Date())
     }
 
     private var macroSummaries: [MacroSummary] {
@@ -188,21 +306,21 @@ struct HomeView: View {
                 value: Int(nutritionStore.totals.proteinGrams.rounded()),
                 goal: Int(nutritionStore.goals.proteinGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
-                color: Color(red: 0.98, green: 0.79, blue: 0.18)
+                color: Color(red: 0.95, green: 0.62, blue: 0.22)
             ),
             MacroSummary(
                 name: "Carbs",
                 value: Int(nutritionStore.totals.carbGrams.rounded()),
                 goal: Int(nutritionStore.goals.carbGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.carbGrams, goal: nutritionStore.goals.carbGrams),
-                color: Color(red: 0.84, green: 0.24, blue: 0.20)
+                color: Color(red: 0.35, green: 0.55, blue: 0.95)
             ),
             MacroSummary(
-                name: "Fats",
+                name: "Fat",
                 value: Int(nutritionStore.totals.fatGrams.rounded()),
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.fatGrams, goal: nutritionStore.goals.fatGrams),
-                color: Color(red: 0.40, green: 0.77, blue: 0.24)
+                color: Color(red: 0.85, green: 0.35, blue: 0.45)
             )
         ]
     }
@@ -212,33 +330,78 @@ struct HomeView: View {
     }
 
     private var insightMessage: String {
-        let remainingProtein = max(nutritionStore.goals.proteinGrams - nutritionStore.totals.proteinGrams, 0)
+        let remaining = nutritionStore.goals.calories - nutritionStore.totals.calories
         if nutritionStore.meals.isEmpty {
-            return "Upload a meal and AI will label it, estimate nutrition, and update your day."
+            return "Snap a photo to log your first meal"
+        } else if remaining > 0 {
+            return "\(remaining) kcal remaining today"
+        } else {
+            return "Daily goal reached!"
         }
+    }
 
-        if remainingProtein > 0 {
-            return "You’re about \(Int(remainingProtein.rounded()))g short of your protein goal today."
+    private var insightIcon: String {
+        if nutritionStore.meals.isEmpty {
+            return "camera"
+        } else if nutritionStore.totals.calories >= nutritionStore.goals.calories {
+            return "checkmark.circle.fill"
+        } else {
+            return "flame"
         }
+    }
 
-        return "You’ve hit your protein goal for today."
+    private var insightColor: Color {
+        if nutritionStore.totals.calories >= nutritionStore.goals.calories {
+            return Color(red: 0.35, green: 0.78, blue: 0.48)
+        } else {
+            return Color(red: 0.95, green: 0.62, blue: 0.22)
+        }
+    }
+
+    private func mealIcon(for meal: Meal) -> String {
+        let title = meal.title.lowercased()
+        if title.contains("breakfast") || title.contains("egg") || title.contains("toast") {
+            return "sun.horizon.fill"
+        } else if title.contains("lunch") || title.contains("sandwich") {
+            return "sun.max.fill"
+        } else if title.contains("dinner") || title.contains("steak") {
+            return "moon.fill"
+        } else if title.contains("snack") || title.contains("fruit") || title.contains("pineapple") {
+            return "leaf.fill"
+        } else {
+            return "fork.knife"
+        }
+    }
+
+    private func mealAccentColor(for meal: Meal) -> Color {
+        let title = meal.title.lowercased()
+        if title.contains("breakfast") || title.contains("egg") || title.contains("toast") {
+            return Color(red: 0.95, green: 0.75, blue: 0.30)
+        } else if title.contains("lunch") || title.contains("sandwich") {
+            return Color(red: 0.35, green: 0.78, blue: 0.48)
+        } else if title.contains("dinner") || title.contains("steak") {
+            return Color(red: 0.55, green: 0.45, blue: 0.85)
+        } else if title.contains("snack") || title.contains("fruit") || title.contains("pineapple") {
+            return Color(red: 0.35, green: 0.75, blue: 0.65)
+        } else {
+            return Color(red: 0.55, green: 0.60, blue: 0.70)
+        }
     }
 
     private func progress(current: Double, goal: Double) -> CGFloat {
-        guard goal > 0 else {
-            return 0
-        }
-
+        guard goal > 0 else { return 0 }
         return CGFloat(min(max(current / goal, 0), 1))
     }
 }
+
+// MARK: - Arc Shape
 
 private struct ArcShape: Shape {
     var progress: CGFloat = 1
 
     func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.maxY - 22)
-        let radius = min(rect.width / 2, rect.height) - 24
+        let center = CGPoint(x: rect.midX, y: rect.maxY - 10)
+        let radius = min(rect.width / 2, rect.height) - 20
         let startAngle = Angle.degrees(180)
         let endAngle = Angle.degrees(180 + (180 * Double(progress)))
 
@@ -253,6 +416,8 @@ private struct ArcShape: Shape {
         return path
     }
 }
+
+// MARK: - Preview
 
 struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
