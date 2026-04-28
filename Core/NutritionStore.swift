@@ -1,0 +1,167 @@
+import Combine
+import Foundation
+
+struct NutritionTotals: Sendable {
+    var calories: Int
+    var proteinGrams: Double
+    var carbGrams: Double
+    var fatGrams: Double
+
+    static let zero = NutritionTotals(calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0)
+
+    mutating func add(_ other: NutritionTotals) {
+        calories += other.calories
+        proteinGrams += other.proteinGrams
+        carbGrams += other.carbGrams
+        fatGrams += other.fatGrams
+    }
+
+    static func +(lhs: NutritionTotals, rhs: NutritionTotals) -> NutritionTotals {
+        NutritionTotals(
+            calories: lhs.calories + rhs.calories,
+            proteinGrams: lhs.proteinGrams + rhs.proteinGrams,
+            carbGrams: lhs.carbGrams + rhs.carbGrams,
+            fatGrams: lhs.fatGrams + rhs.fatGrams
+        )
+    }
+}
+
+struct NutritionGoals: Sendable {
+    let calories: Int
+    let proteinGrams: Double
+    let carbGrams: Double
+    let fatGrams: Double
+
+    static let `default` = NutritionGoals(
+        calories: 1700,
+        proteinGrams: 86,
+        carbGrams: 125,
+        fatGrams: 85
+    )
+}
+
+struct Meal: Identifiable, Sendable {
+    let id: UUID
+    var title: String
+    var summary: String
+    var totals: NutritionTotals
+    var detectedItems: [String]
+    let createdAt: Date
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        summary: String,
+        totals: NutritionTotals,
+        detectedItems: [String],
+        createdAt: Date
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.totals = totals
+        self.detectedItems = detectedItems
+        self.createdAt = createdAt
+    }
+}
+
+@MainActor
+final class NutritionStore: ObservableObject {
+    @Published private(set) var totals: NutritionTotals
+    @Published private(set) var meals: [Meal]
+
+    let goals: NutritionGoals
+
+    init(
+        totals: NutritionTotals = .zero,
+        meals: [Meal] = [],
+        goals: NutritionGoals = .default
+    ) {
+        self.totals = totals
+        self.meals = meals
+        self.goals = goals
+    }
+
+    func addMeal(from analysis: MealAnalysis, createdAt: Date) {
+        let meal = Meal(
+            title: resolvedTitle(from: analysis),
+            summary: analysis.summary,
+            totals: NutritionTotals(
+                calories: analysis.totals.calories,
+                proteinGrams: analysis.totals.proteinGrams,
+                carbGrams: analysis.totals.carbGrams,
+                fatGrams: analysis.totals.fatGrams
+            ),
+            detectedItems: analysis.items.map(\.name),
+            createdAt: createdAt
+        )
+
+        meals.insert(meal, at: 0)
+        recalculateTotals()
+    }
+
+    func updateMeal(_ updatedMeal: Meal) {
+        guard let index = meals.firstIndex(where: { $0.id == updatedMeal.id }) else {
+            return
+        }
+
+        meals[index] = updatedMeal
+        recalculateTotals()
+    }
+
+    private func resolvedTitle(from analysis: MealAnalysis) -> String {
+        let trimmedMealTitle = analysis.mealTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmedMealTitle.isEmpty == false {
+            return trimmedMealTitle
+        }
+
+        let itemNames = analysis.items.map(\.name).filter { $0.isEmpty == false }
+        if itemNames.isEmpty == false {
+            return itemNames.joined(separator: ", ")
+        }
+
+        let trimmedSummary = analysis.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedSummary.isEmpty == false {
+            return trimmedSummary
+        }
+
+        return "Meal"
+    }
+
+    private func recalculateTotals() {
+        totals = meals.reduce(.zero) { partialResult, meal in
+            partialResult + meal.totals
+        }
+    }
+}
+
+extension NutritionStore {
+    static var preview: NutritionStore {
+        NutritionStore(
+            totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62),
+            meals: [
+                Meal(
+                    title: "Eggs & Toast",
+                    summary: "Eggs with toast",
+                    totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18),
+                    detectedItems: ["Eggs", "Toast"],
+                    createdAt: .now
+                ),
+                Meal(
+                    title: "Spicy Tuna Roll",
+                    summary: "Spicy tuna roll",
+                    totals: NutritionTotals(calories: 932, proteinGrams: 42, carbGrams: 89, fatGrams: 40),
+                    detectedItems: ["Spicy Tuna Roll"],
+                    createdAt: .now
+                ),
+                Meal(
+                    title: "Pineapple Slices",
+                    summary: "Pineapple slices",
+                    totals: NutritionTotals(calories: 232, proteinGrams: 20, carbGrams: 18, fatGrams: 4),
+                    detectedItems: ["Pineapple"],
+                    createdAt: .now
+                )
+            ]
+        )
+    }
+}

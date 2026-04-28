@@ -16,6 +16,13 @@
 		A1B2C3D41E00100000000010 /* AssistantView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000013 /* AssistantView.swift */; };
 		A1B2C3D41E00100000000011 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000014 /* ProfileView.swift */; };
 		A1B2C3D41E00100000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000003 /* Assets.xcassets */; };
+		A1B2C3D41E00100000000013 /* FloatingActionMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000016 /* FloatingActionMenu.swift */; };
+		A1B2C3D41E00100000000014 /* CameraCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000017 /* CameraCaptureView.swift */; };
+		A1B2C3D41E00100000000015 /* AIImageUploadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000018 /* AIImageUploadService.swift */; };
+		A1B2C3D41E00100000000016 /* AIImageUploadFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000019 /* AIImageUploadFlowView.swift */; };
+		A1B2C3D41E00100000000017 /* meal-analysis-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */; };
+		A1B2C3D41E00100000000018 /* NutritionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000021 /* NutritionStore.swift */; };
+		A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000022 /* MealEditorView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -41,6 +48,13 @@
 		A1B2C3D41E00000000000013 /* AssistantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000014 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000015 /* ios-appTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "ios-appTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D41E00000000000016 /* FloatingActionMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingActionMenu.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000017 /* CameraCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCaptureView.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000018 /* AIImageUploadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIImageUploadService.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000019 /* AIImageUploadFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIImageUploadFlowView.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "meal-analysis-prompt.txt"; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000021 /* NutritionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStore.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000022 /* MealEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,7 +90,9 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D41E00000000000006 /* AppRootView.swift */,
+				A1B2C3D41E00000000000017 /* CameraCaptureView.swift */,
 				A1B2C3D41E00000000000001 /* EatMeApp.swift */,
+				A1B2C3D41E00000000000016 /* FloatingActionMenu.swift */,
 				A1B2C3D41E00000000000007 /* MainTab.swift */,
 				A1B2C3D41E00000000000008 /* MainTabView.swift */,
 			);
@@ -97,6 +113,7 @@
 		A1B2C3D41E00300000000004 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D41E00000000000021 /* NutritionStore.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -105,6 +122,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D41E00000000000003 /* Assets.xcassets */,
+				A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */,
 				A1B2C3D41E00300000000009 /* Preview Content */,
 			);
 			path = Resources;
@@ -123,6 +141,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D41E00000000000002 /* HomeView.swift */,
+				A1B2C3D41E00000000000022 /* MealEditorView.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -147,6 +166,8 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D41E00000000000013 /* AssistantView.swift */,
+				A1B2C3D41E00000000000018 /* AIImageUploadService.swift */,
+				A1B2C3D41E00000000000019 /* AIImageUploadFlowView.swift */,
 			);
 			path = AI;
 			sourceTree = "<group>";
@@ -169,6 +190,7 @@
 				A1B2C3D41E00200000000002 /* Sources */,
 				A1B2C3D41E00200000000001 /* Frameworks */,
 				A1B2C3D41E00200000000003 /* Resources */,
+				A1B2C3D41E00200000000007 /* Generate OpenAI Runtime Secrets */,
 			);
 			buildRules = (
 			);
@@ -242,6 +264,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D41E00100000000012 /* Assets.xcassets in Resources */,
+				A1B2C3D41E00100000000017 /* meal-analysis-prompt.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -254,14 +277,42 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A1B2C3D41E00200000000007 /* Generate OpenAI Runtime Secrets */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Generate OpenAI Runtime Secrets";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RuntimeSecrets.env",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n\nOUTPUT_PATH=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RuntimeSecrets.env\"\nmkdir -p \"$(dirname \"$OUTPUT_PATH\")\"\n\nENV_FILE=\"\"\nfor candidate in \\\n    \"${SRCROOT}/.env\" \\\n    \"${SRCROOT}/../.env\" \\\n    \"${HOME}/.env\"\ndo\n    if [ -f \"$candidate\" ]; then\n        ENV_FILE=\"$candidate\"\n        break\n    fi\ndone\n\nOPENAI_API_KEY=\"\"\nif [ -n \"$ENV_FILE\" ]; then\n    RAW_LINE=$(grep -m 1 '^[[:space:]]*\\(export[[:space:]]\\{1,\\}\\)\\?OPENAI_API_KEY[[:space:]]*=' \"$ENV_FILE\" || true)\n    if [ -n \"$RAW_LINE\" ]; then\n        OPENAI_API_KEY=${RAW_LINE#*=}\n        OPENAI_API_KEY=$(printf '%s' \"$OPENAI_API_KEY\" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^\"//' -e 's/\"$//' -e \"s/^'//\" -e \"s/'$//\")\n    fi\nfi\n\nif [ -z \"$OPENAI_API_KEY\" ]; then\n    echo \"warning: OPENAI_API_KEY was not found in .env. Uploads will fail until the key is added.\"\nfi\n\nprintf 'OPENAI_API_KEY=%s\\n' \"$OPENAI_API_KEY\" > \"$OUTPUT_PATH\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A1B2C3D41E00200000000002 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D41E00100000000003 /* AppRootView.swift in Sources */,
+				A1B2C3D41E00100000000015 /* AIImageUploadService.swift in Sources */,
+				A1B2C3D41E00100000000016 /* AIImageUploadFlowView.swift in Sources */,
+				A1B2C3D41E00100000000018 /* NutritionStore.swift in Sources */,
 				A1B2C3D41E00100000000001 /* EatMeApp.swift in Sources */,
+				A1B2C3D41E00100000000014 /* CameraCaptureView.swift in Sources */,
+				A1B2C3D41E00100000000013 /* FloatingActionMenu.swift in Sources */,
 				A1B2C3D41E00100000000002 /* HomeView.swift in Sources */,
+				A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */,
 				A1B2C3D41E00100000000004 /* MainTab.swift in Sources */,
 				A1B2C3D41E00100000000005 /* MainTabView.swift in Sources */,
 				A1B2C3D41E00100000000011 /* ProfileView.swift in Sources */,
@@ -388,8 +439,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
+				DEVELOPMENT_TEAM = 5363ZHTYN5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
+				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "EatMe may use your photo library as a fallback when the camera is unavailable during development.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -399,7 +453,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.eatme;
+				PRODUCT_BUNDLE_IDENTIFIER = com.carterdessommes.eatme;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
@@ -418,8 +472,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
+				DEVELOPMENT_TEAM = 5363ZHTYN5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
+				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "EatMe may use your photo library as a fallback when the camera is unavailable during development.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -429,7 +486,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.eatme;
+				PRODUCT_BUNDLE_IDENTIFIER = com.carterdessommes.eatme;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
