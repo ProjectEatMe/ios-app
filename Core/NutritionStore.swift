@@ -236,6 +236,7 @@ final class NutritionStore: ObservableObject {
                 thumbnailUrl = try await DatabaseService.shared.uploadMealThumbnail(
                     mealId: meal.id,
                     userId: userId,
+                    date: meal.createdAt,
                     imageData: thumbnailData
                 )
             }
@@ -339,29 +340,37 @@ final class NutritionStore: ObservableObject {
         // Check if meal is persisted before removing
         let mealToDelete = meals.first { $0.id == id }
         let wasPersisted = mealToDelete?.isPersisted ?? false
+        let mealDate = mealToDelete?.createdAt
 
         meals.removeAll { $0.id == id }
         recalculateTotals()
 
         // Delete from database if it was persisted
-        if wasPersisted, let userId = userId {
+        if wasPersisted, let userId = userId, let date = mealDate {
             Task {
-                await deleteMealFromDatabase(id: id, userId: userId)
+                await deleteMealFromDatabase(id: id, userId: userId, date: date)
             }
         }
     }
 
-    private func deleteMealFromDatabase(id: UUID, userId: UUID) async {
+    private func deleteMealFromDatabase(id: UUID, userId: UUID, date: Date) async {
+        // 1. Delete thumbnail from storage bucket
         do {
-            // Delete thumbnail from storage
-            try await DatabaseService.shared.deleteMealThumbnail(mealId: id, userId: userId)
+            try await DatabaseService.shared.deleteMealThumbnail(mealId: id, userId: userId, date: date)
         } catch {
             // Thumbnail may not exist, that's ok
             print("Note: Could not delete thumbnail (may not exist): \(error)")
         }
 
+        // 2. Delete all chat history for this meal
         do {
-            // Delete meal (chat history will cascade due to foreign key)
+            try await DatabaseService.shared.deleteMealChats(mealId: id)
+        } catch {
+            print("Note: Could not delete meal chats (may not exist): \(error)")
+        }
+
+        // 3. Delete the meal record
+        do {
             try await DatabaseService.shared.deleteMeal(id: id)
         } catch {
             print("Failed to delete meal from database: \(error)")
@@ -431,7 +440,7 @@ extension Meal {
                 fatGrams: dbMeal.fatGrams
             ),
             detectedItems: dbMeal.detectedItems,
-            createdAt: dbMeal.createdAt ?? dbMeal.date,
+            createdAt: dbMeal.createdAt ?? dbMeal.dateAsDate,
             status: .ready,
             thumbnailData: nil,
             thumbnailUrl: dbMeal.thumbnailUrl,
@@ -456,7 +465,10 @@ extension Meal {
     }
 
     func toDBMeal(userId: UUID) -> DBMeal {
-        DBMeal(
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        return DBMeal(
             id: id,
             userId: userId,
             title: title,
@@ -467,8 +479,9 @@ extension Meal {
             fatGrams: totals.fatGrams,
             detectedItems: detectedItems,
             thumbnailUrl: thumbnailUrl,
-            date: createdAt,
-            createdAt: createdAt
+            date: formatter.string(from: createdAt),
+            createdAt: createdAt,
+            updatedAt: nil  // Server will set this via trigger
         )
     }
 }

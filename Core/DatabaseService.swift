@@ -155,7 +155,7 @@ actor DatabaseService {
             var fatGrams: Double
             var detectedItems: [String]
             var thumbnailUrl: String?
-            var date: Date
+            var date: String
 
             enum CodingKeys: String, CodingKey {
                 case id
@@ -197,9 +197,23 @@ actor DatabaseService {
 
     // MARK: - Storage
 
-    func uploadMealThumbnail(mealId: UUID, userId: UUID, imageData: Data) async throws -> String {
-        // Store in user-scoped path for RLS
-        let path = "\(userId.uuidString)/\(mealId.uuidString).jpg"
+    func uploadMealThumbnail(mealId: UUID, userId: UUID, date: Date, imageData: Data) async throws -> String {
+        // Debug: Check if we have a valid session
+        do {
+            let session = try await supabase.auth.session
+            print("[Storage] Uploading with user: \(session.user.id)")
+        } catch {
+            print("[Storage] WARNING: No valid auth session: \(error)")
+        }
+
+        // Format date for folder structure
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+        let dateString = dateFormatter.string(from: date)
+
+        // Store in user-scoped path with date subfolder: {user_id}/{date}/{meal_id}.jpg
+        let path = "\(userId.uuidString.lowercased())/\(dateString)/\(mealId.uuidString.lowercased()).jpg"
+        print("[Storage] Uploading to path: \(path)")
 
         _ = try await supabase.storage
             .from("meal_photos")
@@ -217,8 +231,12 @@ actor DatabaseService {
         return signedURL.absoluteString
     }
 
-    func deleteMealThumbnail(mealId: UUID, userId: UUID) async throws {
-        let path = "\(userId.uuidString)/\(mealId.uuidString).jpg"
+    func deleteMealThumbnail(mealId: UUID, userId: UUID, date: Date) async throws {
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+        let dateString = dateFormatter.string(from: date)
+
+        let path = "\(userId.uuidString.lowercased())/\(dateString)/\(mealId.uuidString.lowercased()).jpg"
         _ = try await supabase.storage
             .from("meal_photos")
             .remove(paths: [path])
