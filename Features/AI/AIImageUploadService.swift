@@ -8,6 +8,21 @@ protocol AITextAnalyzing: Sendable {
     func analyze(_ request: AITextAnalysisRequest) async throws -> AITextAnalysisResponse
 }
 
+protocol AIMealEditing: Sendable {
+    func editMeal(_ request: AIMealEditRequest) async throws -> AIMealEditResponse
+}
+
+struct AIMealEditRequest: Sendable {
+    let currentMeal: Meal
+    let chatHistory: [ChatMessage]
+    let newUserMessage: String
+}
+
+struct AIMealEditResponse: Sendable {
+    let updatedAnalysis: MealAnalysis
+    let assistantMessage: String
+}
+
 struct AIImageUploadRequest: Sendable {
     let imageData: Data
     let mimeType: String
@@ -117,13 +132,117 @@ enum AIImageUploadError: LocalizedError {
     }
 }
 
-struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing {
+struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
     private let session: URLSession
     private let defaultModel = "gpt-4o"
     private let endpoint = URL(string: "https://api.openai.com/v1/responses")!
 
     init(session: URLSession = .shared) {
         self.session = session
+    }
+
+    func editMeal(_ request: AIMealEditRequest) async throws -> AIMealEditResponse {
+        let apiKey = try RuntimeSecretsLoader().openAIAPIKey()
+        let promptTemplate = try PromptTemplateLoader().loadMealAnalysisPrompt()
+
+        // Build the conversation history as messages
+        var messages: [OpenAIResponsesRequest.Message] = []
+
+        // System context with current meal state
+        let systemContext = """
+        \(promptTemplate)
+
+        The user is editing an existing meal. Here is the current state:
+        Meal Title: \(request.currentMeal.title)
+        Summary: \(request.currentMeal.summary)
+        Detected Items: \(request.currentMeal.detectedItems.joined(separator: ", "))
+        Current Nutrition:
+        - Calories: \(request.currentMeal.totals.calories) kcal
+        - Protein: \(request.currentMeal.totals.proteinGrams)g
+        - Carbs: \(request.currentMeal.totals.carbGrams)g
+        - Fat: \(request.currentMeal.totals.fatGrams)g
+
+        The user will provide corrections or clarifications. Update the nutrition analysis accordingly.
+        """
+
+        messages.append(OpenAIResponsesRequest.Message(
+            role: "user",
+            content: [.init(type: "input_text", text: systemContext, imageURL: nil)]
+        ))
+
+        // Add chat history
+        for chatMessage in request.chatHistory {
+            if chatMessage.role == .user {
+                messages.append(OpenAIResponsesRequest.Message(
+                    role: "user",
+                    content: [.init(type: "input_text", text: chatMessage.content, imageURL: nil)]
+                ))
+            } else {
+                // Assistant messages use output_text type
+                messages.append(OpenAIResponsesRequest.Message(
+                    role: "assistant",
+                    content: [.init(type: "output_text", text: chatMessage.content, imageURL: nil)]
+                ))
+            }
+        }
+
+        // Add the new user message
+        messages.append(OpenAIResponsesRequest.Message(
+            role: "user",
+            content: [.init(type: "input_text", text: request.newUserMessage, imageURL: nil)]
+        ))
+
+        let payload = OpenAIResponsesRequest(
+            model: defaultModel,
+            input: messages
+        )
+
+        var urlRequest = URLRequest(url: endpoint)
+        urlRequest.httpMethod = "POST"
+        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        urlRequest.httpBody = try JSONEncoder().encode(payload)
+
+        let (data, response) = try await session.data(for: urlRequest)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw AIImageUploadError.invalidResponse
+        }
+
+        guard (200 ... 299).contains(httpResponse.statusCode) else {
+            throw apiError(from: data, statusCode: httpResponse.statusCode)
+        }
+
+        let decodedResponse = try JSONDecoder().decode(OpenAIResponsesAPIResponse.self, from: data)
+        guard let responseText = decodedResponse.outputText else {
+            throw AIImageUploadError.invalidMealAnalysis
+        }
+
+        let analysis = try MealAnalysisParser().parse(text: responseText)
+
+        // Create a user-friendly assistant message
+        let assistantMessage = buildAssistantMessage(from: analysis, originalMeal: request.currentMeal)
+
+        return AIMealEditResponse(
+            updatedAnalysis: analysis,
+            assistantMessage: assistantMessage
+        )
+    }
+
+    private func buildAssistantMessage(from analysis: MealAnalysis, originalMeal: Meal) -> String {
+        let calorieDiff = analysis.totals.calories - originalMeal.totals.calories
+        let calorieChange: String
+        if calorieDiff > 0 {
+            calorieChange = "+\(calorieDiff) kcal"
+        } else if calorieDiff < 0 {
+            calorieChange = "\(calorieDiff) kcal"
+        } else {
+            calorieChange = "no change"
+        }
+
+        let itemsList = analysis.items.map { "\($0.name) (\($0.calories) kcal)" }.joined(separator: ", ")
+
+        return "Updated: \(itemsList). Total: \(analysis.totals.calories) kcal (\(calorieChange))."
     }
 
     func analyze(_ request: AITextAnalysisRequest) async throws -> AITextAnalysisResponse {

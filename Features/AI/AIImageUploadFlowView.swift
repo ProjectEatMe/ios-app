@@ -15,6 +15,7 @@ struct AIImageUploadFlowView: View {
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var nutritionStore: NutritionStore
+    @EnvironmentObject private var authManager: AuthManager
 
     @State private var prompt = ""
     @FocusState private var isTextFieldFocused: Bool
@@ -210,16 +211,35 @@ ZStack(alignment: .topLeading) {
 
         // Continue upload in background
         let uploader = uploader
+        let userPrompt = normalizedValue(prompt)
         Task {
             do {
                 let response = try await uploader.upload(request)
                 logUploadResponse(response, for: request)
 
+                // Build initial chat history
+                let userMessage = ChatMessage(
+                    role: .user,
+                    content: userPrompt ?? "Photo uploaded",
+                    timestamp: response.createdAt
+                )
+
+                let assistantSummary = buildAssistantSummary(from: response.analysis)
+                let assistantMessage = ChatMessage(
+                    role: .assistant,
+                    content: assistantSummary,
+                    timestamp: response.createdAt
+                )
+
+                let initialChatHistory = [userMessage, assistantMessage]
+
                 await MainActor.run {
                     nutritionStore.completePendingMeal(
                         id: mealID,
                         analysis: response.analysis,
-                        createdAt: response.createdAt
+                        createdAt: response.createdAt,
+                        initialChatHistory: initialChatHistory,
+                        userId: authManager.currentUserId
                     )
                 }
             } catch {
@@ -233,6 +253,12 @@ ZStack(alignment: .topLeading) {
     private func normalizedValue(_ value: String) -> String? {
         let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmedValue.isEmpty ? nil : trimmedValue
+    }
+
+    private func buildAssistantSummary(from analysis: MealAnalysis) -> String {
+        let itemsList = analysis.items.map { "\($0.name) (\($0.calories) kcal)" }
+        let itemsDescription = itemsList.isEmpty ? "your meal" : itemsList.joined(separator: ", ")
+        return "I detected \(itemsDescription). Total: \(analysis.totals.calories) kcal, \(Int(analysis.totals.proteinGrams))g protein, \(Int(analysis.totals.carbGrams))g carbs, \(Int(analysis.totals.fatGrams))g fat."
     }
 
     private func logUploadResponse(_ response: AIImageUploadResponse, for request: AIImageUploadRequest) {

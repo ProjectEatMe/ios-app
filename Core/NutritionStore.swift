@@ -27,11 +27,11 @@ struct NutritionTotals: Sendable {
     }
 }
 
-struct NutritionGoals: Sendable {
-    let calories: Int
-    let proteinGrams: Double
-    let carbGrams: Double
-    let fatGrams: Double
+struct NutritionGoals: Codable, Equatable, Sendable {
+    var calories: Int
+    var proteinGrams: Double
+    var carbGrams: Double
+    var fatGrams: Double
 
     static let `default` = NutritionGoals(
         calories: 1700,
@@ -47,6 +47,31 @@ enum MealStatus: Sendable {
     case failed(String)
 }
 
+enum MealImageSource {
+    case data(Data)
+    case url(String)
+    case none
+}
+
+struct ChatMessage: Identifiable, Codable, Sendable {
+    let id: UUID
+    let role: ChatRole
+    let content: String
+    let timestamp: Date
+
+    init(id: UUID = UUID(), role: ChatRole, content: String, timestamp: Date = Date()) {
+        self.id = id
+        self.role = role
+        self.content = content
+        self.timestamp = timestamp
+    }
+
+    enum ChatRole: String, Codable, Sendable {
+        case user
+        case assistant
+    }
+}
+
 struct Meal: Identifiable, Sendable {
     let id: UUID
     var title: String
@@ -56,6 +81,9 @@ struct Meal: Identifiable, Sendable {
     let createdAt: Date
     var status: MealStatus
     var thumbnailData: Data?
+    var thumbnailUrl: String?
+    var isPersisted: Bool
+    var chatHistory: [ChatMessage]
 
     init(
         id: UUID = UUID(),
@@ -65,7 +93,10 @@ struct Meal: Identifiable, Sendable {
         detectedItems: [String],
         createdAt: Date,
         status: MealStatus = .ready,
-        thumbnailData: Data? = nil
+        thumbnailData: Data? = nil,
+        thumbnailUrl: String? = nil,
+        isPersisted: Bool = false,
+        chatHistory: [ChatMessage] = []
     ) {
         self.id = id
         self.title = title
@@ -75,6 +106,18 @@ struct Meal: Identifiable, Sendable {
         self.createdAt = createdAt
         self.status = status
         self.thumbnailData = thumbnailData
+        self.thumbnailUrl = thumbnailUrl
+        self.isPersisted = isPersisted
+        self.chatHistory = chatHistory
+    }
+
+    var imageSource: MealImageSource {
+        if let data = thumbnailData {
+            return .data(data)
+        } else if let url = thumbnailUrl {
+            return .url(url)
+        }
+        return .none
     }
 
     var isAnalyzing: Bool {
@@ -95,19 +138,43 @@ struct Meal: Identifiable, Sendable {
 
 @MainActor
 final class NutritionStore: ObservableObject {
+    private static let goalsStorageKey = "nutritionStore.goals"
+
     @Published private(set) var totals: NutritionTotals
     @Published private(set) var meals: [Meal]
-
-    let goals: NutritionGoals
+    @Published private(set) var goals: NutritionGoals
 
     init(
         totals: NutritionTotals = .zero,
         meals: [Meal] = [],
-        goals: NutritionGoals = .default
+        goals: NutritionGoals? = nil
     ) {
         self.totals = totals
         self.meals = meals
-        self.goals = goals
+        self.goals = goals ?? Self.loadGoals()
+    }
+
+    // MARK: - Loading from Database
+
+    func loadTodaysMeals(userId: UUID) async {
+        do {
+            let dbMeals = try await DatabaseService.shared.fetchTodaysMeals(userId: userId)
+
+            var loadedMeals: [Meal] = []
+            for dbMeal in dbMeals {
+                let dbChats = try await DatabaseService.shared.fetchMealChats(mealId: dbMeal.id)
+                let chatHistory = dbChats.map { ChatMessage(from: $0) }
+                let meal = Meal(from: dbMeal, chatHistory: chatHistory)
+                loadedMeals.append(meal)
+            }
+
+            // Merge with any pending (non-persisted) meals
+            let pendingMeals = meals.filter { !$0.isPersisted }
+            meals = pendingMeals + loadedMeals
+            recalculateTotals()
+        } catch {
+            print("Failed to load today's meals: \(error)")
+        }
     }
 
     /// Adds a placeholder meal that shows as "analyzing" while the upload happens in background
@@ -130,8 +197,8 @@ final class NutritionStore: ObservableObject {
         return mealID
     }
 
-    /// Updates a pending meal with the analysis results
-    func completePendingMeal(id: UUID, analysis: MealAnalysis, createdAt: Date) {
+    /// Updates a pending meal with the analysis results and persists to database
+    func completePendingMeal(id: UUID, analysis: MealAnalysis, createdAt: Date, initialChatHistory: [ChatMessage] = [], userId: UUID?) {
         guard let index = meals.firstIndex(where: { $0.id == id }) else {
             return
         }
@@ -147,9 +214,63 @@ final class NutritionStore: ObservableObject {
         )
         meal.detectedItems = analysis.items.map(\.name)
         meal.status = .ready
+        meal.chatHistory = initialChatHistory
 
         meals[index] = meal
         recalculateTotals()
+
+        // Persist to database if we have a userId
+        if let userId = userId {
+            let mealToSave = meal
+            Task {
+                await persistMeal(mealToSave, userId: userId, initialChatHistory: initialChatHistory)
+            }
+        }
+    }
+
+    private func persistMeal(_ meal: Meal, userId: UUID, initialChatHistory: [ChatMessage]) async {
+        do {
+            // Upload thumbnail if available
+            var thumbnailUrl: String? = nil
+            if let thumbnailData = meal.thumbnailData {
+                thumbnailUrl = try await DatabaseService.shared.uploadMealThumbnail(
+                    mealId: meal.id,
+                    userId: userId,
+                    imageData: thumbnailData
+                )
+            }
+
+            // Create DB insert model
+            let dbMealInsert = DBMealInsert(
+                userId: userId,
+                title: meal.title,
+                summary: meal.summary,
+                calories: meal.totals.calories,
+                proteinGrams: meal.totals.proteinGrams,
+                carbGrams: meal.totals.carbGrams,
+                fatGrams: meal.totals.fatGrams,
+                detectedItems: meal.detectedItems,
+                thumbnailUrl: thumbnailUrl,
+                date: meal.createdAt
+            )
+
+            // Insert meal with specific ID to preserve local ID
+            _ = try await DatabaseService.shared.insertMealWithId(id: meal.id, meal: dbMealInsert)
+
+            // Insert chat history
+            if !initialChatHistory.isEmpty {
+                let chatInserts = initialChatHistory.map { $0.toDBMealChatInsert(mealId: meal.id) }
+                _ = try await DatabaseService.shared.insertMealChats(chatInserts)
+            }
+
+            // Mark as persisted and update thumbnail URL
+            if let index = meals.firstIndex(where: { $0.id == meal.id }) {
+                meals[index].isPersisted = true
+                meals[index].thumbnailUrl = thumbnailUrl
+            }
+        } catch {
+            print("Failed to persist meal: \(error)")
+        }
     }
 
     /// Marks a pending meal as failed
@@ -182,18 +303,74 @@ final class NutritionStore: ObservableObject {
         recalculateTotals()
     }
 
-    func updateMeal(_ updatedMeal: Meal) {
+    func updateMeal(_ updatedMeal: Meal, userId: UUID? = nil) {
         guard let index = meals.firstIndex(where: { $0.id == updatedMeal.id }) else {
             return
         }
 
         meals[index] = updatedMeal
         recalculateTotals()
+
+        // Sync to database if persisted
+        if updatedMeal.isPersisted, let userId = userId {
+            Task {
+                await syncMealToDatabase(updatedMeal, userId: userId)
+            }
+        }
     }
 
-    func deleteMeal(id: Meal.ID) {
+    private func syncMealToDatabase(_ meal: Meal, userId: UUID) async {
+        do {
+            let dbMeal = meal.toDBMeal(userId: userId)
+            try await DatabaseService.shared.updateMeal(dbMeal)
+
+            // Sync chat history: delete existing and re-insert
+            try await DatabaseService.shared.deleteMealChats(mealId: meal.id)
+            if !meal.chatHistory.isEmpty {
+                let chatInserts = meal.chatHistory.map { $0.toDBMealChatInsert(mealId: meal.id) }
+                _ = try await DatabaseService.shared.insertMealChats(chatInserts)
+            }
+        } catch {
+            print("Failed to sync meal to database: \(error)")
+        }
+    }
+
+    func deleteMeal(id: Meal.ID, userId: UUID? = nil) {
+        // Check if meal is persisted before removing
+        let mealToDelete = meals.first { $0.id == id }
+        let wasPersisted = mealToDelete?.isPersisted ?? false
+
         meals.removeAll { $0.id == id }
         recalculateTotals()
+
+        // Delete from database if it was persisted
+        if wasPersisted, let userId = userId {
+            Task {
+                await deleteMealFromDatabase(id: id, userId: userId)
+            }
+        }
+    }
+
+    private func deleteMealFromDatabase(id: UUID, userId: UUID) async {
+        do {
+            // Delete thumbnail from storage
+            try await DatabaseService.shared.deleteMealThumbnail(mealId: id, userId: userId)
+        } catch {
+            // Thumbnail may not exist, that's ok
+            print("Note: Could not delete thumbnail (may not exist): \(error)")
+        }
+
+        do {
+            // Delete meal (chat history will cascade due to foreign key)
+            try await DatabaseService.shared.deleteMeal(id: id)
+        } catch {
+            print("Failed to delete meal from database: \(error)")
+        }
+    }
+
+    func updateGoals(_ updatedGoals: NutritionGoals) {
+        goals = updatedGoals
+        persistGoals()
     }
 
     private func resolvedTitle(from analysis: MealAnalysis) -> String {
@@ -219,6 +396,99 @@ final class NutritionStore: ObservableObject {
         totals = meals.filter { !$0.isAnalyzing && !$0.isFailed }.reduce(.zero) { partialResult, meal in
             partialResult + meal.totals
         }
+    }
+
+    private func persistGoals() {
+        guard let encodedGoals = try? JSONEncoder().encode(goals) else {
+            return
+        }
+
+        UserDefaults.standard.set(encodedGoals, forKey: Self.goalsStorageKey)
+    }
+
+    private static func loadGoals() -> NutritionGoals {
+        guard let storedGoals = UserDefaults.standard.data(forKey: goalsStorageKey),
+              let decodedGoals = try? JSONDecoder().decode(NutritionGoals.self, from: storedGoals) else {
+            return .default
+        }
+
+        return decodedGoals
+    }
+}
+
+// MARK: - Model Converters
+
+extension Meal {
+    init(from dbMeal: DBMeal, chatHistory: [ChatMessage] = []) {
+        self.init(
+            id: dbMeal.id,
+            title: dbMeal.title,
+            summary: dbMeal.summary ?? "",
+            totals: NutritionTotals(
+                calories: dbMeal.calories,
+                proteinGrams: dbMeal.proteinGrams,
+                carbGrams: dbMeal.carbGrams,
+                fatGrams: dbMeal.fatGrams
+            ),
+            detectedItems: dbMeal.detectedItems,
+            createdAt: dbMeal.createdAt ?? dbMeal.date,
+            status: .ready,
+            thumbnailData: nil,
+            thumbnailUrl: dbMeal.thumbnailUrl,
+            isPersisted: true,
+            chatHistory: chatHistory
+        )
+    }
+
+    func toDBMealInsert(userId: UUID) -> DBMealInsert {
+        DBMealInsert(
+            userId: userId,
+            title: title,
+            summary: summary,
+            calories: totals.calories,
+            proteinGrams: totals.proteinGrams,
+            carbGrams: totals.carbGrams,
+            fatGrams: totals.fatGrams,
+            detectedItems: detectedItems,
+            thumbnailUrl: thumbnailUrl,
+            date: createdAt
+        )
+    }
+
+    func toDBMeal(userId: UUID) -> DBMeal {
+        DBMeal(
+            id: id,
+            userId: userId,
+            title: title,
+            summary: summary,
+            calories: totals.calories,
+            proteinGrams: totals.proteinGrams,
+            carbGrams: totals.carbGrams,
+            fatGrams: totals.fatGrams,
+            detectedItems: detectedItems,
+            thumbnailUrl: thumbnailUrl,
+            date: createdAt,
+            createdAt: createdAt
+        )
+    }
+}
+
+extension ChatMessage {
+    init(from dbChat: DBMealChat) {
+        self.init(
+            id: dbChat.id,
+            role: ChatRole(rawValue: dbChat.role) ?? .assistant,
+            content: dbChat.content,
+            timestamp: dbChat.createdAt ?? Date()
+        )
+    }
+
+    func toDBMealChatInsert(mealId: UUID) -> DBMealChatInsert {
+        DBMealChatInsert(
+            mealId: mealId,
+            role: role.rawValue,
+            content: content
+        )
     }
 }
 
@@ -248,7 +518,8 @@ extension NutritionStore {
                     detectedItems: ["Pineapple"],
                     createdAt: .now
                 )
-            ]
+            ],
+            goals: .default
         )
     }
 }

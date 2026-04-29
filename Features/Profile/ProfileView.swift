@@ -1,8 +1,52 @@
 import SwiftUI
 
+private enum GoalField: Hashable {
+    case calories
+    case protein
+    case carbs
+    case fat
+}
+
+private enum ProfileField: Hashable {
+    case age
+    case weight
+    case heightFeet
+    case heightInches
+}
+
 struct ProfileView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
+    @ObservedObject private var authManager = AuthManager.shared
+    @State private var showSignOutAlert = false
     @State private var notificationsEnabled = true
+    @State private var caloriesInput = ""
+    @State private var proteinInput = ""
+    @State private var carbsInput = ""
+    @State private var fatInput = ""
+    @State private var editingGoalField: GoalField?
+    @FocusState private var focusedGoalField: GoalField?
+
+    // Profile data from DB
+    @State private var displayName: String = ""
+    @State private var memberSince: String = ""
+    @State private var age: Int = 0
+    @State private var weightLbs: Int = 0
+    @State private var heightFeet: Int = 5
+    @State private var heightInches: Int = 0
+    @State private var isLoadingProfile = true
+
+    // Profile editing
+    @State private var ageInput = ""
+    @State private var weightInput = ""
+    @State private var heightFeetInput = ""
+    @State private var heightInchesInput = ""
+    @State private var editingProfileField: ProfileField?
+    @FocusState private var focusedProfileField: ProfileField?
+
+    // Height picker
+    @State private var showHeightPicker = false
+    @State private var tempHeightFeet: Int = 5
+    @State private var tempHeightInches: Int = 9
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -18,6 +62,100 @@ struct ProfileView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .toolbar(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+
+                Button("Done") {
+                    commitFocusedGoal()
+                    commitFocusedProfileField()
+                }
+            }
+        }
+        .onAppear {
+            syncGoalInputs()
+            syncProfileInputs()
+        }
+        .task {
+            await loadProfileFromDB()
+            await loadGoalsFromDB()
+        }
+        .onChange(of: nutritionStore.goals) { _ in
+            syncGoalInputs()
+        }
+        .onChange(of: focusedGoalField) { newValue in
+            if newValue == nil, let editingGoalField {
+                finishEditing(field: editingGoalField)
+            }
+        }
+        .onChange(of: focusedProfileField) { newValue in
+            if newValue == nil, let editingProfileField {
+                finishEditingProfile(field: editingProfileField)
+            }
+        }
+        .sheet(isPresented: $showHeightPicker) {
+            heightPickerSheet
+                .presentationDetents([.height(280)])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    // MARK: - Height Picker Sheet
+
+    private var heightPickerSheet: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Cancel") {
+                    showHeightPicker = false
+                }
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("Height")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+                Spacer()
+
+                Button("Done") {
+                    heightFeet = tempHeightFeet
+                    heightInches = tempHeightInches
+                    heightFeetInput = String(heightFeet)
+                    heightInchesInput = String(heightInches)
+                    showHeightPicker = false
+                    Task {
+                        await saveProfileToDB()
+                    }
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(accentColor)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+
+            HStack(spacing: 0) {
+                Picker("Feet", selection: $tempHeightFeet) {
+                    ForEach(3...8, id: \.self) { feet in
+                        Text("\(feet) ft")
+                            .tag(feet)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+
+                Picker("Inches", selection: $tempHeightInches) {
+                    ForEach(0...11, id: \.self) { inches in
+                        Text("\(inches) in")
+                            .tag(inches)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 20)
+        }
     }
 
     // MARK: - Profile Header
@@ -35,29 +173,29 @@ struct ProfileView: View {
                     )
                     .frame(width: 88, height: 88)
 
-                Text("A")
+                Text(String(displayName.first ?? "?").uppercased())
                     .font(.system(size: 36, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }
 
             VStack(spacing: 4) {
-                Text("Alex")
+                Text(displayName.isEmpty ? "User" : displayName)
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
 
-                Text("Member since 2024")
+                Text(memberSince.isEmpty ? "Member" : memberSince)
                     .font(.system(size: 14, weight: .medium, design: .rounded))
                     .foregroundStyle(.tertiary)
             }
 
-            HStack(spacing: 24) {
-                statItem(value: "28", label: "Age")
+            HStack(spacing: 16) {
+                editableStatItem(field: .age, value: age, label: "Age", unit: "")
                 statDivider
-                statItem(value: "72", label: "kg")
+                editableStatItem(field: .weight, value: weightLbs, label: "lbs", unit: "")
                 statDivider
-                statItem(value: "175", label: "cm")
+                heightStatItem
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .padding(.vertical, 16)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -69,15 +207,47 @@ struct ProfileView: View {
         .background(cardBackground)
     }
 
-    private func statItem(value: String, label: String) -> some View {
+    private func editableStatItem(field: ProfileField, value: Int, label: String, unit: String) -> some View {
         VStack(spacing: 2) {
-            Text(value)
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
+            if editingProfileField == field {
+                TextField("", text: bindingForProfile(field))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+                    .keyboardType(.numberPad)
+                    .focused($focusedProfileField, equals: field)
+                    .frame(width: 50)
+            } else {
+                Text("\(value)\(unit)")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+            }
 
             Text(label)
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            beginEditingProfile(field)
+        }
+    }
+
+    private var heightStatItem: some View {
+        VStack(spacing: 2) {
+            Text("\(heightFeet)'\(heightInches)\"")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            Text("Height")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            tempHeightFeet = heightFeet
+            tempHeightInches = heightInches
+            showHeightPicker = true
         }
     }
 
@@ -91,48 +261,41 @@ struct ProfileView: View {
 
     private var goalsCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Daily Goals")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Spacer()
-
-                Button {
-                } label: {
-                    Text("Edit")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(accentColor)
-                }
-            }
+            Text("Daily Goals")
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
 
             VStack(spacing: 12) {
                 goalRow(
                     icon: "flame.fill",
                     iconColor: Color(red: 0.95, green: 0.45, blue: 0.35),
                     title: "Calories",
-                    value: "\(nutritionStore.goals.calories) kcal"
+                    field: .calories,
+                    unit: "kcal"
                 )
 
                 goalRow(
                     icon: "bolt.fill",
                     iconColor: Color(red: 0.95, green: 0.62, blue: 0.22),
                     title: "Protein",
-                    value: "\(Int(nutritionStore.goals.proteinGrams))g"
+                    field: .protein,
+                    unit: "g"
                 )
 
                 goalRow(
                     icon: "leaf.fill",
                     iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
                     title: "Carbs",
-                    value: "\(Int(nutritionStore.goals.carbGrams))g"
+                    field: .carbs,
+                    unit: "g"
                 )
 
                 goalRow(
                     icon: "drop.fill",
                     iconColor: Color(red: 0.85, green: 0.35, blue: 0.45),
                     title: "Fat",
-                    value: "\(Int(nutritionStore.goals.fatGrams))g"
+                    field: .fat,
+                    unit: "g"
                 )
             }
         }
@@ -140,7 +303,7 @@ struct ProfileView: View {
         .background(cardBackground)
     }
 
-    private func goalRow(icon: String, iconColor: Color, title: String, value: String) -> some View {
+    private func goalRow(icon: String, iconColor: Color, title: String, field: GoalField, unit: String) -> some View {
         HStack(spacing: 14) {
             Circle()
                 .fill(iconColor.opacity(0.15))
@@ -157,11 +320,36 @@ struct ProfileView: View {
 
             Spacer()
 
-            Text(value)
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
+            if editingGoalField == field {
+                HStack(spacing: 6) {
+                    TextField(title, text: binding(for: field))
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.numberPad)
+                        .focused($focusedGoalField, equals: field)
+                        .frame(minWidth: 56)
+
+                    Text(unit)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+            } else {
+                Text(displayValue(for: field, unit: unit))
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(editingGoalField == field ? Color(uiColor: .tertiarySystemGroupedBackground) : .clear)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            beginEditing(field)
+        }
     }
 
     // MARK: - Settings Card
@@ -291,6 +479,7 @@ struct ProfileView: View {
             .buttonStyle(.plain)
 
             Button {
+                showSignOutAlert = true
             } label: {
                 HStack {
                     Spacer()
@@ -308,6 +497,16 @@ struct ProfileView: View {
                 )
             }
             .buttonStyle(.plain)
+            .alert("Log Out", isPresented: $showSignOutAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Log Out", role: .destructive) {
+                    Task {
+                        try? await authManager.signOut()
+                    }
+                }
+            } message: {
+                Text("Are you sure you want to log out?")
+            }
 
             Text("Version 1.0.0")
                 .font(.system(size: 13, weight: .medium, design: .rounded))
@@ -325,6 +524,312 @@ struct ProfileView: View {
 
     private var accentColor: Color {
         Color(red: 0.35, green: 0.78, blue: 0.48)
+    }
+
+    private func binding(for field: GoalField) -> Binding<String> {
+        switch field {
+        case .calories:
+            return $caloriesInput
+        case .protein:
+            return $proteinInput
+        case .carbs:
+            return $carbsInput
+        case .fat:
+            return $fatInput
+        }
+    }
+
+    private func beginEditing(_ field: GoalField) {
+        if editingGoalField == field {
+            focusedGoalField = field
+            return
+        }
+
+        if let editingGoalField {
+            applyGoalInput(for: editingGoalField)
+        }
+
+        // Also commit any profile editing
+        if let editingProfileField {
+            finishEditingProfile(field: editingProfileField)
+            focusedProfileField = nil
+        }
+
+        editingGoalField = field
+        focusedGoalField = field
+    }
+
+    private func commitFocusedGoal() {
+        guard let editingGoalField else {
+            return
+        }
+
+        finishEditing(field: editingGoalField)
+        focusedGoalField = nil
+    }
+
+    private func finishEditing(field: GoalField) {
+        applyGoalInput(for: field)
+        editingGoalField = nil
+    }
+
+    private func applyGoalInput(for field: GoalField) {
+        let sanitizedValue = parsedValue(for: field) ?? currentValue(for: field)
+
+        switch field {
+        case .calories:
+            nutritionStore.updateGoals(
+                NutritionGoals(
+                    calories: sanitizedValue,
+                    proteinGrams: nutritionStore.goals.proteinGrams,
+                    carbGrams: nutritionStore.goals.carbGrams,
+                    fatGrams: nutritionStore.goals.fatGrams
+                )
+            )
+        case .protein:
+            nutritionStore.updateGoals(
+                NutritionGoals(
+                    calories: nutritionStore.goals.calories,
+                    proteinGrams: Double(sanitizedValue),
+                    carbGrams: nutritionStore.goals.carbGrams,
+                    fatGrams: nutritionStore.goals.fatGrams
+                )
+            )
+        case .carbs:
+            nutritionStore.updateGoals(
+                NutritionGoals(
+                    calories: nutritionStore.goals.calories,
+                    proteinGrams: nutritionStore.goals.proteinGrams,
+                    carbGrams: Double(sanitizedValue),
+                    fatGrams: nutritionStore.goals.fatGrams
+                )
+            )
+        case .fat:
+            nutritionStore.updateGoals(
+                NutritionGoals(
+                    calories: nutritionStore.goals.calories,
+                    proteinGrams: nutritionStore.goals.proteinGrams,
+                    carbGrams: nutritionStore.goals.carbGrams,
+                    fatGrams: Double(sanitizedValue)
+                )
+            )
+        }
+
+        // Save to database
+        Task {
+            await saveGoalsToDB()
+        }
+    }
+
+    private func parsedValue(for field: GoalField) -> Int? {
+        let digitsOnly = binding(for: field).wrappedValue.filter(\.isNumber)
+        return Int(digitsOnly)
+    }
+
+    private func currentValue(for field: GoalField) -> Int {
+        switch field {
+        case .calories:
+            return nutritionStore.goals.calories
+        case .protein:
+            return Int(nutritionStore.goals.proteinGrams.rounded())
+        case .carbs:
+            return Int(nutritionStore.goals.carbGrams.rounded())
+        case .fat:
+            return Int(nutritionStore.goals.fatGrams.rounded())
+        }
+    }
+
+    private func displayValue(for field: GoalField, unit: String) -> String {
+        "\(currentValue(for: field)) \(unit)"
+    }
+
+    private func syncGoalInputs() {
+        caloriesInput = String(nutritionStore.goals.calories)
+        proteinInput = String(Int(nutritionStore.goals.proteinGrams.rounded()))
+        carbsInput = String(Int(nutritionStore.goals.carbGrams.rounded()))
+        fatInput = String(Int(nutritionStore.goals.fatGrams.rounded()))
+    }
+
+    // MARK: - Profile Editing
+
+    private func bindingForProfile(_ field: ProfileField) -> Binding<String> {
+        switch field {
+        case .age:
+            return $ageInput
+        case .weight:
+            return $weightInput
+        case .heightFeet:
+            return $heightFeetInput
+        case .heightInches:
+            return $heightInchesInput
+        }
+    }
+
+    private func syncProfileInputs() {
+        ageInput = String(age)
+        weightInput = String(weightLbs)
+        heightFeetInput = String(heightFeet)
+        heightInchesInput = String(heightInches)
+    }
+
+    private func beginEditingProfile(_ field: ProfileField) {
+        if editingProfileField == field {
+            focusedProfileField = field
+            return
+        }
+
+        if let editingProfileField {
+            applyProfileInput(for: editingProfileField)
+        }
+
+        // Also commit any goal editing
+        if let editingGoalField {
+            finishEditing(field: editingGoalField)
+            focusedGoalField = nil
+        }
+
+        editingProfileField = field
+        focusedProfileField = field
+    }
+
+    private func commitFocusedProfileField() {
+        guard let editingProfileField else {
+            return
+        }
+
+        finishEditingProfile(field: editingProfileField)
+        focusedProfileField = nil
+    }
+
+    private func finishEditingProfile(field: ProfileField) {
+        applyProfileInput(for: field)
+        editingProfileField = nil
+    }
+
+    private func applyProfileInput(for field: ProfileField) {
+        switch field {
+        case .age:
+            if let value = Int(ageInput.filter(\.isNumber)), value > 0 {
+                age = value
+            }
+            ageInput = String(age)
+        case .weight:
+            if let value = Int(weightInput.filter(\.isNumber)), value > 0 {
+                weightLbs = value
+            }
+            weightInput = String(weightLbs)
+        case .heightFeet:
+            if let value = Int(heightFeetInput.filter(\.isNumber)), value >= 0 {
+                heightFeet = min(value, 8)
+            }
+            heightFeetInput = String(heightFeet)
+        case .heightInches:
+            if let value = Int(heightInchesInput.filter(\.isNumber)), value >= 0 {
+                heightInches = min(value, 11)
+            }
+            heightInchesInput = String(heightInches)
+        }
+
+        // Save to database
+        Task {
+            await saveProfileToDB()
+        }
+    }
+
+    // MARK: - Database Operations
+
+    private func loadProfileFromDB() async {
+        guard let userId = authManager.currentUserId else { return }
+
+        do {
+            if let profile = try await DatabaseService.shared.fetchProfile(userId: userId) {
+                await MainActor.run {
+                    displayName = profile.displayName ?? ""
+                    age = profile.age ?? 0
+                    weightLbs = profile.weightLbs ?? 0
+                    heightFeet = profile.heightFeet ?? 5
+                    heightInches = profile.heightInches ?? 0
+
+                    // Format member since date
+                    if let createdAt = profile.createdAt {
+                        let formatter = DateFormatter()
+                        formatter.dateFormat = "yyyy"
+                        memberSince = "Member since \(formatter.string(from: createdAt))"
+                    }
+
+                    syncProfileInputs()
+                    isLoadingProfile = false
+                }
+            } else {
+                isLoadingProfile = false
+            }
+        } catch {
+            print("Failed to load profile: \(error)")
+            isLoadingProfile = false
+        }
+    }
+
+    private func loadGoalsFromDB() async {
+        guard let userId = authManager.currentUserId else { return }
+
+        do {
+            if let dbGoals = try await DatabaseService.shared.fetchGoals(userId: userId) {
+                await MainActor.run {
+                    let goals = NutritionGoals(
+                        calories: dbGoals.calories,
+                        proteinGrams: dbGoals.proteinGrams,
+                        carbGrams: dbGoals.carbGrams,
+                        fatGrams: dbGoals.fatGrams
+                    )
+                    nutritionStore.updateGoals(goals)
+                    syncGoalInputs()
+                }
+            }
+        } catch {
+            print("Failed to load goals: \(error)")
+        }
+    }
+
+    private func saveProfileToDB() async {
+        guard let userId = authManager.currentUserId else { return }
+
+        let profile = DBProfile(
+            id: userId,
+            email: nil,
+            phone: nil,
+            displayName: displayName.isEmpty ? nil : displayName,
+            age: age > 0 ? age : nil,
+            weightLbs: weightLbs > 0 ? weightLbs : nil,
+            heightFeet: heightFeet,
+            heightInches: heightInches,
+            createdAt: nil,
+            updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateProfile(profile)
+        } catch {
+            print("Failed to save profile: \(error)")
+        }
+    }
+
+    private func saveGoalsToDB() async {
+        guard let userId = authManager.currentUserId else { return }
+
+        let dbGoals = DBNutritionGoals(
+            userId: userId,
+            calories: nutritionStore.goals.calories,
+            proteinGrams: nutritionStore.goals.proteinGrams,
+            carbGrams: nutritionStore.goals.carbGrams,
+            fatGrams: nutritionStore.goals.fatGrams,
+            updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateGoals(dbGoals)
+        } catch {
+            print("Failed to save goals: \(error)")
+        }
     }
 }
 

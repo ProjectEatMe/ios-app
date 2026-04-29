@@ -14,6 +14,7 @@ private struct UserAlert: Identifiable {
 }
 
 struct AppRootView: View {
+    @EnvironmentObject private var authManager: AuthManager
     @StateObject private var nutritionStore = NutritionStore()
     @State private var captureSession: CaptureSession?
     @State private var pendingCapturedPhoto: CapturedPhoto?
@@ -21,6 +22,7 @@ struct AppRootView: View {
     @State private var pendingRetakeSession: CaptureSession?
     @State private var userAlert: UserAlert?
     @State private var showTextMealEntry = false
+    @State private var hasLoadedMeals = false
 
     private let uploader: OpenAIImageUploader = OpenAIImageUploader()
 
@@ -34,6 +36,7 @@ struct AppRootView: View {
                 FloatingActionMenu(bottomInset: proxy.safeAreaInsets.bottom) { action in
                     handleActionSelection(action)
                 }
+                .ignoresSafeArea(.keyboard)
             }
         }
         .fullScreenCover(item: $captureSession, onDismiss: presentPendingCaptureIfNeeded) { session in
@@ -59,6 +62,7 @@ struct AppRootView: View {
                 capturedPhoto = nil
             }
             .environmentObject(nutritionStore)
+            .environmentObject(authManager)
         }
         .alert(item: $userAlert) { alert in
             Alert(
@@ -72,7 +76,19 @@ struct AppRootView: View {
                 // onDismiss callback - nothing extra needed
             }
             .environmentObject(nutritionStore)
+            .environmentObject(authManager)
         }
+        .task {
+            await loadInitialData()
+        }
+    }
+
+    private func loadInitialData() async {
+        guard !hasLoadedMeals, let userId = authManager.currentUserId else {
+            return
+        }
+        hasLoadedMeals = true
+        await nutritionStore.loadTodaysMeals(userId: userId)
     }
 
     private func handleActionSelection(_ action: FloatingActionMenuAction) {

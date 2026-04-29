@@ -6,6 +6,7 @@ struct TextMealEntryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var nutritionStore: NutritionStore
+    @EnvironmentObject private var authManager: AuthManager
 
     @State private var mealDescription = ""
     @FocusState private var isTextFieldFocused: Bool
@@ -192,11 +193,29 @@ struct TextMealEntryView: View {
             do {
                 let response = try await analyzer.analyze(request)
 
+                // Build initial chat history
+                let userMessage = ChatMessage(
+                    role: .user,
+                    content: description,
+                    timestamp: response.createdAt
+                )
+
+                let assistantSummary = buildAssistantSummary(from: response.analysis)
+                let assistantMessage = ChatMessage(
+                    role: .assistant,
+                    content: assistantSummary,
+                    timestamp: response.createdAt
+                )
+
+                let initialChatHistory = [userMessage, assistantMessage]
+
                 await MainActor.run {
                     nutritionStore.completePendingMeal(
                         id: mealID,
                         analysis: response.analysis,
-                        createdAt: response.createdAt
+                        createdAt: response.createdAt,
+                        initialChatHistory: initialChatHistory,
+                        userId: authManager.currentUserId
                     )
                 }
             } catch {
@@ -205,5 +224,11 @@ struct TextMealEntryView: View {
                 }
             }
         }
+    }
+
+    private func buildAssistantSummary(from analysis: MealAnalysis) -> String {
+        let itemsList = analysis.items.map { "\($0.name) (\($0.calories) kcal)" }
+        let itemsDescription = itemsList.isEmpty ? "your meal" : itemsList.joined(separator: ", ")
+        return "I detected \(itemsDescription). Total: \(analysis.totals.calories) kcal, \(Int(analysis.totals.proteinGrams))g protein, \(Int(analysis.totals.carbGrams))g carbs, \(Int(analysis.totals.fatGrams))g fat."
     }
 }

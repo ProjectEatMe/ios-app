@@ -1,16 +1,827 @@
 import SwiftUI
 
-struct StatsView: View {
-    var body: some View {
-        Color.clear
-        .navigationTitle("Stats")
+private struct DayStats: Identifiable {
+    let id = UUID()
+    let date: Date
+    let totals: NutritionTotals
+    let mealCount: Int
+
+    var dayName: String {
+        let formatter = DateFormatter()
+        if Calendar.current.isDateInToday(date) {
+            return "Today"
+        } else if Calendar.current.isDateInYesterday(date) {
+            return "Yesterday"
+        } else {
+            formatter.dateFormat = "EEE"
+            return formatter.string(from: date)
+        }
+    }
+
+    var shortDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        return formatter.string(from: date)
     }
 }
+
+private struct WeekStats: Identifiable {
+    let id = UUID()
+    let weekNumber: Int
+    let startDate: Date
+    let endDate: Date
+    let totalCalories: Int
+    let totalProtein: Double
+    let totalCarbs: Double
+    let totalFat: Double
+    let daysWithData: Int
+    let totalMeals: Int
+
+    var avgCalories: Int {
+        daysWithData > 0 ? totalCalories / daysWithData : 0
+    }
+
+    var avgProtein: Double {
+        daysWithData > 0 ? totalProtein / Double(daysWithData) : 0
+    }
+
+    var avgCarbs: Double {
+        daysWithData > 0 ? totalCarbs / Double(daysWithData) : 0
+    }
+
+    var avgFat: Double {
+        daysWithData > 0 ? totalFat / Double(daysWithData) : 0
+    }
+
+    var dateRange: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        return "\(formatter.string(from: startDate)) - \(formatter.string(from: endDate))"
+    }
+
+    var isCurrentWeek: Bool {
+        let calendar = Calendar.current
+        return calendar.isDate(endDate, inSameDayAs: Date()) ||
+               (startDate <= Date() && endDate >= Date())
+    }
+}
+
+struct StatsView: View {
+    @EnvironmentObject private var nutritionStore: NutritionStore
+    @State private var selectedTab: StatsPeriod = .week
+
+    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
+
+    private enum StatsPeriod: Int, CaseIterable {
+        case week = 0
+        case month = 1
+
+        var title: String {
+            switch self {
+            case .week: return "This Week"
+            case .month: return "This Month"
+            }
+        }
+    }
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            weekView
+                .tag(StatsPeriod.week)
+
+            monthView
+                .tag(StatsPeriod.month)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Stats")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+            }
+        }
+    }
+
+    // MARK: - Week View
+
+    private var weekView: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 24) {
+                headerSection(title: "This Week", subtitle: weekRangeText, showRightArrow: true)
+                weeklyChartCard
+                dailyBreakdownSection(stats: weeklyStats.reversed())
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 40)
+        }
+    }
+
+    // MARK: - Month View
+
+    private var monthView: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 24) {
+                headerSection(title: "This Month", subtitle: monthRangeText, showLeftArrow: true)
+                monthlyChartCard
+                weeklyBreakdownSection
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 40)
+        }
+    }
+
+    // MARK: - Header
+
+    private func headerSection(title: String, subtitle: String, showLeftArrow: Bool = false, showRightArrow: Bool = false) -> some View {
+        HStack {
+            if showLeftArrow {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Text(subtitle)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if showRightArrow {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private var weekRangeText: String {
+        let calendar = Calendar.current
+        let today = Date()
+        guard let weekStart = calendar.date(byAdding: .day, value: -6, to: today) else {
+            return ""
+        }
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        return "\(formatter.string(from: weekStart)) - \(formatter.string(from: today))"
+    }
+
+    private var monthRangeText: String {
+        let calendar = Calendar.current
+        let today = Date()
+        guard let monthStart = calendar.date(byAdding: .day, value: -29, to: today) else {
+            return ""
+        }
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        return "\(formatter.string(from: monthStart)) - \(formatter.string(from: today))"
+    }
+
+    // MARK: - Weekly Chart
+
+    private var weeklyChartCard: some View {
+        VStack(spacing: 20) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Weekly Calories")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    Text("\(weeklyStats.map(\.totals.calories).reduce(0, +))")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    + Text(" kcal")
+                        .font(.system(size: 16, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("Daily Avg")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+
+                    let daysWithData = weeklyStats.filter { $0.totals.calories > 0 }.count
+                    let avg = daysWithData > 0 ? weeklyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
+                    Text("\(avg) kcal")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            // Bar Chart
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(weeklyStats) { day in
+                    let isOver = day.totals.calories > nutritionStore.goals.calories
+                    let isToday = Calendar.current.isDateInToday(day.date)
+
+                    VStack(spacing: 8) {
+                        // Bar
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(barColor(isOver: isOver, isToday: isToday))
+                            .frame(height: barHeight(for: day.totals.calories, in: weeklyStats))
+                            .frame(maxWidth: .infinity)
+                            .overlay(
+                                isOver ?
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .stroke(overColor, lineWidth: 2)
+                                    : nil
+                            )
+
+                        // Day label
+                        Text(day.dayName.prefix(1))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(
+                                isToday ? .primary : .tertiary
+                            )
+                    }
+                }
+            }
+            .frame(height: 140)
+            .padding(.top, 8)
+        }
+        .padding(20)
+        .background(cardBackground)
+    }
+
+    private func barHeight(for calories: Int, in stats: [DayStats]) -> CGFloat {
+        let maxCalories = max(stats.map(\.totals.calories).max() ?? 1, nutritionStore.goals.calories)
+        guard maxCalories > 0 else { return 10 }
+        let ratio = CGFloat(calories) / CGFloat(maxCalories)
+        return max(ratio * 100, calories > 0 ? 10 : 4)
+    }
+
+    // MARK: - Monthly Chart
+
+    private var monthlyChartCard: some View {
+        let weeklySummaries = monthlyWeekSummaries
+
+        return VStack(spacing: 20) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Monthly Calories")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    Text("\(monthlyStats.map(\.totals.calories).reduce(0, +))")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    + Text(" kcal")
+                        .font(.system(size: 16, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("Daily Avg")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+
+                    let daysWithData = monthlyStats.filter { $0.totals.calories > 0 }.count
+                    let avg = daysWithData > 0 ? monthlyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
+                    Text("\(avg) kcal")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            // Bar Chart - Weekly summaries
+            HStack(alignment: .bottom, spacing: 12) {
+                ForEach(Array(weeklySummaries.enumerated()), id: \.offset) { index, weekData in
+                    let isCurrentWeek = index == weeklySummaries.count - 1
+                    let weeklyGoal = nutritionStore.goals.calories * 7
+                    let isOver = weekData.calories > weeklyGoal
+
+                    VStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(monthBarColor(isOver: isOver, isCurrentWeek: isCurrentWeek))
+                            .frame(height: monthBarHeight(for: weekData.calories, in: weeklySummaries))
+                            .frame(maxWidth: .infinity)
+
+                        Text("W\(index + 1)")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(isCurrentWeek ? .primary : .tertiary)
+                    }
+                }
+            }
+            .frame(height: 140)
+            .padding(.top, 8)
+        }
+        .padding(20)
+        .background(cardBackground)
+    }
+
+    private func monthBarColor(isOver: Bool, isCurrentWeek: Bool) -> Color {
+        if isOver {
+            return overColor
+        } else if isCurrentWeek {
+            return accentColor
+        } else {
+            return accentColor.opacity(0.4)
+        }
+    }
+
+    private func monthBarHeight(for calories: Int, in weeks: [(calories: Int, days: Int)]) -> CGFloat {
+        let maxCalories = max(weeks.map(\.calories).max() ?? 1, nutritionStore.goals.calories * 7)
+        guard maxCalories > 0 else { return 10 }
+        let ratio = CGFloat(calories) / CGFloat(maxCalories)
+        return max(ratio * 100, calories > 0 ? 10 : 4)
+    }
+
+    private var monthlyWeekSummaries: [(calories: Int, days: Int)] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        // Get 4 weeks of data
+        var weeks: [(calories: Int, days: Int)] = []
+        for weekIndex in (0..<4).reversed() {
+            let weekEnd = calendar.date(byAdding: .day, value: -(weekIndex * 7), to: today)!
+            let weekStart = calendar.date(byAdding: .day, value: -6, to: weekEnd)!
+
+            let weekCalories = monthlyStats.filter { day in
+                day.date >= weekStart && day.date <= weekEnd
+            }.map(\.totals.calories).reduce(0, +)
+
+            weeks.append((calories: weekCalories, days: 7))
+        }
+        return weeks
+    }
+
+    // MARK: - Weekly Breakdown (for Month view)
+
+    private var weeklyBreakdownSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Weekly Breakdown")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            VStack(spacing: 12) {
+                ForEach(weeklyBreakdownStats.reversed()) { week in
+                    weekCard(week)
+                }
+            }
+        }
+    }
+
+    private func weekCard(_ week: WeekStats) -> some View {
+        let isCaloriesOver = week.avgCalories > nutritionStore.goals.calories
+        let caloriesOverAmount = week.avgCalories - nutritionStore.goals.calories
+
+        return VStack(spacing: 14) {
+            // Header row
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(week.isCurrentWeek ? "This Week" : "Week \(week.weekNumber)")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+
+                    Text(week.dateRange)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text("\(week.avgCalories)")
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(isCaloriesOver ? overColor : .primary)
+
+                        if isCaloriesOver {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(overColor)
+                        }
+                    }
+
+                    if isCaloriesOver {
+                        Text("+\(caloriesOverAmount) avg/day")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(overColor)
+                    } else {
+                        Text("avg kcal/day")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+
+            // Progress bar
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(isCaloriesOver ? overColor.opacity(0.2) : Color(uiColor: .systemGray5))
+                        .frame(height: 8)
+
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(weekProgressColor(for: week))
+                        .frame(width: weekProgressWidth(for: week, in: geometry.size.width), height: 8)
+                }
+            }
+            .frame(height: 8)
+
+            // Macros row - showing averages
+            HStack(spacing: 0) {
+                weekMacroItem(
+                    name: "Protein",
+                    value: Int(week.avgProtein.rounded()),
+                    goal: Int(nutritionStore.goals.proteinGrams.rounded()),
+                    color: Color(red: 0.95, green: 0.62, blue: 0.22)
+                )
+
+                Spacer()
+
+                weekMacroItem(
+                    name: "Carbs",
+                    value: Int(week.avgCarbs.rounded()),
+                    goal: Int(nutritionStore.goals.carbGrams.rounded()),
+                    color: Color(red: 0.35, green: 0.55, blue: 0.95)
+                )
+
+                Spacer()
+
+                weekMacroItem(
+                    name: "Fat",
+                    value: Int(week.avgFat.rounded()),
+                    goal: Int(nutritionStore.goals.fatGrams.rounded()),
+                    color: Color(red: 0.85, green: 0.35, blue: 0.45)
+                )
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Image(systemName: "fork.knife")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+
+                    Text("\(week.totalMeals)")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    Text("meals")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private func weekMacroItem(name: String, value: Int, goal: Int, color: Color) -> some View {
+        let isOver = value > goal
+
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(isOver ? overColor : color)
+                .frame(width: 8, height: 8)
+
+            Text("\(value)")
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(isOver ? overColor : .primary)
+
+            Text("avg")
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private func weekProgressColor(for week: WeekStats) -> Color {
+        let progress = Double(week.avgCalories) / Double(nutritionStore.goals.calories)
+        if progress > 1.0 {
+            return overColor
+        } else if progress >= 1.0 {
+            return accentColor
+        } else if progress >= 0.7 {
+            return Color(red: 0.95, green: 0.62, blue: 0.22)
+        } else {
+            return accentColor.opacity(0.6)
+        }
+    }
+
+    private func weekProgressWidth(for week: WeekStats, in totalWidth: CGFloat) -> CGFloat {
+        guard nutritionStore.goals.calories > 0 else { return 0 }
+        let progress = min(Double(week.avgCalories) / Double(nutritionStore.goals.calories), 1.0)
+        return totalWidth * CGFloat(progress)
+    }
+
+    private var weeklyBreakdownStats: [WeekStats] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        return (0..<4).map { weekIndex in
+            let weekEnd = calendar.date(byAdding: .day, value: -(weekIndex * 7), to: today)!
+            let weekStart = calendar.date(byAdding: .day, value: -6, to: weekEnd)!
+
+            let weekDays = monthlyStats.filter { day in
+                day.date >= weekStart && day.date <= weekEnd
+            }
+
+            let daysWithData = weekDays.filter { $0.totals.calories > 0 }.count
+            let totalCalories = weekDays.map(\.totals.calories).reduce(0, +)
+            let totalProtein = weekDays.map(\.totals.proteinGrams).reduce(0, +)
+            let totalCarbs = weekDays.map(\.totals.carbGrams).reduce(0, +)
+            let totalFat = weekDays.map(\.totals.fatGrams).reduce(0, +)
+            let totalMeals = weekDays.map(\.mealCount).reduce(0, +)
+
+            return WeekStats(
+                weekNumber: 4 - weekIndex,
+                startDate: weekStart,
+                endDate: weekEnd,
+                totalCalories: totalCalories,
+                totalProtein: totalProtein,
+                totalCarbs: totalCarbs,
+                totalFat: totalFat,
+                daysWithData: daysWithData,
+                totalMeals: totalMeals
+            )
+        }
+    }
+
+    private func barColor(isOver: Bool, isToday: Bool) -> Color {
+        if isOver {
+            return overColor
+        } else if isToday {
+            return accentColor
+        } else {
+            return accentColor.opacity(0.4)
+        }
+    }
+
+    // MARK: - Daily Breakdown
+
+    private func dailyBreakdownSection(stats: [DayStats]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Daily Breakdown")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            VStack(spacing: 12) {
+                ForEach(stats) { day in
+                    dayCard(day)
+                }
+            }
+        }
+    }
+
+    private func dayCard(_ day: DayStats) -> some View {
+        let isCaloriesOver = day.totals.calories > nutritionStore.goals.calories
+        let caloriesOverAmount = day.totals.calories - nutritionStore.goals.calories
+
+        return VStack(spacing: 14) {
+            // Header row
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(day.dayName)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+
+                    Text(day.shortDate)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text("\(day.totals.calories)")
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(isCaloriesOver ? overColor : .primary)
+
+                        if isCaloriesOver {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(overColor)
+                        }
+                    }
+
+                    if isCaloriesOver {
+                        Text("+\(caloriesOverAmount) over")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(overColor)
+                    } else {
+                        Text("of \(nutritionStore.goals.calories) kcal")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+
+            // Progress bar
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(isCaloriesOver ? overColor.opacity(0.2) : Color(uiColor: .systemGray5))
+                        .frame(height: 8)
+
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(progressColor(for: day))
+                        .frame(width: progressWidth(for: day, in: geometry.size.width), height: 8)
+                }
+            }
+            .frame(height: 8)
+
+            // Macros row
+            HStack(spacing: 0) {
+                macroItem(
+                    name: "Protein",
+                    value: Int(day.totals.proteinGrams.rounded()),
+                    goal: Int(nutritionStore.goals.proteinGrams.rounded()),
+                    color: Color(red: 0.95, green: 0.62, blue: 0.22)
+                )
+
+                Spacer()
+
+                macroItem(
+                    name: "Carbs",
+                    value: Int(day.totals.carbGrams.rounded()),
+                    goal: Int(nutritionStore.goals.carbGrams.rounded()),
+                    color: Color(red: 0.35, green: 0.55, blue: 0.95)
+                )
+
+                Spacer()
+
+                macroItem(
+                    name: "Fat",
+                    value: Int(day.totals.fatGrams.rounded()),
+                    goal: Int(nutritionStore.goals.fatGrams.rounded()),
+                    color: Color(red: 0.85, green: 0.35, blue: 0.45)
+                )
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Image(systemName: "fork.knife")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+
+                    Text("\(day.mealCount)")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    Text("meals")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private let overColor = Color(red: 0.95, green: 0.45, blue: 0.35)
+
+    private func macroItem(name: String, value: Int, goal: Int, color: Color) -> some View {
+        let isOver = value > goal
+        let overAmount = value - goal
+
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(isOver ? overColor : color)
+                .frame(width: 8, height: 8)
+
+            Text("\(value)")
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(isOver ? overColor : .primary)
+
+            if isOver {
+                Text("+\(overAmount)")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(overColor)
+            } else {
+                Text("/ \(goal)g")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func progressColor(for day: DayStats) -> Color {
+        let progress = Double(day.totals.calories) / Double(nutritionStore.goals.calories)
+        if progress > 1.0 {
+            return overColor
+        } else if progress >= 1.0 {
+            return accentColor
+        } else if progress >= 0.7 {
+            return Color(red: 0.95, green: 0.62, blue: 0.22)
+        } else {
+            return accentColor.opacity(0.6)
+        }
+    }
+
+    private func progressWidth(for day: DayStats, in totalWidth: CGFloat) -> CGFloat {
+        guard nutritionStore.goals.calories > 0 else { return 0 }
+        let progress = min(Double(day.totals.calories) / Double(nutritionStore.goals.calories), 1.0)
+        return totalWidth * CGFloat(progress)
+    }
+
+    // MARK: - Data
+
+    private var weeklyStats: [DayStats] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        return (0..<7).reversed().map { daysAgo in
+            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+            let dayMeals = nutritionStore.meals.filter { meal in
+                !meal.isAnalyzing && !meal.isFailed &&
+                calendar.isDate(meal.createdAt, inSameDayAs: date)
+            }
+
+            let totals = dayMeals.reduce(NutritionTotals.zero) { $0 + $1.totals }
+
+            return DayStats(
+                date: date,
+                totals: totals,
+                mealCount: dayMeals.count
+            )
+        }
+    }
+
+    private var monthlyStats: [DayStats] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        return (0..<30).reversed().map { daysAgo in
+            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+            let dayMeals = nutritionStore.meals.filter { meal in
+                !meal.isAnalyzing && !meal.isFailed &&
+                calendar.isDate(meal.createdAt, inSameDayAs: date)
+            }
+
+            let totals = dayMeals.reduce(NutritionTotals.zero) { $0 + $1.totals }
+
+            return DayStats(
+                date: date,
+                totals: totals,
+                mealCount: dayMeals.count
+            )
+        }
+    }
+
+    // MARK: - Helpers
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+}
+
+// MARK: - Preview
 
 struct StatsView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationStack {
             StatsView()
         }
+        .environmentObject(previewStore)
+    }
+
+    static var previewStore: NutritionStore {
+        let calendar = Calendar.current
+        let today = Date()
+
+        var meals: [Meal] = []
+
+        // Add sample meals for the past week
+        for daysAgo in 0..<7 {
+            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+            let mealCount = Int.random(in: 1...4)
+
+            for _ in 0..<mealCount {
+                meals.append(Meal(
+                    title: "Sample Meal",
+                    summary: "A meal",
+                    totals: NutritionTotals(
+                        calories: Int.random(in: 200...600),
+                        proteinGrams: Double.random(in: 10...40),
+                        carbGrams: Double.random(in: 20...60),
+                        fatGrams: Double.random(in: 5...25)
+                    ),
+                    detectedItems: ["Item"],
+                    createdAt: date
+                ))
+            }
+        }
+
+        return NutritionStore(
+            totals: .zero,
+            meals: meals,
+            goals: .default
+        )
     }
 }

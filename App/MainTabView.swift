@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct MainTabView: View {
+    private let uploader = OpenAIImageUploader()
+
     var body: some View {
         TabView {
             NavigationStack {
-                HomeView()
+                HomeView(mealEditor: uploader)
             }
             .tabItem {
                 Image(systemName: MainTab.home.systemImage)

@@ -62,13 +62,15 @@ struct FloatingActionMenu: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            if isExpanded {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        toggleMenu()
-                    }
-            }
+            // Always include overlay but control opacity/hit testing
+            // This prevents residual hit testing issues after collapse
+            Color.black.opacity(isExpanded ? 0.4 : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(isExpanded)
+                .onTapGesture {
+                    toggleMenu()
+                }
+                .animation(.easeInOut(duration: 0.2), value: isExpanded)
 
             ZStack(alignment: .bottomTrailing) {
                 ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in

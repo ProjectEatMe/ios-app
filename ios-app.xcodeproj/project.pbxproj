@@ -23,6 +23,12 @@
 		A1B2C3D41E00100000000017 /* meal-analysis-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */; };
 		A1B2C3D41E00100000000018 /* NutritionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000021 /* NutritionStore.swift */; };
 		A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000022 /* MealEditorView.swift */; };
+		A1B2C3D41E00100000000023 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000023 /* AuthenticationView.swift */; };
+		A1B2C3D41E00100000000024 /* OnboardingGoalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */; };
+		AD0FBE4D2FA1DB3600A61D5F /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */; };
+		AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */; };
+		AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */; };
+		AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */; };
 		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 /* End PBXBuildFile section */
 
@@ -56,7 +62,13 @@
 		A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "meal-analysis-prompt.txt"; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000021 /* NutritionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStore.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000022 /* MealEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditorView.swift; sourceTree = "<group>"; };
+		AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
+		AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseService.swift; sourceTree = "<group>"; };
+		AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClient.swift; sourceTree = "<group>"; };
+		AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseModels.swift; sourceTree = "<group>"; };
 		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000023 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingGoalsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -104,6 +116,7 @@
 		A1B2C3D41E00300000000003 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D41E00300000000013 /* Auth */,
 				A1B2C3D41E00300000000008 /* Home */,
 				A1B2C3D41E00300000000010 /* Stats */,
 				A1B2C3D41E00300000000011 /* AI */,
@@ -112,9 +125,22 @@
 			path = Features;
 			sourceTree = "<group>";
 		};
+		A1B2C3D41E00300000000013 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D41E00000000000023 /* AuthenticationView.swift */,
+				A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
 		A1B2C3D41E00300000000004 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */,
+				AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */,
+				AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */,
+				AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */,
 				A1B2C3D41E00000000000021 /* NutritionStore.swift */,
 			);
 			path = Core;
@@ -200,6 +226,9 @@
 			dependencies = (
 			);
 			name = "ios-app";
+			packageProductDependencies = (
+				AD0FBE512FA1E00000A61D5F /* Supabase */,
+			);
 			productName = EatMe;
 			productReference = A1B2C3D41E00000000000005 /* EatMe.app */;
 			productType = "com.apple.product-type.application";
@@ -250,6 +279,9 @@
 			);
 			mainGroup = A1B2C3D41E00300000000001;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AD0FBE482FA1D89100A61D5F /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1B2C3D41E00300000000007 /* Products */;
 			projectDirPath = "";
@@ -315,6 +347,10 @@
 				A1B2C3D41E00100000000014 /* CameraCaptureView.swift in Sources */,
 				ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */,
 				A1B2C3D41E00100000000013 /* FloatingActionMenu.swift in Sources */,
+				AD0FBE4D2FA1DB3600A61D5F /* AuthManager.swift in Sources */,
+				AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */,
+				AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */,
+				AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */,
 				A1B2C3D41E00100000000002 /* HomeView.swift in Sources */,
 				A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */,
 				A1B2C3D41E00100000000004 /* MainTab.swift in Sources */,
@@ -322,6 +358,8 @@
 				A1B2C3D41E00100000000011 /* ProfileView.swift in Sources */,
 				A1B2C3D41E00100000000009 /* StatsView.swift in Sources */,
 				A1B2C3D41E00100000000010 /* AssistantView.swift in Sources */,
+				A1B2C3D41E00100000000023 /* AuthenticationView.swift in Sources */,
+				A1B2C3D41E00100000000024 /* OnboardingGoalsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -585,6 +623,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AD0FBE482FA1D89100A61D5F /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.5.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AD0FBE512FA1E00000A61D5F /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD0FBE482FA1D89100A61D5F /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A1B2C3D41E00500000000001 /* Project object */;
 }

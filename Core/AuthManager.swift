@@ -1,0 +1,140 @@
+import Foundation
+import Supabase
+
+@MainActor
+final class AuthManager: ObservableObject {
+    @Published private(set) var isAuthenticated = false
+    @Published private(set) var currentUserId: UUID?
+    @Published private(set) var currentPhone: String?
+    @Published private(set) var isLoading = true
+    @Published var needsOnboarding = false
+
+    static let shared = AuthManager()
+
+    private init() {
+        Task {
+            await checkSession()
+            await listenToAuthChanges()
+        }
+    }
+
+    func checkSession() async {
+        isLoading = true
+        do {
+            let session = try await supabase.auth.session
+            currentUserId = session.user.id
+            isAuthenticated = true
+        } catch {
+            currentUserId = nil
+            isAuthenticated = false
+        }
+        isLoading = false
+    }
+
+    private func listenToAuthChanges() async {
+        for await (event, session) in supabase.auth.authStateChanges {
+            switch event {
+            case .signedIn:
+                currentUserId = session?.user.id
+                isAuthenticated = true
+            case .signedOut:
+                currentUserId = nil
+                isAuthenticated = false
+                needsOnboarding = false
+            default:
+                break
+            }
+        }
+    }
+
+    func sendOTP(phone: String) async throws {
+        print("Sending OTP to phone: \(phone)")
+        try await supabase.auth.signInWithOTP(phone: phone)
+        print("OTP sent successfully")
+    }
+
+    func verifyOTP(phone: String, code: String) async throws {
+        print("Verifying OTP for phone: \(phone)")
+        let session = try await supabase.auth.verifyOTP(phone: phone, token: code, type: .sms)
+        print("OTP verified, user id: \(session.user.id)")
+        currentUserId = session.user.id
+        currentPhone = phone
+
+        // Check if this is a new user (needs onboarding)
+        let isNewUser = await checkIfNewUser(userId: session.user.id)
+
+        if isNewUser {
+            // Create initial profile and goals
+            do {
+                try await createInitialUserData(userId: session.user.id, phone: phone)
+                print("Initial user data created successfully")
+            } catch {
+                print("Failed to create initial user data: \(error)")
+            }
+            needsOnboarding = true
+        }
+
+        isAuthenticated = true
+        print("Auth completed, needsOnboarding=\(needsOnboarding), isAuthenticated=\(isAuthenticated)")
+    }
+
+    private func checkIfNewUser(userId: UUID) async -> Bool {
+        do {
+            let _: DBProfile? = try await supabase
+                .from("profiles")
+                .select()
+                .eq("id", value: userId)
+                .single()
+                .execute()
+                .value
+            return false // Profile exists, not a new user
+        } catch {
+            return true // No profile found, new user
+        }
+    }
+
+    func signOut() async throws {
+        try await supabase.auth.signOut()
+        currentUserId = nil
+        isAuthenticated = false
+        needsOnboarding = false
+    }
+
+    func completeOnboarding() {
+        needsOnboarding = false
+    }
+
+    private func createInitialUserData(userId: UUID, phone: String) async throws {
+        // Create profile with phone number
+        let profile = DBProfile(
+            id: userId,
+            email: nil,
+            phone: phone,
+            displayName: nil,
+            age: nil,
+            weightLbs: nil,
+            heightFeet: nil,
+            heightInches: nil,
+            createdAt: nil,
+            updatedAt: nil
+        )
+        try await supabase
+            .from("profiles")
+            .insert(profile)
+            .execute()
+
+        // Create default goals
+        let goals = DBNutritionGoals(
+            userId: userId,
+            calories: 2000,
+            proteinGrams: 150,
+            carbGrams: 200,
+            fatGrams: 65,
+            updatedAt: nil
+        )
+        try await supabase
+            .from("nutrition_goals")
+            .insert(goals)
+            .execute()
+    }
+}
