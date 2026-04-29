@@ -20,8 +20,9 @@ struct AppRootView: View {
     @State private var capturedPhoto: CapturedPhoto?
     @State private var pendingRetakeSession: CaptureSession?
     @State private var userAlert: UserAlert?
+    @State private var showTextMealEntry = false
 
-    private let uploader: any AIImageUploading = OpenAIImageUploader()
+    private let uploader: OpenAIImageUploader = OpenAIImageUploader()
 
     var body: some View {
         GeometryReader { proxy in
@@ -66,13 +67,21 @@ struct AppRootView: View {
                 dismissButton: .default(Text("OK"))
             )
         }
+        .sheet(isPresented: $showTextMealEntry) {
+            TextMealEntryView(analyzer: uploader) {
+                // onDismiss callback - nothing extra needed
+            }
+            .environmentObject(nutritionStore)
+        }
     }
 
     private func handleActionSelection(_ action: FloatingActionMenuAction) {
         switch action {
         case .camera:
             startCameraFlow()
-        case .microphone, .note:
+        case .note:
+            showTextMealEntry = true
+        case .microphone:
             userAlert = UserAlert(
                 title: "\(action.accessibilityLabel) not wired yet",
                 message: "The \(action.accessibilityLabel.lowercased()) action still needs its own flow."

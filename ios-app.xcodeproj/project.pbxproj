@@ -23,6 +23,7 @@
 		A1B2C3D41E00100000000017 /* meal-analysis-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */; };
 		A1B2C3D41E00100000000018 /* NutritionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000021 /* NutritionStore.swift */; };
 		A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000022 /* MealEditorView.swift */; };
+		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,6 +56,7 @@
 		A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "meal-analysis-prompt.txt"; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000021 /* NutritionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStore.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000022 /* MealEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditorView.swift; sourceTree = "<group>"; };
+		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -165,6 +167,7 @@
 		A1B2C3D41E00300000000011 /* AI */ = {
 			isa = PBXGroup;
 			children = (
+				ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */,
 				A1B2C3D41E00000000000013 /* AssistantView.swift */,
 				A1B2C3D41E00000000000018 /* AIImageUploadService.swift */,
 				A1B2C3D41E00000000000019 /* AIImageUploadFlowView.swift */,
@@ -310,6 +313,7 @@
 				A1B2C3D41E00100000000018 /* NutritionStore.swift in Sources */,
 				A1B2C3D41E00100000000001 /* EatMeApp.swift in Sources */,
 				A1B2C3D41E00100000000014 /* CameraCaptureView.swift in Sources */,
+				ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */,
 				A1B2C3D41E00100000000013 /* FloatingActionMenu.swift in Sources */,
 				A1B2C3D41E00100000000002 /* HomeView.swift in Sources */,
 				A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */,

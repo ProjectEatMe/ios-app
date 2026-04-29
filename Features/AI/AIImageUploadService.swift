@@ -4,6 +4,10 @@ protocol AIImageUploading: Sendable {
     func upload(_ request: AIImageUploadRequest) async throws -> AIImageUploadResponse
 }
 
+protocol AITextAnalyzing: Sendable {
+    func analyze(_ request: AITextAnalysisRequest) async throws -> AITextAnalysisResponse
+}
+
 struct AIImageUploadRequest: Sendable {
     let imageData: Data
     let mimeType: String
@@ -18,6 +22,20 @@ struct AIImageUploadResponse: Sendable {
     let modelName: String
     let endpointSummary: String
     let uploadedByteCount: Int
+    let createdAt: Date
+    let responseText: String?
+    let analysis: MealAnalysis
+}
+
+struct AITextAnalysisRequest: Sendable {
+    let mealDescription: String
+    let modelHint: String?
+}
+
+struct AITextAnalysisResponse: Sendable {
+    let requestID: String
+    let statusMessage: String
+    let modelName: String
     let createdAt: Date
     let responseText: String?
     let analysis: MealAnalysis
@@ -99,13 +117,71 @@ enum AIImageUploadError: LocalizedError {
     }
 }
 
-struct OpenAIImageUploader: AIImageUploading {
+struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing {
     private let session: URLSession
     private let defaultModel = "gpt-4o"
     private let endpoint = URL(string: "https://api.openai.com/v1/responses")!
 
     init(session: URLSession = .shared) {
         self.session = session
+    }
+
+    func analyze(_ request: AITextAnalysisRequest) async throws -> AITextAnalysisResponse {
+        let apiKey = try RuntimeSecretsLoader().openAIAPIKey()
+        let promptTemplate = try PromptTemplateLoader().loadMealAnalysisPrompt()
+
+        let textPrompt = """
+        \(promptTemplate)
+
+        The user has described their meal as follows (no image provided):
+        \(request.mealDescription)
+
+        Based on this description, estimate the nutritional content as accurately as possible.
+        """
+
+        let payload = OpenAIResponsesRequest(
+            model: resolvedModelName(from: request.modelHint),
+            input: [
+                OpenAIResponsesRequest.Message(
+                    role: "user",
+                    content: [
+                        .init(type: "input_text", text: textPrompt, imageURL: nil)
+                    ]
+                )
+            ]
+        )
+
+        var urlRequest = URLRequest(url: endpoint)
+        urlRequest.httpMethod = "POST"
+        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        urlRequest.httpBody = try JSONEncoder().encode(payload)
+
+        let (data, response) = try await session.data(for: urlRequest)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw AIImageUploadError.invalidResponse
+        }
+
+        guard (200 ... 299).contains(httpResponse.statusCode) else {
+            throw apiError(from: data, statusCode: httpResponse.statusCode)
+        }
+
+        let decodedResponse = try JSONDecoder().decode(OpenAIResponsesAPIResponse.self, from: data)
+        guard let responseText = decodedResponse.outputText else {
+            throw AIImageUploadError.invalidMealAnalysis
+        }
+
+        let analysis = try MealAnalysisParser().parse(text: responseText)
+
+        return AITextAnalysisResponse(
+            requestID: decodedResponse.id,
+            statusMessage: "OpenAI request completed.",
+            modelName: decodedResponse.model,
+            createdAt: decodedResponse.createdAt.map(Date.init(timeIntervalSince1970:)) ?? Date(),
+            responseText: responseText,
+            analysis: analysis
+        )
     }
 
     func upload(_ request: AIImageUploadRequest) async throws -> AIImageUploadResponse {
@@ -117,8 +193,8 @@ struct OpenAIImageUploader: AIImageUploading {
                 OpenAIResponsesRequest.Message(
                     role: "user",
                     content: [
-                        .init(type: "input_text", text: combinedPrompt(promptTemplate: promptTemplate, userPrompt: request.prompt)),
-                        .init(type: "input_image", imageURL: dataURL(for: request))
+                        .init(type: "input_text", text: combinedPrompt(promptTemplate: promptTemplate, userPrompt: request.prompt), imageURL: nil),
+                        .init(type: "input_image", text: nil, imageURL: dataURL(for: request))
                     ]
                 )
             ]

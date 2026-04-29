@@ -9,12 +9,6 @@ struct CapturedPhoto: Identifiable {
 }
 
 struct AIImageUploadFlowView: View {
-    private enum UploadState {
-        case idle
-        case uploading
-        case failed(String)
-    }
-
     let capturedPhoto: CapturedPhoto
     let uploader: any AIImageUploading
     let onRetake: () -> Void
@@ -23,7 +17,6 @@ struct AIImageUploadFlowView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
 
     @State private var prompt = ""
-    @State private var uploadState = UploadState.idle
     @FocusState private var isTextFieldFocused: Bool
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
@@ -39,7 +32,6 @@ struct AIImageUploadFlowView: View {
                         imageCard
                         notesCard
                         uploadButton
-                        statusSection
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
@@ -134,22 +126,33 @@ struct AIImageUploadFlowView: View {
                     .foregroundStyle(.white.opacity(0.35))
             }
 
-            TextField("Add details like portion size, ingredients...", text: $prompt, axis: .vertical)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
-                .lineLimit(2...5)
-                .focused($isTextFieldFocused)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(.white.opacity(0.06))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(.white.opacity(isTextFieldFocused ? 0.2 : 0.08), lineWidth: 1)
-                        )
-                )
-                .tint(accentColor)
+ZStack(alignment: .topLeading) {
+                if prompt.isEmpty {
+                    Text("Add details like portion size, ingredients...")
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.35))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                }
+
+                TextEditor(text: $prompt)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white)
+                    .scrollContentBackground(.hidden)
+                    .focused($isTextFieldFocused)
+                    .frame(minHeight: 44, maxHeight: 100)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .tint(accentColor)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(.white.opacity(0.06))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(.white.opacity(isTextFieldFocused ? 0.2 : 0.08), lineWidth: 1)
+                    )
+            )
         }
         .padding(18)
         .background(cardBackground)
@@ -159,19 +162,13 @@ struct AIImageUploadFlowView: View {
 
     private var uploadButton: some View {
         Button {
-            beginUpload()
+            beginBackgroundUpload()
         } label: {
             HStack(spacing: 10) {
-                if case .uploading = uploadState {
-                    ProgressView()
-                        .tint(.white)
-                        .scaleEffect(0.9)
-                } else {
-                    Image(systemName: uploadButtonIcon)
-                        .font(.system(size: 16, weight: .semibold))
-                }
+                Image(systemName: "sparkles")
+                    .font(.system(size: 16, weight: .semibold))
 
-                Text(uploadButtonTitle)
+                Text("Analyze with AI")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
             }
             .frame(maxWidth: .infinity)
@@ -179,50 +176,10 @@ struct AIImageUploadFlowView: View {
             .foregroundStyle(.white)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(
-                        isUploading
-                            ? accentColor.opacity(0.6)
-                            : accentColor
-                    )
+                    .fill(accentColor)
             )
         }
         .buttonStyle(.plain)
-        .disabled(isUploading)
-    }
-
-    // MARK: - Status Section
-
-    @ViewBuilder
-    private var statusSection: some View {
-        switch uploadState {
-        case .idle, .uploading:
-            EmptyView()
-        case .failed(let message):
-            HStack(alignment: .top, spacing: 14) {
-                Circle()
-                    .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.15))
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
-                    )
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Upload failed")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-
-                    Text(message)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-
-                Spacer()
-            }
-            .padding(16)
-            .background(cardBackground)
-        }
     }
 
     // MARK: - Helpers
@@ -232,69 +189,44 @@ struct AIImageUploadFlowView: View {
             .fill(Color.white.opacity(0.05))
     }
 
-    private var isUploading: Bool {
-        if case .uploading = uploadState {
-            return true
+    private func beginBackgroundUpload() {
+        guard let imageData = capturedPhoto.image.jpegData(compressionQuality: 0.85) else {
+            return
         }
-        return false
-    }
 
-    private var uploadButtonTitle: String {
-        switch uploadState {
-        case .idle:
-            return "Analyze with AI"
-        case .uploading:
-            return "Analyzing..."
-        case .failed:
-            return "Try Again"
-        }
-    }
+        let request = AIImageUploadRequest(
+            imageData: imageData,
+            mimeType: "image/jpeg",
+            fileName: "capture-\(Int(Date().timeIntervalSince1970)).jpg",
+            prompt: normalizedValue(prompt),
+            modelHint: nil
+        )
 
-    private var uploadButtonIcon: String {
-        switch uploadState {
-        case .idle:
-            return "sparkles"
-        case .uploading:
-            return "sparkles"
-        case .failed:
-            return "arrow.clockwise"
-        }
-    }
+        // Add pending meal immediately and get its ID
+        let mealID = nutritionStore.addPendingMeal(thumbnail: capturedPhoto.image)
 
-    private func beginUpload() {
-        do {
-            guard let imageData = capturedPhoto.image.jpegData(compressionQuality: 0.85) else {
-                throw AIImageUploadError.failedToPrepareImageData
-            }
+        // Dismiss the view right away
+        dismiss()
 
-            let request = AIImageUploadRequest(
-                imageData: imageData,
-                mimeType: "image/jpeg",
-                fileName: "capture-\(Int(Date().timeIntervalSince1970)).jpg",
-                prompt: normalizedValue(prompt),
-                modelHint: nil
-            )
+        // Continue upload in background
+        let uploader = uploader
+        Task {
+            do {
+                let response = try await uploader.upload(request)
+                logUploadResponse(response, for: request)
 
-            let uploader = uploader
-            uploadState = .uploading
-
-            Task {
-                do {
-                    let response = try await uploader.upload(request)
-                    logUploadResponse(response, for: request)
-
-                    await MainActor.run {
-                        nutritionStore.addMeal(from: response.analysis, createdAt: response.createdAt)
-                        dismiss()
-                    }
-                } catch {
-                    await MainActor.run {
-                        uploadState = .failed(error.localizedDescription)
-                    }
+                await MainActor.run {
+                    nutritionStore.completePendingMeal(
+                        id: mealID,
+                        analysis: response.analysis,
+                        createdAt: response.createdAt
+                    )
+                }
+            } catch {
+                await MainActor.run {
+                    nutritionStore.failPendingMeal(id: mealID, error: error.localizedDescription)
                 }
             }
-        } catch {
-            uploadState = .failed(error.localizedDescription)
         }
     }
 

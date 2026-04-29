@@ -179,7 +179,8 @@ struct HomeView: View {
 
                 Spacer()
 
-                Text("\(nutritionStore.meals.count)")
+                let readyMealsCount = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }.count
+                Text("\(readyMealsCount)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
@@ -195,7 +196,13 @@ struct HomeView: View {
             } else {
                 VStack(spacing: 10) {
                     ForEach(nutritionStore.meals) { meal in
-                        mealCard(meal)
+                        if meal.isAnalyzing {
+                            analyzingMealCard(meal)
+                        } else if meal.isFailed {
+                            failedMealCard(meal)
+                        } else {
+                            mealCard(meal)
+                        }
                     }
                 }
             }
@@ -220,6 +227,125 @@ struct HomeView: View {
         .padding(.vertical, 40)
         .background(cardBackground)
     }
+
+    // MARK: - Analyzing Meal Card
+
+    private func analyzingMealCard(_ meal: Meal) -> some View {
+        HStack(spacing: 14) {
+            if let thumbnailData = meal.thumbnailData,
+               let uiImage = UIImage(data: thumbnailData) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                    .frame(width: 52, height: 52)
+                    .overlay(
+                        Image(systemName: "photo")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                    )
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Analyzing meal...")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .scaleEffect(0.8)
+                        .tint(Color(red: 0.35, green: 0.78, blue: 0.48))
+
+                    Text("AI is identifying your food")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+
+            Spacer()
+        }
+        .padding(16)
+        .background(cardBackground)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color(red: 0.35, green: 0.78, blue: 0.48).opacity(0.3), lineWidth: 1.5)
+        )
+    }
+
+    // MARK: - Failed Meal Card
+
+    private func failedMealCard(_ meal: Meal) -> some View {
+        HStack(spacing: 14) {
+            if let thumbnailData = meal.thumbnailData,
+               let uiImage = UIImage(data: thumbnailData) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.black.opacity(0.4))
+                    )
+                    .overlay(
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.95, green: 0.45, blue: 0.35))
+                    )
+            } else {
+                Circle()
+                    .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.15))
+                    .frame(width: 52, height: 52)
+                    .overlay(
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.95, green: 0.45, blue: 0.35))
+                    )
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Analysis failed")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                if let errorMessage = meal.errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    nutritionStore.deleteMeal(id: meal.id)
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+                    .background(
+                        Circle()
+                            .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                    )
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.3), lineWidth: 1.5)
+        )
+    }
+
+    // MARK: - Regular Meal Card
 
     private func mealCard(_ meal: Meal) -> some View {
         Button {
@@ -331,7 +457,8 @@ struct HomeView: View {
 
     private var insightMessage: String {
         let remaining = nutritionStore.goals.calories - nutritionStore.totals.calories
-        if nutritionStore.meals.isEmpty {
+        let readyMeals = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }
+        if readyMeals.isEmpty {
             return "Snap a photo to log your first meal"
         } else if remaining > 0 {
             return "\(remaining) kcal remaining today"
@@ -341,7 +468,8 @@ struct HomeView: View {
     }
 
     private var insightIcon: String {
-        if nutritionStore.meals.isEmpty {
+        let readyMeals = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }
+        if readyMeals.isEmpty {
             return "camera"
         } else if nutritionStore.totals.calories >= nutritionStore.goals.calories {
             return "checkmark.circle.fill"

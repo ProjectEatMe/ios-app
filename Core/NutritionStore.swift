@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 
 struct NutritionTotals: Sendable {
     var calories: Int
@@ -40,6 +41,12 @@ struct NutritionGoals: Sendable {
     )
 }
 
+enum MealStatus: Sendable {
+    case ready
+    case analyzing
+    case failed(String)
+}
+
 struct Meal: Identifiable, Sendable {
     let id: UUID
     var title: String
@@ -47,6 +54,8 @@ struct Meal: Identifiable, Sendable {
     var totals: NutritionTotals
     var detectedItems: [String]
     let createdAt: Date
+    var status: MealStatus
+    var thumbnailData: Data?
 
     init(
         id: UUID = UUID(),
@@ -54,7 +63,9 @@ struct Meal: Identifiable, Sendable {
         summary: String,
         totals: NutritionTotals,
         detectedItems: [String],
-        createdAt: Date
+        createdAt: Date,
+        status: MealStatus = .ready,
+        thumbnailData: Data? = nil
     ) {
         self.id = id
         self.title = title
@@ -62,6 +73,23 @@ struct Meal: Identifiable, Sendable {
         self.totals = totals
         self.detectedItems = detectedItems
         self.createdAt = createdAt
+        self.status = status
+        self.thumbnailData = thumbnailData
+    }
+
+    var isAnalyzing: Bool {
+        if case .analyzing = status { return true }
+        return false
+    }
+
+    var isFailed: Bool {
+        if case .failed = status { return true }
+        return false
+    }
+
+    var errorMessage: String? {
+        if case .failed(let message) = status { return message }
+        return nil
     }
 }
 
@@ -80,6 +108,60 @@ final class NutritionStore: ObservableObject {
         self.totals = totals
         self.meals = meals
         self.goals = goals
+    }
+
+    /// Adds a placeholder meal that shows as "analyzing" while the upload happens in background
+    func addPendingMeal(thumbnail: UIImage?) -> UUID {
+        let mealID = UUID()
+        let thumbnailData = thumbnail?.jpegData(compressionQuality: 0.5)
+
+        let meal = Meal(
+            id: mealID,
+            title: "Analyzing...",
+            summary: "",
+            totals: .zero,
+            detectedItems: [],
+            createdAt: Date(),
+            status: .analyzing,
+            thumbnailData: thumbnailData
+        )
+
+        meals.insert(meal, at: 0)
+        return mealID
+    }
+
+    /// Updates a pending meal with the analysis results
+    func completePendingMeal(id: UUID, analysis: MealAnalysis, createdAt: Date) {
+        guard let index = meals.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+
+        var meal = meals[index]
+        meal.title = resolvedTitle(from: analysis)
+        meal.summary = analysis.summary
+        meal.totals = NutritionTotals(
+            calories: analysis.totals.calories,
+            proteinGrams: analysis.totals.proteinGrams,
+            carbGrams: analysis.totals.carbGrams,
+            fatGrams: analysis.totals.fatGrams
+        )
+        meal.detectedItems = analysis.items.map(\.name)
+        meal.status = .ready
+
+        meals[index] = meal
+        recalculateTotals()
+    }
+
+    /// Marks a pending meal as failed
+    func failPendingMeal(id: UUID, error: String) {
+        guard let index = meals.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+
+        var meal = meals[index]
+        meal.title = "Upload Failed"
+        meal.status = .failed(error)
+        meals[index] = meal
     }
 
     func addMeal(from analysis: MealAnalysis, createdAt: Date) {
@@ -134,7 +216,7 @@ final class NutritionStore: ObservableObject {
     }
 
     private func recalculateTotals() {
-        totals = meals.reduce(.zero) { partialResult, meal in
+        totals = meals.filter { !$0.isAnalyzing && !$0.isFailed }.reduce(.zero) { partialResult, meal in
             partialResult + meal.totals
         }
     }
