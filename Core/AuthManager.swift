@@ -9,6 +9,8 @@ final class AuthManager: ObservableObject {
     @Published private(set) var isLoading = true
     @Published var needsOnboarding = false
 
+    private var isSigningIn = false
+
     static let shared = AuthManager()
 
     private init() {
@@ -23,6 +25,10 @@ final class AuthManager: ObservableObject {
         do {
             let session = try await supabase.auth.session
             currentUserId = session.user.id
+
+            // Check if user has completed onboarding
+            needsOnboarding = await checkIfNeedsOnboarding(userId: session.user.id)
+
             isAuthenticated = true
         } catch {
             currentUserId = nil
@@ -31,10 +37,30 @@ final class AuthManager: ObservableObject {
         isLoading = false
     }
 
+    private func checkIfNeedsOnboarding(userId: UUID) async -> Bool {
+        do {
+            let profile: DBProfile? = try await supabase
+                .from("profiles")
+                .select()
+                .eq("id", value: userId)
+                .single()
+                .execute()
+                .value
+
+            // User needs onboarding if profile doesn't exist or displayName is not set
+            guard let profile = profile else { return true }
+            return profile.displayName == nil || profile.displayName?.isEmpty == true
+        } catch {
+            // If we can't fetch the profile, assume onboarding is needed
+            return true
+        }
+    }
+
     private func listenToAuthChanges() async {
         for await (event, session) in supabase.auth.authStateChanges {
             switch event {
             case .signedIn:
+                guard !isSigningIn else { continue }
                 currentUserId = session?.user.id
                 isAuthenticated = true
             case .signedOut:
@@ -55,6 +81,8 @@ final class AuthManager: ObservableObject {
 
     func verifyOTP(phone: String, code: String) async throws {
         print("Verifying OTP for phone: \(phone)")
+        isSigningIn = true
+        defer { isSigningIn = false }
         let session = try await supabase.auth.verifyOTP(phone: phone, token: code, type: .sms)
         print("OTP verified, user id: \(session.user.id)")
         currentUserId = session.user.id
@@ -98,6 +126,18 @@ final class AuthManager: ObservableObject {
         currentUserId = nil
         isAuthenticated = false
         needsOnboarding = false
+    }
+
+    func deleteAccount() async throws {
+        guard let userId = currentUserId else {
+            throw NSError(domain: "AuthManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "No user logged in"])
+        }
+
+        // Delete all user data from database and storage
+        try await DatabaseService.shared.deleteAllUserData(userId: userId)
+
+        // Sign out the user
+        try await signOut()
     }
 
     func completeOnboarding() {

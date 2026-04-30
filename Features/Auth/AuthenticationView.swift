@@ -43,7 +43,7 @@ struct AuthenticationView: View {
         VStack(spacing: 12) {
             Image(systemName: "fork.knife.circle.fill")
                 .font(.system(size: 72))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(accentColor)
 
             Text("EatMe")
                 .font(.largeTitle)
@@ -73,6 +73,9 @@ struct AuthenticationView: View {
                         .padding()
                         .background(Color(.systemBackground))
                         .cornerRadius(12)
+                        .onChange(of: phoneNumber) { _, newValue in
+                            phoneNumber = formatPhoneNumber(newValue)
+                        }
                 }
             } else {
                 VStack(spacing: 8) {
@@ -88,6 +91,9 @@ struct AuthenticationView: View {
                         .padding()
                         .background(Color(.systemBackground))
                         .cornerRadius(12)
+                        .onChange(of: otpCode) { _, newValue in
+                            otpCode = formatOTPCode(newValue)
+                        }
                 }
             }
         }
@@ -114,7 +120,7 @@ struct AuthenticationView: View {
             }
             .frame(maxWidth: .infinity)
             .padding()
-            .background(isFormValid ? Color.accentColor : Color.gray.opacity(0.5))
+            .background(isFormValid ? accentColor : Color.gray.opacity(0.5))
             .foregroundStyle(.white)
             .cornerRadius(12)
         }
@@ -131,17 +137,18 @@ struct AuthenticationView: View {
         } label: {
             Text("Use a different number")
                 .font(.footnote)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(accentColor)
         }
     }
 
     private var isFormValid: Bool {
         if isAwaitingOTP {
-            return otpCode.count == 6
+            let digits = otpCode.filter { $0.isNumber }
+            return digits.count == 6
         }
-        // Basic phone validation - at least 10 digits
+        // Phone validation - exactly 10 digits
         let digits = phoneNumber.filter { $0.isNumber }
-        return digits.count >= 10
+        return digits.count == 10
     }
 
     private func sendOTP() async {
@@ -166,8 +173,9 @@ struct AuthenticationView: View {
         isLoading = true
 
         do {
-            let digits = phoneNumber.filter { $0.isNumber }
-            try await authManager.verifyOTP(phone: "+1\(digits)", code: otpCode)
+            let phoneDigits = phoneNumber.filter { $0.isNumber }
+            let otpDigits = otpCode.filter { $0.isNumber }
+            try await authManager.verifyOTP(phone: "+1\(phoneDigits)", code: otpDigits)
         } catch {
             errorMessage = parseAuthError(error)
         }
@@ -196,6 +204,38 @@ struct AuthenticationView: View {
         }
 
         return error.localizedDescription
+    }
+
+    private func formatPhoneNumber(_ input: String) -> String {
+        let digits = input.filter { $0.isNumber }
+        let limited = String(digits.prefix(10))
+
+        var result = ""
+        for (index, digit) in limited.enumerated() {
+            if index == 3 || index == 6 {
+                result += " "
+            }
+            result += String(digit)
+        }
+        return result
+    }
+
+    private func formatOTPCode(_ input: String) -> String {
+        let digits = input.filter { $0.isNumber }
+        let limited = String(digits.prefix(6))
+
+        var result = ""
+        for (index, digit) in limited.enumerated() {
+            if index == 3 {
+                result += " "
+            }
+            result += String(digit)
+        }
+        return result
+    }
+
+    private var accentColor: Color {
+        Color(red: 0.35, green: 0.78, blue: 0.48)
     }
 }
 

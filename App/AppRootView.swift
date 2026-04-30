@@ -88,7 +88,8 @@ struct AppRootView: View {
             return
         }
         hasLoadedMeals = true
-        await nutritionStore.loadTodaysMeals(userId: userId)
+        // Preload all data (meals, profile, goals) in parallel for instant UI
+        await nutritionStore.loadAllData(userId: userId)
     }
 
     private func handleActionSelection(_ action: FloatingActionMenuAction) {

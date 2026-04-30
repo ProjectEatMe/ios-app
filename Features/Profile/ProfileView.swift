@@ -18,6 +18,8 @@ struct ProfileView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @ObservedObject private var authManager = AuthManager.shared
     @State private var showSignOutAlert = false
+    @State private var showDeleteAccountAlert = false
+    @State private var isDeletingAccount = false
     @State private var notificationsEnabled = true
     @State private var caloriesInput = ""
     @State private var proteinInput = ""
@@ -26,14 +28,13 @@ struct ProfileView: View {
     @State private var editingGoalField: GoalField?
     @FocusState private var focusedGoalField: GoalField?
 
-    // Profile data from DB
-    @State private var displayName: String = ""
-    @State private var memberSince: String = ""
-    @State private var age: Int = 0
-    @State private var weightLbs: Int = 0
-    @State private var heightFeet: Int = 5
-    @State private var heightInches: Int = 0
-    @State private var isLoadingProfile = true
+    // Profile data - reads from cached NutritionStore values
+    private var displayName: String { nutritionStore.displayName }
+    private var memberSince: String { nutritionStore.memberSince }
+    private var age: Int { nutritionStore.age }
+    private var weightLbs: Int { nutritionStore.weightLbs }
+    private var heightFeet: Int { nutritionStore.heightFeet }
+    private var heightInches: Int { nutritionStore.heightInches }
 
     // Profile editing
     @State private var ageInput = ""
@@ -76,9 +77,8 @@ struct ProfileView: View {
             syncGoalInputs()
             syncProfileInputs()
         }
-        .task {
-            await loadProfileFromDB()
-            await loadGoalsFromDB()
+        .onChange(of: nutritionStore.isProfileLoaded) { _ in
+            syncProfileInputs()
         }
         .onChange(of: nutritionStore.goals) { _ in
             syncGoalInputs()
@@ -119,10 +119,9 @@ struct ProfileView: View {
                 Spacer()
 
                 Button("Done") {
-                    heightFeet = tempHeightFeet
-                    heightInches = tempHeightInches
-                    heightFeetInput = String(heightFeet)
-                    heightInchesInput = String(heightInches)
+                    nutritionStore.updateProfile(age: age, weightLbs: weightLbs, heightFeet: tempHeightFeet, heightInches: tempHeightInches)
+                    heightFeetInput = String(tempHeightFeet)
+                    heightInchesInput = String(tempHeightInches)
                     showHeightPicker = false
                     Task {
                         await saveProfileToDB()
@@ -508,6 +507,48 @@ struct ProfileView: View {
                 Text("Are you sure you want to log out?")
             }
 
+            Button {
+                showDeleteAccountAlert = true
+            } label: {
+                HStack {
+                    Spacer()
+
+                    if isDeletingAccount {
+                        ProgressView()
+                            .tint(Color(red: 0.95, green: 0.35, blue: 0.35))
+                    } else {
+                        Text("Delete Account")
+                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
+                    }
+
+                    Spacer()
+                }
+                .padding(18)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(isDeletingAccount)
+            .alert("Delete Account", isPresented: $showDeleteAccountAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Delete", role: .destructive) {
+                    Task {
+                        isDeletingAccount = true
+                        do {
+                            try await authManager.deleteAccount()
+                        } catch {
+                            print("Failed to delete account: \(error)")
+                        }
+                        isDeletingAccount = false
+                    }
+                }
+            } message: {
+                Text("This will permanently delete your account and all your data including meals, photos, and goals. This action cannot be undone.")
+            }
+
             Text("Version 1.0.0")
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.quaternary)
@@ -707,88 +748,42 @@ struct ProfileView: View {
     }
 
     private func applyProfileInput(for field: ProfileField) {
+        var newAge = age
+        var newWeight = weightLbs
+        var newHeightFeet = heightFeet
+        var newHeightInches = heightInches
+
         switch field {
         case .age:
             if let value = Int(ageInput.filter(\.isNumber)), value > 0 {
-                age = value
+                newAge = value
             }
-            ageInput = String(age)
+            ageInput = String(newAge)
         case .weight:
             if let value = Int(weightInput.filter(\.isNumber)), value > 0 {
-                weightLbs = value
+                newWeight = value
             }
-            weightInput = String(weightLbs)
+            weightInput = String(newWeight)
         case .heightFeet:
             if let value = Int(heightFeetInput.filter(\.isNumber)), value >= 0 {
-                heightFeet = min(value, 8)
+                newHeightFeet = min(value, 8)
             }
-            heightFeetInput = String(heightFeet)
+            heightFeetInput = String(newHeightFeet)
         case .heightInches:
             if let value = Int(heightInchesInput.filter(\.isNumber)), value >= 0 {
-                heightInches = min(value, 11)
+                newHeightInches = min(value, 11)
             }
-            heightInchesInput = String(heightInches)
+            heightInchesInput = String(newHeightInches)
         }
 
-        // Save to database
+        // Update cache and save to database
+        nutritionStore.updateProfile(age: newAge, weightLbs: newWeight, heightFeet: newHeightFeet, heightInches: newHeightInches)
         Task {
             await saveProfileToDB()
         }
     }
 
     // MARK: - Database Operations
-
-    private func loadProfileFromDB() async {
-        guard let userId = authManager.currentUserId else { return }
-
-        do {
-            if let profile = try await DatabaseService.shared.fetchProfile(userId: userId) {
-                await MainActor.run {
-                    displayName = profile.displayName ?? ""
-                    age = profile.age ?? 0
-                    weightLbs = profile.weightLbs ?? 0
-                    heightFeet = profile.heightFeet ?? 5
-                    heightInches = profile.heightInches ?? 0
-
-                    // Format member since date
-                    if let createdAt = profile.createdAt {
-                        let formatter = DateFormatter()
-                        formatter.dateFormat = "yyyy"
-                        memberSince = "Member since \(formatter.string(from: createdAt))"
-                    }
-
-                    syncProfileInputs()
-                    isLoadingProfile = false
-                }
-            } else {
-                isLoadingProfile = false
-            }
-        } catch {
-            print("Failed to load profile: \(error)")
-            isLoadingProfile = false
-        }
-    }
-
-    private func loadGoalsFromDB() async {
-        guard let userId = authManager.currentUserId else { return }
-
-        do {
-            if let dbGoals = try await DatabaseService.shared.fetchGoals(userId: userId) {
-                await MainActor.run {
-                    let goals = NutritionGoals(
-                        calories: dbGoals.calories,
-                        proteinGrams: dbGoals.proteinGrams,
-                        carbGrams: dbGoals.carbGrams,
-                        fatGrams: dbGoals.fatGrams
-                    )
-                    nutritionStore.updateGoals(goals)
-                    syncGoalInputs()
-                }
-            }
-        } catch {
-            print("Failed to load goals: \(error)")
-        }
-    }
 
     private func saveProfileToDB() async {
         guard let userId = authManager.currentUserId else { return }

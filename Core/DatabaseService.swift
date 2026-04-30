@@ -241,4 +241,63 @@ actor DatabaseService {
             .from("meal_photos")
             .remove(paths: [path])
     }
+
+    // MARK: - Account Deletion
+
+    func deleteAllUserData(userId: UUID) async throws {
+        print("[DeleteAccount] Starting deletion for user: \(userId)")
+
+        // 1. Fetch all meals to get IDs and dates for photo deletion
+        let meals = try await fetchMeals(userId: userId)
+        print("[DeleteAccount] Found \(meals.count) meals to delete")
+
+        // 2. Delete all photos from storage bucket
+        for meal in meals {
+            do {
+                try await deleteMealThumbnail(mealId: meal.id, userId: userId, date: meal.dateAsDate)
+                print("[DeleteAccount] Deleted thumbnail for meal \(meal.id)")
+            } catch {
+                print("[DeleteAccount] Could not delete thumbnail for meal \(meal.id): \(error)")
+            }
+        }
+
+        // 3. Delete all meal chats
+        for meal in meals {
+            do {
+                try await deleteMealChats(mealId: meal.id)
+                print("[DeleteAccount] Deleted chats for meal \(meal.id)")
+            } catch {
+                print("[DeleteAccount] Could not delete chats for meal \(meal.id): \(error)")
+            }
+        }
+
+        // 4. Delete all meals
+        print("[DeleteAccount] Deleting all meals...")
+        try await supabase
+            .from("meals")
+            .delete()
+            .eq("user_id", value: userId)
+            .execute()
+        print("[DeleteAccount] Meals deleted")
+
+        // 5. Delete nutrition goals
+        print("[DeleteAccount] Deleting nutrition goals...")
+        try await supabase
+            .from("nutrition_goals")
+            .delete()
+            .eq("user_id", value: userId)
+            .execute()
+        print("[DeleteAccount] Nutrition goals deleted")
+
+        // 6. Delete profile
+        print("[DeleteAccount] Deleting profile...")
+        try await supabase
+            .from("profiles")
+            .delete()
+            .eq("id", value: userId)
+            .execute()
+        print("[DeleteAccount] Profile deleted")
+
+        print("[DeleteAccount] All user data deleted successfully")
+    }
 }

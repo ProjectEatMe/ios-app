@@ -144,6 +144,15 @@ final class NutritionStore: ObservableObject {
     @Published private(set) var meals: [Meal]
     @Published private(set) var goals: NutritionGoals
 
+    // Cached profile data
+    @Published private(set) var displayName: String = ""
+    @Published private(set) var memberSince: String = ""
+    @Published private(set) var age: Int = 0
+    @Published private(set) var weightLbs: Int = 0
+    @Published private(set) var heightFeet: Int = 5
+    @Published private(set) var heightInches: Int = 0
+    @Published private(set) var isProfileLoaded: Bool = false
+
     init(
         totals: NutritionTotals = .zero,
         meals: [Meal] = [],
@@ -152,6 +161,66 @@ final class NutritionStore: ObservableObject {
         self.totals = totals
         self.meals = meals
         self.goals = goals ?? Self.loadGoals()
+    }
+
+    // MARK: - Preload All Data
+
+    /// Loads all user data (meals, profile, goals) in parallel for instant UI
+    func loadAllData(userId: UUID) async {
+        async let mealsTask: () = loadTodaysMeals(userId: userId)
+        async let profileTask: () = loadProfile(userId: userId)
+        async let goalsTask: () = loadGoalsFromDB(userId: userId)
+
+        _ = await (mealsTask, profileTask, goalsTask)
+    }
+
+    // MARK: - Profile Loading
+
+    func loadProfile(userId: UUID) async {
+        do {
+            if let profile = try await DatabaseService.shared.fetchProfile(userId: userId) {
+                displayName = profile.displayName ?? ""
+                age = profile.age ?? 0
+                weightLbs = profile.weightLbs ?? 0
+                heightFeet = profile.heightFeet ?? 5
+                heightInches = profile.heightInches ?? 0
+
+                if let createdAt = profile.createdAt {
+                    let formatter = DateFormatter()
+                    formatter.dateFormat = "yyyy"
+                    memberSince = "Member since \(formatter.string(from: createdAt))"
+                }
+
+                isProfileLoaded = true
+            }
+        } catch {
+            print("Failed to load profile: \(error)")
+        }
+    }
+
+    func updateProfile(age: Int, weightLbs: Int, heightFeet: Int, heightInches: Int) {
+        self.age = age
+        self.weightLbs = weightLbs
+        self.heightFeet = heightFeet
+        self.heightInches = heightInches
+    }
+
+    // MARK: - Goals Loading
+
+    private func loadGoalsFromDB(userId: UUID) async {
+        do {
+            if let dbGoals = try await DatabaseService.shared.fetchGoals(userId: userId) {
+                let goals = NutritionGoals(
+                    calories: dbGoals.calories,
+                    proteinGrams: dbGoals.proteinGrams,
+                    carbGrams: dbGoals.carbGrams,
+                    fatGrams: dbGoals.fatGrams
+                )
+                updateGoals(goals)
+            }
+        } catch {
+            print("Failed to load goals: \(error)")
+        }
     }
 
     // MARK: - Loading from Database
