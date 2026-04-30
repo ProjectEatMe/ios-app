@@ -29,7 +29,10 @@
 		AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */; };
 		AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */; };
 		AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */; };
+		AD0FBE512FA1DE1A00A61D5F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = AD0FBE512FA1E00000A61D5F /* Supabase */; };
+		AD0FBE552FA30C0900A61D5F /* AudioMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */; };
 		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
+		AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -62,13 +65,15 @@
 		A1B2C3D41E00000000000020 /* meal-analysis-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "meal-analysis-prompt.txt"; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000021 /* NutritionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionStore.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000022 /* MealEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditorView.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000023 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
+		A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingGoalsView.swift; sourceTree = "<group>"; };
 		AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseService.swift; sourceTree = "<group>"; };
 		AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClient.swift; sourceTree = "<group>"; };
 		AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseModels.swift; sourceTree = "<group>"; };
+		AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMealEntryView.swift; sourceTree = "<group>"; };
+		AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionCalculator.swift; sourceTree = "<group>"; };
 		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
-		A1B2C3D41E00000000000023 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
-		A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingGoalsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,6 +81,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AD0FBE512FA1DE1A00A61D5F /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,23 +131,15 @@
 			path = Features;
 			sourceTree = "<group>";
 		};
-		A1B2C3D41E00300000000013 /* Auth */ = {
-			isa = PBXGroup;
-			children = (
-				A1B2C3D41E00000000000023 /* AuthenticationView.swift */,
-				A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */,
-			);
-			path = Auth;
-			sourceTree = "<group>";
-		};
 		A1B2C3D41E00300000000004 /* Core */ = {
 			isa = PBXGroup;
 			children = (
 				AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */,
 				AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */,
+				AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */,
+				A1B2C3D41E00000000000021 /* NutritionStore.swift */,
 				AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */,
 				AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */,
-				A1B2C3D41E00000000000021 /* NutritionStore.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -193,6 +191,7 @@
 		A1B2C3D41E00300000000011 /* AI */ = {
 			isa = PBXGroup;
 			children = (
+				AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */,
 				ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */,
 				A1B2C3D41E00000000000013 /* AssistantView.swift */,
 				A1B2C3D41E00000000000018 /* AIImageUploadService.swift */,
@@ -207,6 +206,15 @@
 				A1B2C3D41E00000000000014 /* ProfileView.swift */,
 			);
 			path = Profile;
+			sourceTree = "<group>";
+		};
+		A1B2C3D41E00300000000013 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D41E00000000000023 /* AuthenticationView.swift */,
+				A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */,
+			);
+			path = Auth;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -348,9 +356,11 @@
 				ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */,
 				A1B2C3D41E00100000000013 /* FloatingActionMenu.swift in Sources */,
 				AD0FBE4D2FA1DB3600A61D5F /* AuthManager.swift in Sources */,
+				AD0FBE552FA30C0900A61D5F /* AudioMealEntryView.swift in Sources */,
 				AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */,
 				AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */,
 				AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */,
+				AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */,
 				A1B2C3D41E00100000000002 /* HomeView.swift in Sources */,
 				A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */,
 				A1B2C3D41E00100000000004 /* MainTab.swift in Sources */,
@@ -485,7 +495,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "EatMe needs microphone access to record your meal description";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "EatMe may use your photo library as a fallback when the camera is unavailable during development.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "EatMe uses speech recognition to transcribe your meal description";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -518,7 +530,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "EatMe needs microphone access to record your meal description";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "EatMe may use your photo library as a fallback when the camera is unavailable during development.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "EatMe uses speech recognition to transcribe your meal description";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

@@ -177,15 +177,9 @@ struct ProfileView: View {
                     .foregroundStyle(.white)
             }
 
-            VStack(spacing: 4) {
-                Text(displayName.isEmpty ? "User" : displayName)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Text(memberSince.isEmpty ? "Member" : memberSince)
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
+            Text(displayName.isEmpty ? "User" : displayName)
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
 
             HStack(spacing: 16) {
                 editableStatItem(field: .age, value: age, label: "Age", unit: "")

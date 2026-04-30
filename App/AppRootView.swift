@@ -22,6 +22,7 @@ struct AppRootView: View {
     @State private var pendingRetakeSession: CaptureSession?
     @State private var userAlert: UserAlert?
     @State private var showTextMealEntry = false
+    @State private var showAudioMealEntry = false
     @State private var hasLoadedMeals = false
 
     private let uploader: OpenAIImageUploader = OpenAIImageUploader()
@@ -78,6 +79,13 @@ struct AppRootView: View {
             .environmentObject(nutritionStore)
             .environmentObject(authManager)
         }
+        .sheet(isPresented: $showAudioMealEntry) {
+            AudioMealEntryView(analyzer: uploader) {
+                // onDismiss callback - nothing extra needed
+            }
+            .environmentObject(nutritionStore)
+            .environmentObject(authManager)
+        }
         .task {
             await loadInitialData()
         }
@@ -99,10 +107,7 @@ struct AppRootView: View {
         case .note:
             showTextMealEntry = true
         case .microphone:
-            userAlert = UserAlert(
-                title: "\(action.accessibilityLabel) not wired yet",
-                message: "The \(action.accessibilityLabel.lowercased()) action still needs its own flow."
-            )
+            showAudioMealEntry = true
         }
     }
 

@@ -7,13 +7,54 @@ enum UnitsPreference: String, Codable {
     case metric
 }
 
+enum Gender: String, Codable {
+    case male
+    case female
+    case other
+}
+
+enum ActivityLevel: String, Codable, CaseIterable {
+    case sedentary
+    case light
+    case moderate
+    case active
+    case veryActive = "very_active"
+    case extraActive = "extra_active"
+
+    var displayName: String {
+        switch self {
+        case .sedentary: return "Sedentary"
+        case .light: return "Light"
+        case .moderate: return "Moderate"
+        case .active: return "Active"
+        case .veryActive: return "Very Active"
+        case .extraActive: return "Extra Active"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .sedentary: return "little or no exercise"
+        case .light: return "exercise 1-3 times/week"
+        case .moderate: return "exercise 4-5 times/week"
+        case .active: return "daily exercise or intense exercise 3-4 times/week"
+        case .veryActive: return "intense exercise 6-7 times/week"
+        case .extraActive: return "very intense exercise daily, or physical job"
+        }
+    }
+}
+
 struct DBProfile: Codable {
     let id: UUID
     var email: String?
     var phone: String?
     var displayName: String?
+    var gender: Gender?
+    var activityLevel: ActivityLevel?
     var age: Int?
     var weightLbs: Int?
+    var goalWeightLbs: Int?
+    var weeklyWeightChangeRate: Double?
     var heightFeet: Int?
     var heightInches: Int?
     var unitsPreference: UnitsPreference?
@@ -25,8 +66,12 @@ struct DBProfile: Codable {
         case email
         case phone
         case displayName = "display_name"
+        case gender
+        case activityLevel = "activity_level"
         case age
         case weightLbs = "weight_lbs"
+        case goalWeightLbs = "goal_weight_lbs"
+        case weeklyWeightChangeRate = "weekly_weight_change_rate"
         case heightFeet = "height_feet"
         case heightInches = "height_inches"
         case unitsPreference = "units_preference"

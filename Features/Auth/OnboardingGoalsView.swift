@@ -5,22 +5,23 @@ struct OnboardingGoalsView: View {
 
     // Profile info
     @State private var firstName: String = ""
-    @State private var age: Double = 25
-    @State private var weight: Double = 150
+    @State private var birthday: Date = Calendar.current.date(byAdding: .year, value: -25, to: Date()) ?? Date()
+    @State private var gender: Gender?
+    @State private var activityLevel: ActivityLevel?
+    @State private var weight: Int = 150
+    @State private var goalWeight: Int = 150
+    @State private var weeklyWeightChangeRate: Double = 1.0
     @State private var heightFeet: Int = 5
     @State private var heightInches: Int = 8
-
-    // Nutrition goals
-    @State private var calories: Double = 2000
-    @State private var protein: Double = 150
-    @State private var carbs: Double = 200
-    @State private var fat: Double = 65
 
     @State private var currentStep = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var calculatedNutrition: NutritionCalculator.CalculatedNutrition?
 
-    private let totalSteps = 8
+    private var totalSteps: Int {
+        goalWeight == weight ? 7 : 8  // +1 for results step
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,13 +31,15 @@ struct OnboardingGoalsView: View {
 
                 TabView(selection: $currentStep) {
                     nameStep.tag(0)
-                    ageStep.tag(1)
-                    weightStep.tag(2)
-                    heightStep.tag(3)
-                    caloriesStep.tag(4)
-                    proteinStep.tag(5)
-                    carbsStep.tag(6)
-                    fatStep.tag(7)
+                    birthdayStep.tag(1)
+                    genderStep.tag(2)
+                    activityLevelStep.tag(3)
+                    bodyMeasurementsStep.tag(4)
+                    goalWeightStep.tag(5)
+                    if goalWeight != weight {
+                        weightChangeRateStep.tag(6)
+                    }
+                    nutritionResultsStep.tag(totalSteps - 1)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(.easeInOut(duration: 0.3), value: currentStep)
@@ -98,166 +101,284 @@ struct OnboardingGoalsView: View {
                 .background(Color(.secondarySystemGroupedBackground))
                 .cornerRadius(12)
                 .padding(.horizontal, 48)
+                .submitLabel(.done)
+                .onSubmit {
+                    dismissKeyboard()
+                }
 
             Spacer()
             Spacer()
         }
+        .onTapGesture {
+            dismissKeyboard()
+        }
     }
 
-    private var ageStep: some View {
-        goalStepView(
-            icon: "calendar",
-            iconColor: .purple,
-            title: "How old are you?",
-            subtitle: "This helps us calculate your nutritional needs",
-            value: $age,
-            range: 13...100,
-            step: 1,
-            unit: "years old"
-        )
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
-    private var weightStep: some View {
-        goalStepView(
-            icon: "scalemass.fill",
-            iconColor: .green,
-            title: "What's your weight?",
-            subtitle: "Used to personalize your calorie recommendations",
-            value: $weight,
-            range: 80...400,
-            step: 1,
-            unit: "lbs"
-        )
-    }
-
-    private var heightStep: some View {
+    private var birthdayStep: some View {
         VStack(spacing: 32) {
             Spacer()
 
-            Image(systemName: "ruler.fill")
+            Image(systemName: "calendar")
                 .font(.system(size: 64))
-                .foregroundStyle(.blue)
+                .foregroundStyle(.purple)
 
             VStack(spacing: 8) {
-                Text("What's your height?")
+                Text("When's your birthday?")
                     .font(.title2)
                     .fontWeight(.bold)
 
-                Text("This helps us calculate your BMI and calorie needs")
+                Text("This helps us calculate your nutritional needs")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
 
-            HStack(spacing: 24) {
-                VStack(spacing: 8) {
-                    Text("\(heightFeet)")
-                        .font(.system(size: 56, weight: .bold, design: .rounded))
-                        .foregroundStyle(.blue)
-                    Text("feet")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
+            DatePicker("Birthday", selection: $birthday, displayedComponents: .date)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
 
-                    Stepper("", value: $heightFeet, in: 3...8)
-                        .labelsHidden()
-                }
+            Spacer()
+        }
+    }
 
-                VStack(spacing: 8) {
-                    Text("\(heightInches)")
-                        .font(.system(size: 56, weight: .bold, design: .rounded))
-                        .foregroundStyle(.blue)
-                    Text("inches")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
+    private var genderStep: some View {
+        VStack(spacing: 32) {
+            Spacer()
 
-                    Stepper("", value: $heightInches, in: 0...11)
-                        .labelsHidden()
-                }
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.blue)
+
+            VStack(spacing: 8) {
+                Text("What's your gender?")
+                    .font(.title2)
+                    .fontWeight(.bold)
+
+                Text("This helps us personalize your experience")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
             }
+
+            VStack(spacing: 12) {
+                genderButton(title: "Male", value: .male)
+                genderButton(title: "Female", value: .female)
+                genderButton(title: "Other", value: .other)
+            }
+            .padding(.horizontal, 48)
 
             Spacer()
             Spacer()
         }
     }
 
-    // MARK: - Nutrition Steps
-
-    private var caloriesStep: some View {
-        goalStepView(
-            icon: "flame.fill",
-            iconColor: .orange,
-            title: "Daily Calories",
-            subtitle: "How many calories do you want to consume each day?",
-            value: $calories,
-            range: 1000...5000,
-            step: 50,
-            unit: "kcal"
-        )
+    private func genderButton(title: String, value: Gender) -> some View {
+        Button {
+            gender = value
+        } label: {
+            Text(title)
+                .font(.system(size: 18, weight: .medium))
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(gender == value ? Color.accentColor : Color(.secondarySystemGroupedBackground))
+                .foregroundStyle(gender == value ? .white : .primary)
+                .cornerRadius(12)
+        }
     }
 
-    private var proteinStep: some View {
-        goalStepView(
-            icon: "p.circle.fill",
-            iconColor: .red,
-            title: "Protein Goal",
-            subtitle: "Protein helps build and repair muscle tissue.",
-            value: $protein,
-            range: 30...400,
-            step: 5,
-            unit: "grams"
-        )
-    }
-
-    private var carbsStep: some View {
-        goalStepView(
-            icon: "c.circle.fill",
-            iconColor: .blue,
-            title: "Carbohydrate Goal",
-            subtitle: "Carbs are your body's main source of energy.",
-            value: $carbs,
-            range: 50...500,
-            step: 5,
-            unit: "grams"
-        )
-    }
-
-    private var fatStep: some View {
-        goalStepView(
-            icon: "f.circle.fill",
-            iconColor: .yellow,
-            title: "Fat Goal",
-            subtitle: "Healthy fats support hormone production and nutrient absorption.",
-            value: $fat,
-            range: 20...200,
-            step: 5,
-            unit: "grams"
-        )
-    }
-
-    private func goalStepView(
-        icon: String,
-        iconColor: Color,
-        title: String,
-        subtitle: String,
-        value: Binding<Double>,
-        range: ClosedRange<Double>,
-        step: Double,
-        unit: String
-    ) -> some View {
-        VStack(spacing: 32) {
+    private var activityLevelStep: some View {
+        VStack(spacing: 24) {
             Spacer()
 
-            Image(systemName: icon)
+            Image(systemName: "figure.run")
                 .font(.system(size: 64))
-                .foregroundStyle(iconColor)
+                .foregroundStyle(.orange)
 
             VStack(spacing: 8) {
-                Text(title)
+                Text("How active are you?")
                     .font(.title2)
                     .fontWeight(.bold)
 
-                Text(subtitle)
+                Text("This helps us estimate your daily calorie needs")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            VStack(spacing: 8) {
+                ForEach(ActivityLevel.allCases, id: \.self) { level in
+                    activityLevelButton(level: level)
+                }
+            }
+            .padding(.horizontal, 24)
+
+            Spacer()
+        }
+    }
+
+    private func activityLevelButton(level: ActivityLevel) -> some View {
+        Button {
+            activityLevel = level
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(level.displayName)
+                        .font(.system(size: 16, weight: .semibold))
+                    Text(level.description)
+                        .font(.system(size: 12))
+                        .foregroundStyle(activityLevel == level ? .white.opacity(0.8) : .secondary)
+                }
+                Spacer()
+                if activityLevel == level {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .bold))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(activityLevel == level ? Color.accentColor : Color(.secondarySystemGroupedBackground))
+            .foregroundStyle(activityLevel == level ? .white : .primary)
+            .cornerRadius(12)
+        }
+    }
+
+    private var bodyMeasurementsStep: some View {
+        VStack(spacing: 16) {
+            Spacer()
+
+            Image(systemName: "figure.stand")
+                .font(.system(size: 64))
+                .foregroundStyle(.green)
+
+            VStack(spacing: 8) {
+                Text("Height and Weight")
+                    .font(.title2)
+                    .fontWeight(.bold)
+
+                Text("Used to personalize your calorie recommendations")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            HStack(spacing: 0) {
+                // Height Pickers
+                VStack(spacing: 4) {
+                    Text("Height")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 0) {
+                        Picker("Feet", selection: $heightFeet) {
+                            ForEach(3...8, id: \.self) { feet in
+                                Text("\(feet)'").tag(feet)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+
+                        Picker("Inches", selection: $heightInches) {
+                            ForEach(0...11, id: \.self) { inches in
+                                Text("\(inches)\"").tag(inches)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                // Weight Picker
+                VStack(spacing: 4) {
+                    Text("Weight")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+
+                    Picker("Weight", selection: $weight) {
+                        ForEach(80...400, id: \.self) { lbs in
+                            Text("\(lbs) lbs").tag(lbs)
+                        }
+                    }
+                    .pickerStyle(.wheel)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(height: 180)
+
+            Spacer()
+        }
+    }
+
+    private var goalWeightStep: some View {
+        VStack(spacing: 24) {
+            Spacer()
+
+            Image(systemName: "target")
+                .font(.system(size: 64))
+                .foregroundStyle(.orange)
+
+            VStack(spacing: 8) {
+                Text("Goal Weight")
+                    .font(.title2)
+                    .fontWeight(.bold)
+
+                Text("What weight are you working towards?")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            Picker("Goal Weight", selection: $goalWeight) {
+                ForEach(80...400, id: \.self) { lbs in
+                    Text("\(lbs) lbs").tag(lbs)
+                }
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 150)
+
+            // Show gain/lose message
+            if goalWeight != weight {
+                let difference = abs(goalWeight - weight)
+                let action = goalWeight > weight ? "gain" : "lose"
+                Text("You want to \(action) \(difference) lbs")
+                    .font(.headline)
+                    .foregroundStyle(goalWeight > weight ? .green : .blue)
+            } else {
+                Text("Maintain current weight")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+        }
+    }
+
+    private var weightChangeRateStep: some View {
+        let weightDifference = abs(goalWeight - weight)
+        let weeksToGoal = Double(weightDifference) / weeklyWeightChangeRate
+        let daysToGoal = Int(weeksToGoal * 7)
+
+        return VStack(spacing: 24) {
+            Spacer()
+
+            Image(systemName: "speedometer")
+                .font(.system(size: 64))
+                .foregroundStyle(.purple)
+
+            VStack(spacing: 8) {
+                Text("How fast?")
+                    .font(.title2)
+                    .fontWeight(.bold)
+
+                Text("Choose your weekly \(goalWeight > weight ? "gain" : "loss") rate")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -265,52 +386,189 @@ struct OnboardingGoalsView: View {
             }
 
             VStack(spacing: 16) {
-                Text("\(Int(value.wrappedValue))")
-                    .font(.system(size: 56, weight: .bold, design: .rounded))
-                    .foregroundStyle(iconColor)
+                Text(String(format: "%.1f lbs/week", weeklyWeightChangeRate))
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .foregroundStyle(.purple)
 
-                Text(unit)
-                    .font(.headline)
+                Slider(value: $weeklyWeightChangeRate, in: 0.2...3.0, step: 0.1)
+                    .tint(.purple)
+                    .padding(.horizontal, 32)
+            }
+
+            // Time estimate box
+            VStack(spacing: 4) {
+                Text("You will reach your goal in")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
-            }
 
-            HStack(spacing: 24) {
-                Button {
-                    if value.wrappedValue - step >= range.lowerBound {
-                        value.wrappedValue -= step
+                if daysToGoal < 30 {
+                    Text("\(daysToGoal) days")
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                } else {
+                    let months = daysToGoal / 30
+                    let remainingDays = daysToGoal % 30
+                    if remainingDays == 0 {
+                        Text("\(months) month\(months == 1 ? "" : "s")")
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                    } else {
+                        Text("\(months) month\(months == 1 ? "" : "s") \(remainingDays) days")
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
                     }
-                } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 44))
-                        .foregroundStyle(iconColor)
-                }
-
-                Slider(value: value, in: range, step: step)
-                    .tint(iconColor)
-                    .frame(maxWidth: 200)
-
-                Button {
-                    if value.wrappedValue + step <= range.upperBound {
-                        value.wrappedValue += step
-                    }
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 44))
-                        .foregroundStyle(iconColor)
                 }
             }
-            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 32)
 
-            Spacer()
+            // Warning for fast weight change
+            if weeklyWeightChangeRate > 2.0 {
+                Text("Fast weight \(goalWeight > weight ? "gain" : "loss") can lead to \(goalWeight > weight ? "excess fat or bloating" : "muscle loss or fatigue")")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
             Spacer()
         }
     }
 
-    private var canProceed: Bool {
-        if currentStep == 0 {
-            return !firstName.trimmingCharacters(in: .whitespaces).isEmpty
+    private var nutritionResultsStep: some View {
+        VStack(spacing: 24) {
+            Spacer()
+
+            Image(systemName: "chart.pie.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.green)
+
+            VStack(spacing: 8) {
+                Text("Your Daily Targets")
+                    .font(.title2)
+                    .fontWeight(.bold)
+
+                if let nutrition = calculatedNutrition {
+                    Text("Based on your \(nutrition.goalType.displayName.lowercased()) goal")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
+            }
+
+            if let nutrition = calculatedNutrition {
+                // Calorie display
+                VStack(spacing: 4) {
+                    Text("\(nutrition.calories)")
+                        .font(.system(size: 56, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    Text("calories per day")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 8)
+
+                // Macro boxes
+                HStack(spacing: 12) {
+                    macroBox(
+                        title: "Protein",
+                        grams: nutrition.proteinGrams,
+                        color: .blue
+                    )
+                    macroBox(
+                        title: "Carbs",
+                        grams: nutrition.carbGrams,
+                        color: .orange
+                    )
+                    macroBox(
+                        title: "Fat",
+                        grams: nutrition.fatGrams,
+                        color: .purple
+                    )
+                }
+                .padding(.horizontal, 24)
+
+                // Goal explanation
+                VStack(spacing: 4) {
+                    Text("This gives you a \(nutrition.goalType.description)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    if nutrition.goalType != .maintain {
+                        let deficit = abs(nutrition.tdee - nutrition.calories)
+                        Text("\(deficit) cal \(nutrition.goalType == .lose ? "deficit" : "surplus") from your \(nutrition.tdee) cal TDEE")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 32)
+                .padding(.top, 8)
+
+                Text("You can adjust these targets later in Settings")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 4)
+            } else {
+                ProgressView()
+                    .padding()
+            }
+
+            Spacer()
         }
-        return true
+        .onAppear {
+            calculateNutrition()
+        }
+    }
+
+    private func macroBox(title: String, grams: Int, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text("\(grams)g")
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .foregroundStyle(color)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(color.opacity(0.1))
+        .cornerRadius(12)
+    }
+
+    private func calculateNutrition() {
+        guard let gender = gender, let activityLevel = activityLevel else { return }
+
+        let ageInYears = Calendar.current.dateComponents([.year], from: birthday, to: Date()).year ?? 25
+
+        let profile = NutritionCalculator.UserProfile(
+            gender: gender,
+            age: ageInYears,
+            weightLbs: weight,
+            heightFeet: heightFeet,
+            heightInches: heightInches,
+            activityLevel: activityLevel,
+            goalWeightLbs: goalWeight,
+            weeklyWeightChangeRate: goalWeight != weight ? weeklyWeightChangeRate : nil
+        )
+
+        calculatedNutrition = NutritionCalculator.calculate(for: profile)
+    }
+
+    private var canProceed: Bool {
+        switch currentStep {
+        case 0:
+            return !firstName.trimmingCharacters(in: .whitespaces).isEmpty
+        case 2:
+            return gender != nil
+        case 3:
+            return activityLevel != nil
+        default:
+            return true
+        }
     }
 
     private var navigationButtons: some View {
@@ -336,6 +594,12 @@ struct OnboardingGoalsView: View {
             }
 
             Button {
+                dismissKeyboard()
+                // Sync goal weight with current weight when entering goal weight step
+                if currentStep == 4 {
+                    goalWeight = weight
+                }
+
                 if currentStep < totalSteps - 1 {
                     withAnimation {
                         currentStep += 1
@@ -375,14 +639,21 @@ struct OnboardingGoalsView: View {
         errorMessage = nil
 
         do {
+            // Calculate age from birthday
+            let ageInYears = Calendar.current.dateComponents([.year], from: birthday, to: Date()).year ?? 25
+
             // Save profile
             let profile = DBProfile(
                 id: userId,
                 email: nil,
                 phone: authManager.currentPhone,
                 displayName: firstName.trimmingCharacters(in: .whitespaces),
-                age: Int(age),
-                weightLbs: Int(weight),
+                gender: gender,
+                activityLevel: activityLevel,
+                age: ageInYears,
+                weightLbs: weight,
+                goalWeightLbs: goalWeight,
+                weeklyWeightChangeRate: goalWeight != weight ? weeklyWeightChangeRate : nil,
                 heightFeet: heightFeet,
                 heightInches: heightInches,
                 createdAt: nil,
@@ -394,20 +665,22 @@ struct OnboardingGoalsView: View {
                 .upsert(profile)
                 .execute()
 
-            // Save goals
-            let goals = DBNutritionGoals(
-                userId: userId,
-                calories: Int(calories),
-                proteinGrams: protein,
-                carbGrams: carbs,
-                fatGrams: fat,
-                updatedAt: nil
-            )
+            // Save nutrition goals if calculated
+            if let nutrition = calculatedNutrition {
+                let nutritionGoals = DBNutritionGoals(
+                    userId: userId,
+                    calories: nutrition.calories,
+                    proteinGrams: Double(nutrition.proteinGrams),
+                    carbGrams: Double(nutrition.carbGrams),
+                    fatGrams: Double(nutrition.fatGrams),
+                    updatedAt: nil
+                )
 
-            try await supabase
-                .from("nutrition_goals")
-                .upsert(goals)
-                .execute()
+                try await supabase
+                    .from("nutrition_goals")
+                    .upsert(nutritionGoals)
+                    .execute()
+            }
 
             authManager.completeOnboarding()
         } catch {
