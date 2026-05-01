@@ -149,8 +149,11 @@ final class NutritionStore: ObservableObject {
     @Published private(set) var memberSince: String = ""
     @Published private(set) var age: Int = 0
     @Published private(set) var weightLbs: Int = 0
+    @Published private(set) var goalWeightLbs: Int = 0
     @Published private(set) var heightFeet: Int = 5
     @Published private(set) var heightInches: Int = 0
+    @Published private(set) var gender: String = ""
+    @Published private(set) var activityLevel: String = ""
     @Published private(set) var isProfileLoaded: Bool = false
 
     init(
@@ -182,8 +185,11 @@ final class NutritionStore: ObservableObject {
                 displayName = profile.displayName ?? ""
                 age = profile.age ?? 0
                 weightLbs = profile.weightLbs ?? 0
+                goalWeightLbs = profile.goalWeightLbs ?? weightLbs
                 heightFeet = profile.heightFeet ?? 5
                 heightInches = profile.heightInches ?? 0
+                gender = profile.gender?.rawValue ?? ""
+                activityLevel = profile.activityLevel?.displayName ?? ""
 
                 if let createdAt = profile.createdAt {
                     let formatter = DateFormatter()
@@ -203,6 +209,20 @@ final class NutritionStore: ObservableObject {
         self.weightLbs = weightLbs
         self.heightFeet = heightFeet
         self.heightInches = heightInches
+    }
+
+    // MARK: - Coach Profile Updates
+
+    func updateWeight(_ weight: Int) {
+        self.weightLbs = weight
+    }
+
+    func updateGoalWeight(_ goalWeight: Int) {
+        self.goalWeightLbs = goalWeight
+    }
+
+    func updateActivityLevel(_ level: String) {
+        self.activityLevel = level
     }
 
     // MARK: - Goals Loading

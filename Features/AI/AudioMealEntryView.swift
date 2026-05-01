@@ -11,10 +11,19 @@ struct AudioMealEntryView: View {
     @EnvironmentObject private var authManager: AuthManager
 
     @StateObject private var speechRecognizer = SpeechRecognizer()
-    @State private var isRecording = false
     @State private var transcribedText = ""
     @State private var permissionDenied = false
     @State private var showPermissionAlert = false
+
+    /// Computed property that reflects the actual recording state
+    private var isRecording: Bool {
+        speechRecognizer.recordingState == .recording
+    }
+
+    /// Whether the mic button should be disabled during state transitions
+    private var isTransitioning: Bool {
+        speechRecognizer.recordingState == .preparing || speechRecognizer.recordingState == .stopping
+    }
 
     private let accentColor = Color(red: 0.95, green: 0.62, blue: 0.22) // Orange accent for mic
 
@@ -70,6 +79,7 @@ struct AudioMealEntryView: View {
             }
             .onDisappear {
                 stopRecordingIfNeeded()
+                speechRecognizer.removeInterruptionObserver()
             }
             .onChange(of: speechRecognizer.transcribedText) { _, newValue in
                 transcribedText = newValue
@@ -147,7 +157,7 @@ struct AudioMealEntryView: View {
                 }
             }
             .buttonStyle(.plain)
-            .disabled(permissionDenied)
+            .disabled(permissionDenied || isTransitioning)
 
             // Status text
             Text(statusText)
@@ -327,7 +337,6 @@ struct AudioMealEntryView: View {
         speechRecognizer.errorMessage = nil
         do {
             try speechRecognizer.startRecording()
-            isRecording = true
         } catch {
             speechRecognizer.errorMessage = error.localizedDescription
         }
@@ -335,7 +344,6 @@ struct AudioMealEntryView: View {
 
     private func stopRecording() {
         speechRecognizer.stopRecording()
-        isRecording = false
     }
 
     private func stopRecordingIfNeeded() {
@@ -408,27 +416,86 @@ struct AudioMealEntryView: View {
 
 // MARK: - Speech Recognizer
 
+/// Recording state machine to prevent race conditions from rapid start/stop
+enum RecordingState: Equatable {
+    case idle
+    case preparing
+    case recording
+    case stopping
+}
+
 @MainActor
 final class SpeechRecognizer: ObservableObject {
     @Published var transcribedText = ""
     @Published var audioLevel: Float = 0.0
     @Published var errorMessage: String?
+    @Published private(set) var recordingState: RecordingState = .idle
 
-    // These must be nonisolated(unsafe) for audio thread access
-    private nonisolated(unsafe) var audioEngine: AVAudioEngine?
-    private nonisolated(unsafe) var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
-    private nonisolated(unsafe) var recognitionTask: SFSpeechRecognitionTask?
-    private nonisolated(unsafe) let speechRecognizer: SFSpeechRecognizer?
+    // Audio engine components - accessed only from main actor after setup
+    private var audioEngine: AVAudioEngine?
+    private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var recognitionTask: SFSpeechRecognitionTask?
+    private let speechRecognizer: SFSpeechRecognizer?
+
+    // Observer for audio session interruptions
+    private var interruptionObserver: NSObjectProtocol?
 
     init() {
         speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+        setupInterruptionHandling()
+    }
+
+    private func setupInterruptionHandling() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            // Extract values before entering the Task to avoid Sendable issues
+            let userInfo = notification.userInfo
+            let typeValue = userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+
+            Task { @MainActor in
+                guard let self else { return }
+
+                // Check if this is an interruption beginning
+                guard let typeValue,
+                      let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
+                    return
+                }
+
+                if type == .began {
+                    self.stopRecording()
+                }
+            }
+        }
+    }
+
+    func removeInterruptionObserver() {
+        if let observer = interruptionObserver {
+            NotificationCenter.default.removeObserver(observer)
+            interruptionObserver = nil
+        }
     }
 
     func startRecording() throws {
+        // Prevent starting if not in idle state
+        guard recordingState == .idle else {
+            return
+        }
+
+        recordingState = .preparing
+
         // Check if speech recognizer is available
         guard let speechRecognizer = speechRecognizer, speechRecognizer.isAvailable else {
+            recordingState = .idle
             throw SpeechRecognizerError.recognizerUnavailable
         }
+
+        // Defensive cleanup: remove any existing tap and stop engine
+        audioEngine?.inputNode.removeTap(onBus: 0)
+        audioEngine?.stop()
+        audioEngine = nil
 
         // Cancel any existing task
         recognitionTask?.cancel()
@@ -436,16 +503,23 @@ final class SpeechRecognizer: ObservableObject {
 
         // Configure audio session
         let audioSession = AVAudioSession.sharedInstance()
-        try audioSession.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-        try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+        do {
+            try audioSession.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+        } catch {
+            recordingState = .idle
+            throw SpeechRecognizerError.audioSessionConfigurationFailed(error)
+        }
 
         audioEngine = AVAudioEngine()
         guard let audioEngine = audioEngine else {
+            recordingState = .idle
             throw SpeechRecognizerError.audioEngineUnavailable
         }
 
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else {
+            recordingState = .idle
             throw SpeechRecognizerError.requestUnavailable
         }
 
@@ -457,7 +531,11 @@ final class SpeechRecognizer: ObservableObject {
         let inputNode = audioEngine.inputNode
         let recordingFormat = inputNode.outputFormat(forBus: 0)
 
-        guard recordingFormat.sampleRate > 0 else {
+        // Validate audio format thoroughly
+        guard recordingFormat.sampleRate > 0,
+              recordingFormat.channelCount > 0,
+              recordingFormat.commonFormat != .otherFormat else {
+            recordingState = .idle
             throw SpeechRecognizerError.invalidAudioFormat
         }
 
@@ -478,17 +556,24 @@ final class SpeechRecognizer: ObservableObject {
             let average = sum / Float(frameLength)
             let level = min(1.0, average * 10)
 
-            // Update audio level on main actor
-            DispatchQueue.main.async {
-                guard let self else { return }
-                MainActor.assumeIsolated {
-                    self.audioLevel = level
-                }
+            // Update audio level on main actor using Task instead of MainActor.assumeIsolated
+            Task { @MainActor in
+                self?.audioLevel = level
             }
         }
 
         audioEngine.prepare()
-        try audioEngine.start()
+        do {
+            try audioEngine.start()
+        } catch {
+            // Clean up on failure
+            inputNode.removeTap(onBus: 0)
+            self.audioEngine = nil
+            recordingState = .idle
+            throw SpeechRecognizerError.audioEngineUnavailable
+        }
+
+        recordingState = .recording
 
         recognitionTask = speechRecognizer.recognitionTask(with: recognitionRequest) { [weak self] result, error in
             // Extract values before crossing isolation boundary
@@ -505,29 +590,39 @@ final class SpeechRecognizer: ObservableObject {
             }()
             let shouldStop = error != nil || isFinal
 
-            DispatchQueue.main.async {
+            // Use Task instead of MainActor.assumeIsolated
+            Task { @MainActor in
                 guard let self else { return }
-                MainActor.assumeIsolated {
-                    if let transcription {
-                        self.transcribedText = transcription
-                    }
-                    if let errorDescription {
-                        self.errorMessage = errorDescription
-                    }
-                    if shouldStop {
-                        self.stopRecording()
-                    }
+                if let transcription {
+                    self.transcribedText = transcription
+                }
+                if let errorDescription {
+                    self.errorMessage = errorDescription
+                }
+                if shouldStop {
+                    self.stopRecording()
                 }
             }
         }
     }
 
     func stopRecording() {
+        // Prevent multiple stop calls or stopping when not recording
+        guard recordingState == .recording || recordingState == .preparing else {
+            return
+        }
+
+        recordingState = .stopping
+
+        // Stop audio engine and remove tap
         audioEngine?.stop()
         audioEngine?.inputNode.removeTap(onBus: 0)
+
+        // End recognition
         recognitionRequest?.endAudio()
         recognitionTask?.cancel()
 
+        // Clean up references
         audioEngine = nil
         recognitionRequest = nil
         recognitionTask = nil
@@ -535,6 +630,8 @@ final class SpeechRecognizer: ObservableObject {
 
         // Deactivate audio session
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+
+        recordingState = .idle
     }
 
     func resetTranscription() {
@@ -548,6 +645,7 @@ enum SpeechRecognizerError: LocalizedError {
     case requestUnavailable
     case recognizerUnavailable
     case invalidAudioFormat
+    case audioSessionConfigurationFailed(Error)
 
     var errorDescription: String? {
         switch self {
@@ -559,6 +657,8 @@ enum SpeechRecognizerError: LocalizedError {
             return "Speech recognition is not available on this device"
         case .invalidAudioFormat:
             return "Invalid audio format"
+        case .audioSessionConfigurationFailed(let underlyingError):
+            return "Failed to configure audio session: \(underlyingError.localizedDescription)"
         }
     }
 }

@@ -14,7 +14,7 @@ enum FloatingActionMenuAction: CaseIterable, Identifiable {
         case .microphone:
             return "mic.fill"
         case .note:
-            return "note.text"
+            return "square.and.pencil"
         }
     }
 
