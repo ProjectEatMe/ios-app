@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct DayStats: Identifiable {
+struct DayStats: Identifiable, Hashable {
     let id = UUID()
     let date: Date
     let totals: NutritionTotals
@@ -18,11 +18,23 @@ private struct DayStats: Identifiable {
         }
     }
 
+    var fullDayName: String {
+        if Calendar.current.isDateInToday(date) { return "Today" }
+        if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE"
+        return formatter.string(from: date)
+    }
+
     var shortDate: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "MMM d"
         return formatter.string(from: date)
     }
+
+    // Hashable
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    static func == (lhs: DayStats, rhs: DayStats) -> Bool { lhs.id == rhs.id }
 }
 
 private struct WeekStats: Identifiable {
@@ -67,6 +79,8 @@ private struct WeekStats: Identifiable {
 }
 
 struct StatsView: View {
+    let mealEditor: any AIMealEditing
+
     @EnvironmentObject private var nutritionStore: NutritionStore
     @State private var selectedTab: StatsPeriod = .week
 
@@ -95,6 +109,9 @@ struct StatsView: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: DayStats.self) { dayStats in
+            DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text("Stats")
@@ -571,7 +588,10 @@ struct StatsView: View {
 
             VStack(spacing: 12) {
                 ForEach(stats) { day in
-                    dayCard(day)
+                    NavigationLink(value: day) {
+                        dayCard(day)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -786,7 +806,7 @@ struct StatsView: View {
 struct StatsView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationStack {
-            StatsView()
+            StatsView(mealEditor: OpenAIImageUploader())
         }
         .environmentObject(previewStore)
     }

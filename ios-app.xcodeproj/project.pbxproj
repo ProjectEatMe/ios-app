@@ -35,6 +35,7 @@
 		AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */; };
 		AD0FBE582FA50A0000A61D5F /* AICoachService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE592FA50A0000A61D5F /* AICoachService.swift */; };
 		AD0FBE5A2FA50A0000A61D5F /* coach-system-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */; };
+		AD0FBE5C2FA60A0000A61D5F /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -78,6 +79,7 @@
 		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
 		AD0FBE592FA50A0000A61D5F /* AICoachService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICoachService.swift; sourceTree = "<group>"; };
 		AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "coach-system-prompt.txt"; sourceTree = "<group>"; };
+		AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayDetailView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -188,6 +190,7 @@
 		A1B2C3D41E00300000000010 /* Stats */ = {
 			isa = PBXGroup;
 			children = (
+				AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */,
 				A1B2C3D41E00000000000012 /* StatsView.swift */,
 			);
 			path = Stats;
@@ -378,6 +381,7 @@
 				A1B2C3D41E00100000000023 /* AuthenticationView.swift in Sources */,
 				A1B2C3D41E00100000000024 /* OnboardingGoalsView.swift in Sources */,
 				AD0FBE582FA50A0000A61D5F /* AICoachService.swift in Sources */,
+				AD0FBE5C2FA60A0000A61D5F /* DayDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

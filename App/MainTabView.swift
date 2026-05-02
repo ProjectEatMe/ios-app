@@ -13,7 +13,7 @@ struct MainTabView: View {
             }
 
             NavigationStack {
-                StatsView()
+                StatsView(mealEditor: uploader)
             }
             .tabItem {
                 Image(systemName: MainTab.stats.systemImage)
