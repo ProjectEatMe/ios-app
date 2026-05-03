@@ -49,6 +49,10 @@ struct ProfileView: View {
     @State private var tempHeightFeet: Int = 5
     @State private var tempHeightInches: Int = 9
 
+    // Activity level picker
+    @State private var showActivityLevelPicker = false
+    @State private var tempActivityLevel: ActivityLevel = .moderate
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 24) {
@@ -96,6 +100,11 @@ struct ProfileView: View {
         .sheet(isPresented: $showHeightPicker) {
             heightPickerSheet
                 .presentationDetents([.height(280)])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showActivityLevelPicker) {
+            activityLevelPickerSheet
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -154,6 +163,78 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 20)
+        }
+    }
+
+    // MARK: - Activity Level Picker Sheet
+
+    private var activityLevelPickerSheet: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Cancel") {
+                    showActivityLevelPicker = false
+                }
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("Activity Level")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+                Spacer()
+
+                Button("Done") {
+                    nutritionStore.updateActivityLevel(tempActivityLevel.displayName)
+                    showActivityLevelPicker = false
+                    Task {
+                        await saveActivityLevelToDB(tempActivityLevel)
+                    }
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(accentColor)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 24)
+            .padding(.bottom, 24)
+
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(ActivityLevel.allCases, id: \.self) { level in
+                        Button {
+                            tempActivityLevel = level
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(level.displayName)
+                                        .font(.system(size: 16, weight: .medium, design: .rounded))
+                                        .foregroundStyle(.primary)
+                                    Text(level.description)
+                                        .font(.system(size: 13, weight: .regular, design: .rounded))
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer()
+
+                                if tempActivityLevel == level {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(accentColor)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(tempActivityLevel == level ? accentColor.opacity(0.1) : Color(uiColor: .tertiarySystemGroupedBackground))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+            }
         }
     }
 
@@ -361,26 +442,7 @@ struct ProfileView: View {
                     isOn: $notificationsEnabled
                 )
 
-                settingsNavigationRow(
-                    icon: "paintpalette.fill",
-                    iconColor: Color(red: 0.55, green: 0.45, blue: 0.85),
-                    title: "Appearance",
-                    value: "System"
-                )
-
-                settingsNavigationRow(
-                    icon: "person.fill",
-                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
-                    title: "Activity Level",
-                    value: "Moderate"
-                )
-
-                settingsNavigationRow(
-                    icon: "lock.fill",
-                    iconColor: Color(red: 0.45, green: 0.55, blue: 0.60),
-                    title: "Privacy",
-                    value: nil
-                )
+                activityLevelRow
             }
         }
         .padding(20)
@@ -411,30 +473,35 @@ struct ProfileView: View {
         .padding(.vertical, 8)
     }
 
-    private func settingsNavigationRow(icon: String, iconColor: Color, title: String, value: String?) -> some View {
+    private var activityLevelRow: some View {
         Button {
+            // Set temp to current value
+            if let current = ActivityLevel.allCases.first(where: { $0.displayName == nutritionStore.activityLevel }) {
+                tempActivityLevel = current
+            } else {
+                tempActivityLevel = .moderate
+            }
+            showActivityLevelPicker = true
         } label: {
             HStack(spacing: 14) {
                 Circle()
-                    .fill(iconColor.opacity(0.15))
+                    .fill(Color(red: 0.35, green: 0.55, blue: 0.95).opacity(0.15))
                     .frame(width: 40, height: 40)
                     .overlay(
-                        Image(systemName: icon)
+                        Image(systemName: "person.fill")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(iconColor)
+                            .foregroundStyle(Color(red: 0.35, green: 0.55, blue: 0.95))
                     )
 
-                Text(title)
+                Text("Activity Level")
                     .font(.system(size: 16, weight: .medium, design: .rounded))
                     .foregroundStyle(.primary)
 
                 Spacer()
 
-                if let value = value {
-                    Text(value)
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                }
+                Text(nutritionStore.activityLevel.isEmpty ? "Not Set" : nutritionStore.activityLevel)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
@@ -449,28 +516,6 @@ struct ProfileView: View {
 
     private var accountSection: some View {
         VStack(spacing: 12) {
-            Button {
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "questionmark.circle.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
-
-                    Text("Help & Support")
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.primary)
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.quaternary)
-                }
-                .padding(18)
-                .background(cardBackground)
-            }
-            .buttonStyle(.plain)
-
             Button {
                 showSignOutAlert = true
             } label: {
@@ -782,15 +827,23 @@ struct ProfileView: View {
     private func saveProfileToDB() async {
         guard let userId = authManager.currentUserId else { return }
 
+        // Convert activityLevel string back to enum
+        let activityLevelEnum = ActivityLevel.allCases.first { $0.displayName == nutritionStore.activityLevel }
+
         let profile = DBProfile(
             id: userId,
             email: nil,
             phone: nil,
             displayName: displayName.isEmpty ? nil : displayName,
+            gender: nil,
+            activityLevel: activityLevelEnum,
             age: age > 0 ? age : nil,
             weightLbs: weightLbs > 0 ? weightLbs : nil,
+            goalWeightLbs: nil,
+            weeklyWeightChangeRate: nil,
             heightFeet: heightFeet,
             heightInches: heightInches,
+            unitsPreference: nil,
             createdAt: nil,
             updatedAt: Date()
         )
@@ -799,6 +852,34 @@ struct ProfileView: View {
             try await DatabaseService.shared.updateProfile(profile)
         } catch {
             print("Failed to save profile: \(error)")
+        }
+    }
+
+    private func saveActivityLevelToDB(_ level: ActivityLevel) async {
+        guard let userId = authManager.currentUserId else { return }
+
+        let profile = DBProfile(
+            id: userId,
+            email: nil,
+            phone: nil,
+            displayName: nil,
+            gender: nil,
+            activityLevel: level,
+            age: nil,
+            weightLbs: nil,
+            goalWeightLbs: nil,
+            weeklyWeightChangeRate: nil,
+            heightFeet: nil,
+            heightInches: nil,
+            unitsPreference: nil,
+            createdAt: nil,
+            updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateProfile(profile)
+        } catch {
+            print("Failed to save activity level: \(error)")
         }
     }
 

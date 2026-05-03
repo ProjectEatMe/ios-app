@@ -26,6 +26,12 @@ struct DayStats: Identifiable, Hashable {
         return formatter.string(from: date)
     }
 
+    var weekdayName: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE"
+        return formatter.string(from: date)
+    }
+
     var shortDate: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "MMM d"
@@ -37,7 +43,7 @@ struct DayStats: Identifiable, Hashable {
     static func == (lhs: DayStats, rhs: DayStats) -> Bool { lhs.id == rhs.id }
 }
 
-private struct WeekStats: Identifiable {
+struct WeekStats: Identifiable, Hashable {
     let id = UUID()
     let weekNumber: Int
     let startDate: Date
@@ -76,6 +82,10 @@ private struct WeekStats: Identifiable {
         return calendar.isDate(endDate, inSameDayAs: Date()) ||
                (startDate <= Date() && endDate >= Date())
     }
+
+    // Hashable
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    static func == (lhs: WeekStats, rhs: WeekStats) -> Bool { lhs.id == rhs.id }
 }
 
 struct StatsView: View {
@@ -111,6 +121,9 @@ struct StatsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: DayStats.self) { dayStats in
             DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
+        }
+        .navigationDestination(for: WeekStats.self) { weekStats in
+            WeekDetailView(weekStats: weekStats, mealEditor: mealEditor)
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -155,9 +168,17 @@ struct StatsView: View {
     private func headerSection(title: String, subtitle: String, showLeftArrow: Bool = false, showRightArrow: Bool = false) -> some View {
         HStack {
             if showLeftArrow {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                Button {
+                    withAnimation {
+                        selectedTab = .week
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .contentShape(Rectangle())
+                        .padding(8)
+                }
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -173,23 +194,36 @@ struct StatsView: View {
             Spacer()
 
             if showRightArrow {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                Button {
+                    withAnimation {
+                        selectedTab = .month
+                    }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .contentShape(Rectangle())
+                        .padding(8)
+                }
             }
         }
     }
 
     private var weekRangeText: String {
         let calendar = Calendar.current
-        let today = Date()
-        guard let weekStart = calendar.date(byAdding: .day, value: -6, to: today) else {
+        let today = calendar.startOfDay(for: Date())
+
+        // Find Sunday of current week (weekday 1 = Sunday)
+        let weekday = calendar.component(.weekday, from: today)
+        let daysFromSunday = weekday - 1
+        guard let sunday = calendar.date(byAdding: .day, value: -daysFromSunday, to: today),
+              let saturday = calendar.date(byAdding: .day, value: 6, to: sunday) else {
             return ""
         }
 
         let formatter = DateFormatter()
         formatter.dateFormat = "MMM d"
-        return "\(formatter.string(from: weekStart)) - \(formatter.string(from: today))"
+        return "\(formatter.string(from: sunday)) - \(formatter.string(from: saturday))"
     }
 
     private var monthRangeText: String {
@@ -256,12 +290,18 @@ struct StatsView: View {
                                     : nil
                             )
 
-                        // Day label
-                        Text(day.dayName.prefix(1))
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(
-                                isToday ? .primary : .tertiary
-                            )
+                        // Day label with dot indicator for today
+                        VStack(spacing: 4) {
+                            Text(dayLetter(for: day.date))
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(
+                                    isToday ? .primary : .tertiary
+                                )
+
+                            Circle()
+                                .fill(isToday ? accentColor : .clear)
+                                .frame(width: 4, height: 4)
+                        }
                     }
                 }
             }
@@ -386,7 +426,10 @@ struct StatsView: View {
 
             VStack(spacing: 12) {
                 ForEach(weeklyBreakdownStats.reversed()) { week in
-                    weekCard(week)
+                    NavigationLink(value: week) {
+                        weekCard(week)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -539,12 +582,17 @@ struct StatsView: View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
 
+        // Find Sunday of current week (weekday 1 = Sunday)
+        let weekday = calendar.component(.weekday, from: today)
+        let daysFromSunday = weekday - 1
+        let currentSunday = calendar.date(byAdding: .day, value: -daysFromSunday, to: today)!
+
         return (0..<4).map { weekIndex in
-            let weekEnd = calendar.date(byAdding: .day, value: -(weekIndex * 7), to: today)!
-            let weekStart = calendar.date(byAdding: .day, value: -6, to: weekEnd)!
+            let weekSunday = calendar.date(byAdding: .weekOfYear, value: -weekIndex, to: currentSunday)!
+            let weekSaturday = calendar.date(byAdding: .day, value: 6, to: weekSunday)!
 
             let weekDays = monthlyStats.filter { day in
-                day.date >= weekStart && day.date <= weekEnd
+                day.date >= weekSunday && day.date <= weekSaturday
             }
 
             let daysWithData = weekDays.filter { $0.totals.calories > 0 }.count
@@ -556,8 +604,8 @@ struct StatsView: View {
 
             return WeekStats(
                 weekNumber: 4 - weekIndex,
-                startDate: weekStart,
-                endDate: weekEnd,
+                startDate: weekSunday,
+                endDate: weekSaturday,
                 totalCalories: totalCalories,
                 totalProtein: totalProtein,
                 totalCarbs: totalCarbs,
@@ -576,6 +624,18 @@ struct StatsView: View {
         } else {
             return accentColor.opacity(0.4)
         }
+    }
+
+    private func dayLetter(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEEE" // Single letter day name
+        return formatter.string(from: date)
+    }
+
+    private func fullDayName(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE" // Full day name
+        return formatter.string(from: date)
     }
 
     // MARK: - Daily Breakdown
@@ -600,18 +660,33 @@ struct StatsView: View {
     private func dayCard(_ day: DayStats) -> some View {
         let isCaloriesOver = day.totals.calories > nutritionStore.goals.calories
         let caloriesOverAmount = day.totals.calories - nutritionStore.goals.calories
+        let isToday = Calendar.current.isDateInToday(day.date)
 
         return VStack(spacing: 14) {
             // Header row
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(day.dayName)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.primary)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fullDayName(for: day.date))
+                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.primary)
 
-                    Text(day.shortDate)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(.tertiary)
+                        Text(day.shortDate)
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    if isToday {
+                        Text("Today")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(accentColor)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule()
+                                    .fill(accentColor.opacity(0.15))
+                            )
+                    }
                 }
 
                 Spacer()
@@ -755,8 +830,13 @@ struct StatsView: View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
 
-        return (0..<7).reversed().map { daysAgo in
-            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+        // Find Sunday of current week (weekday 1 = Sunday)
+        let weekday = calendar.component(.weekday, from: today)
+        let daysFromSunday = weekday - 1  // Sunday = 0 days back
+        let sunday = calendar.date(byAdding: .day, value: -daysFromSunday, to: today)!
+
+        return (0..<7).map { dayOffset in
+            let date = calendar.date(byAdding: .day, value: dayOffset, to: sunday)!
             let dayMeals = nutritionStore.meals.filter { meal in
                 !meal.isAnalyzing && !meal.isFailed &&
                 calendar.isDate(meal.createdAt, inSameDayAs: date)

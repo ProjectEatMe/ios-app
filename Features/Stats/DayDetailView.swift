@@ -47,10 +47,26 @@ struct DayDetailView: View {
     // MARK: - Header
 
     private var headerSection: some View {
-        HStack {
-            Text(dayStats.fullDayName)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
+        let isToday = Calendar.current.isDateInToday(dayStats.date)
+
+        return HStack {
+            HStack(spacing: 12) {
+                Text(dayStats.weekdayName)
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                if isToday {
+                    Text("Today")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(accentColor.opacity(0.15))
+                        )
+                }
+            }
 
             Spacer()
 
