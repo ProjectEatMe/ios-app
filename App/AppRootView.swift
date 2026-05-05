@@ -27,17 +27,36 @@ struct AppRootView: View {
 
     private let uploader: OpenAIImageUploader = OpenAIImageUploader()
 
+    @State private var showActionMenu = false
+
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottomTrailing) {
-                MainTabView()
-                    .tint(Color("AccentColor"))
-                    .environmentObject(nutritionStore)
-
-                FloatingActionMenu(bottomInset: proxy.safeAreaInsets.bottom) { action in
-                    handleActionSelection(action)
+                MainTabView {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                        showActionMenu.toggle()
+                    }
                 }
-                .ignoresSafeArea(.keyboard)
+                .tint(Color("AccentColor"))
+                .environmentObject(nutritionStore)
+
+                // Expanding action menu overlay
+                AddMealMenuOverlay(
+                    isExpanded: $showActionMenu,
+                    bottomInset: proxy.safeAreaInsets.bottom,
+                    onCameraTapped: {
+                        showActionMenu = false
+                        startCameraFlow()
+                    },
+                    onMicrophoneTapped: {
+                        showActionMenu = false
+                        showAudioMealEntry = true
+                    },
+                    onNoteTapped: {
+                        showActionMenu = false
+                        showTextMealEntry = true
+                    }
+                )
             }
         }
         .fullScreenCover(item: $captureSession, onDismiss: presentPendingCaptureIfNeeded) { session in
@@ -100,16 +119,6 @@ struct AppRootView: View {
         await nutritionStore.loadAllData(userId: userId)
     }
 
-    private func handleActionSelection(_ action: FloatingActionMenuAction) {
-        switch action {
-        case .camera:
-            startCameraFlow()
-        case .note:
-            showTextMealEntry = true
-        case .microphone:
-            showAudioMealEntry = true
-        }
-    }
 
     private func startCameraFlow() {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {

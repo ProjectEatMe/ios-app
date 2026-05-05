@@ -2,35 +2,47 @@ import SwiftUI
 
 struct MainTabView: View {
     private let uploader = OpenAIImageUploader()
+    let onAddTapped: () -> Void
+
+    @State private var selectedTab: MainTab = .home
 
     var body: some View {
-        TabView {
-            NavigationStack {
-                HomeView(mealEditor: uploader)
-            }
-            .tabItem {
-                Image(systemName: MainTab.home.systemImage)
-            }
-
-            NavigationStack {
-                StatsView(mealEditor: uploader)
-            }
-            .tabItem {
-                Image(systemName: MainTab.stats.systemImage)
+        TabView(selection: $selectedTab) {
+            Tab(MainTab.home.title, systemImage: MainTab.home.systemImage, value: .home) {
+                NavigationStack {
+                    HomeView(mealEditor: uploader)
+                }
             }
 
-            NavigationStack {
-                AssistantView()
-            }
-            .tabItem {
-                Image(systemName: MainTab.assistant.systemImage)
+            Tab(MainTab.stats.title, systemImage: MainTab.stats.systemImage, value: .stats) {
+                NavigationStack {
+                    StatsView(mealEditor: uploader)
+                }
             }
 
-            NavigationStack {
-                ProfileView()
+            Tab(MainTab.assistant.title, systemImage: MainTab.assistant.systemImage, value: .assistant) {
+                NavigationStack {
+                    AssistantView()
+                }
             }
-            .tabItem {
-                Image(systemName: MainTab.profile.systemImage)
+
+            Tab(MainTab.profile.title, systemImage: MainTab.profile.systemImage, value: .profile) {
+                NavigationStack {
+                    ProfileView()
+                }
+            }
+
+            // This creates a floating button to the right of the tab bar
+            Tab("Add", systemImage: "plus", value: .add, role: .search) {
+                // Empty view - we handle the action via onChange
+                Color.clear
+            }
+        }
+        .onChange(of: selectedTab) { oldValue, newValue in
+            if newValue == .add {
+                // Reset to previous tab and trigger the action
+                selectedTab = oldValue
+                onAddTapped()
             }
         }
     }
@@ -38,7 +50,7 @@ struct MainTabView: View {
 
 struct MainTabView_Previews: PreviewProvider {
     static var previews: some View {
-        MainTabView()
+        MainTabView(onAddTapped: {})
             .environmentObject(NutritionStore.preview)
     }
 }

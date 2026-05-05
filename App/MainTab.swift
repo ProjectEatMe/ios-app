@@ -5,6 +5,7 @@ enum MainTab: String, CaseIterable, Identifiable {
     case stats
     case assistant
     case profile
+    case add
 
     var id: String { rawValue }
 
@@ -18,6 +19,8 @@ enum MainTab: String, CaseIterable, Identifiable {
             return "Assistant"
         case .profile:
             return "Profile"
+        case .add:
+            return "Add"
         }
     }
 
@@ -31,6 +34,8 @@ enum MainTab: String, CaseIterable, Identifiable {
             return "sparkles"
         case .profile:
             return "person.crop.circle"
+        case .add:
+            return "plus"
         }
     }
 }
