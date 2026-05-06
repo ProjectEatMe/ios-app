@@ -57,6 +57,14 @@ struct ProfileView: View {
     @State private var showGoalWeightPicker = false
     @State private var tempGoalWeight: Int = 150
 
+    private var minimumHealthyWeight: Int {
+        NutritionCalculator.HealthyWeightValidator.minimumHealthyWeight(
+            heightFeet: nutritionStore.heightFeet,
+            heightInches: nutritionStore.heightInches,
+            gender: Gender(rawValue: nutritionStore.gender)
+        )
+    }
+
     // Weekly rate picker
     @State private var showRateOfChangePicker = false
     @State private var tempWeeklyRate: Double = 1.0
@@ -285,7 +293,7 @@ struct ProfileView: View {
             .padding(.bottom, 8)
 
             Picker("Goal Weight", selection: $tempGoalWeight) {
-                ForEach(80...400, id: \.self) { lbs in
+                ForEach(minimumHealthyWeight...400, id: \.self) { lbs in
                     Text("\(lbs) lbs").tag(lbs)
                 }
             }
@@ -631,7 +639,10 @@ struct ProfileView: View {
 
     private var goalWeightRow: some View {
         Button {
-            tempGoalWeight = nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : weightLbs
+            tempGoalWeight = max(
+                nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : weightLbs,
+                minimumHealthyWeight
+            )
             showGoalWeightPicker = true
         } label: {
             HStack(spacing: 14) {

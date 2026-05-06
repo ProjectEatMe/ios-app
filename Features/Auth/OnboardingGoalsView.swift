@@ -14,6 +14,12 @@ struct OnboardingGoalsView: View {
     @State private var heightFeet: Int = 5
     @State private var heightInches: Int = 8
 
+    private var minimumHealthyWeight: Int {
+        NutritionCalculator.HealthyWeightValidator.minimumHealthyWeight(
+            heightFeet: heightFeet, heightInches: heightInches, gender: gender
+        )
+    }
+
     @State private var currentStep = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -64,6 +70,8 @@ struct OnboardingGoalsView: View {
                     resetToOnboardingStart()
                 }
             }
+            .onChange(of: heightFeet) { _ in clampWeightsToMinimum() }
+            .onChange(of: heightInches) { _ in clampWeightsToMinimum() }
         }
     }
 
@@ -331,7 +339,7 @@ struct OnboardingGoalsView: View {
                         .foregroundStyle(.secondary)
 
                     Picker("Weight", selection: $weight) {
-                        ForEach(80...400, id: \.self) { lbs in
+                        ForEach(60...400, id: \.self) { lbs in
                             Text("\(lbs) lbs").tag(lbs)
                         }
                     }
@@ -366,7 +374,7 @@ struct OnboardingGoalsView: View {
             }
 
             Picker("Goal Weight", selection: $goalWeight) {
-                ForEach(80...400, id: \.self) { lbs in
+                ForEach(minimumHealthyWeight...400, id: \.self) { lbs in
                     Text("\(lbs) lbs").tag(lbs)
                 }
             }
@@ -819,6 +827,11 @@ struct OnboardingGoalsView: View {
         withAnimation {
             currentStep = 0
         }
+    }
+
+    private func clampWeightsToMinimum() {
+        let minimum = minimumHealthyWeight
+        if goalWeight < minimum { goalWeight = minimum }
     }
 }
 

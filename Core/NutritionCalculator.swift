@@ -167,6 +167,29 @@ struct NutritionCalculator {
         }
     }
 
+    // MARK: - Healthy Weight Validation
+
+    struct HealthyWeightValidator {
+        /// Minimum healthy BMI thresholds by gender
+        /// Men typically have higher muscle mass, so a slightly higher threshold is appropriate
+        static func minimumHealthyBMI(for gender: Gender?) -> Double {
+            switch gender {
+            case .male: return 19.0
+            case .female: return 18.5
+            case .other, .none: return 18.5
+            }
+        }
+
+        /// Calculate minimum healthy weight for given height and gender
+        static func minimumHealthyWeight(heightFeet: Int, heightInches: Int, gender: Gender?) -> Int {
+            let totalInches = heightFeet * 12 + heightInches
+            guard totalInches > 0 else { return 80 }
+            let bmi = minimumHealthyBMI(for: gender)
+            let exactWeight = (bmi * pow(Double(totalInches), 2)) / 703.0
+            return Int(ceil(exactWeight)) // Round up for safety
+        }
+    }
+
     // MARK: - Macro Calculation
 
     private static func calculateMacros(
