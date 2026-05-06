@@ -394,6 +394,7 @@ struct OnboardingGoalsView: View {
         let weightDifference = abs(goalWeight - weight)
         let weeksToGoal = Double(weightDifference) / weeklyWeightChangeRate
         let daysToGoal = Int(weeksToGoal * 7)
+        let endDate = Calendar.current.date(byAdding: .day, value: daysToGoal, to: Date()) ?? Date()
 
         return VStack(spacing: 24) {
             Spacer()
@@ -425,7 +426,7 @@ struct OnboardingGoalsView: View {
             }
 
             // Time estimate box
-            VStack(spacing: 4) {
+            VStack(spacing: 8) {
                 Text("You will reach your goal in")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -447,6 +448,10 @@ struct OnboardingGoalsView: View {
                             .foregroundStyle(.primary)
                     }
                 }
+
+                Text(endDate, format: .dateTime.month().day().year(.twoDigits))
+                    .font(.headline)
+                    .foregroundStyle(.purple)
             }
             .frame(maxWidth: .infinity)
             .padding()
