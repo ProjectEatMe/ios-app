@@ -29,13 +29,15 @@ actor DatabaseService {
     // MARK: - Nutrition Goals
 
     func fetchGoals(userId: UUID) async throws -> DBNutritionGoals? {
-        try await supabase
+        let goals: [DBNutritionGoals] = try await supabase
             .from("nutrition_goals")
             .select()
             .eq("user_id", value: userId)
-            .single()
+            .limit(1)
             .execute()
             .value
+
+        return goals.first
     }
 
     func updateGoals(_ goals: DBNutritionGoals) async throws {
@@ -261,10 +263,17 @@ actor DatabaseService {
             query = query.lte("date", value: formatter.string(from: endDate))
         }
 
-        return try await query
-            .order("date", ascending: false)
-            .execute()
-            .value
+        do {
+            return try await query
+                .order("date", ascending: false)
+                .execute()
+                .value
+        } catch {
+            if isMissingTableError(error, tableName: "weight_entries") {
+                return []
+            }
+            throw error
+        }
     }
 
     func fetchWeightEntry(userId: UUID, date: Date) async throws -> DBWeightEntry? {
@@ -350,12 +359,20 @@ actor DatabaseService {
 
         // 5.5. Delete weight entries
         print("[DeleteAccount] Deleting weight entries...")
-        try await supabase
-            .from("weight_entries")
-            .delete()
-            .eq("user_id", value: userId)
-            .execute()
-        print("[DeleteAccount] Weight entries deleted")
+        do {
+            try await supabase
+                .from("weight_entries")
+                .delete()
+                .eq("user_id", value: userId)
+                .execute()
+            print("[DeleteAccount] Weight entries deleted")
+        } catch {
+            if isMissingTableError(error, tableName: "weight_entries") {
+                print("[DeleteAccount] Weight entries table not found; skipping")
+            } else {
+                throw error
+            }
+        }
 
         // 6. Delete profile
         print("[DeleteAccount] Deleting profile...")
@@ -367,5 +384,13 @@ actor DatabaseService {
         print("[DeleteAccount] Profile deleted")
 
         print("[DeleteAccount] All user data deleted successfully")
+    }
+
+    private func isMissingTableError(_ error: Error, tableName: String) -> Bool {
+        guard let error = error as? PostgrestError else {
+            return false
+        }
+
+        return error.code == "PGRST205" && error.message.contains(tableName)
     }
 }

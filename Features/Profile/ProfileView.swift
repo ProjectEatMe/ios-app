@@ -1040,6 +1040,7 @@ struct ProfileView: View {
         var newWeight = weightLbs
         var newHeightFeet = heightFeet
         var newHeightInches = heightInches
+        let oldWeight = weightLbs
 
         switch field {
         case .age:
@@ -1068,6 +1069,10 @@ struct ProfileView: View {
         nutritionStore.updateProfile(age: newAge, weightLbs: newWeight, heightFeet: newHeightFeet, heightInches: newHeightInches)
         Task {
             await saveProfileToDB()
+            // If weight changed, also log it as a weight entry for the chart
+            if field == .weight && newWeight != oldWeight {
+                await nutritionStore.logWeight(newWeight, userId: authManager.currentUserId)
+            }
         }
     }
 

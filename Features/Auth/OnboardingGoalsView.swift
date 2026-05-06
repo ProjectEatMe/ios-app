@@ -17,6 +17,7 @@ struct OnboardingGoalsView: View {
     @State private var currentStep = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var showUnderageAlert = false
     @State private var calculatedNutrition: NutritionCalculator.CalculatedNutrition?
 
     private var totalSteps: Int {
@@ -58,6 +59,11 @@ struct OnboardingGoalsView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Set Up Your Profile")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("You must be older than 13 to use this app", isPresented: $showUnderageAlert) {
+                Button("OK") {
+                    resetToOnboardingStart()
+                }
+            }
         }
     }
 
@@ -138,9 +144,32 @@ struct OnboardingGoalsView: View {
                     .padding(.horizontal, 32)
             }
 
-            DatePicker("Birthday", selection: $birthday, displayedComponents: .date)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
+            HStack(spacing: 0) {
+                Picker("Month", selection: birthdayMonthBinding) {
+                    ForEach(1...12, id: \.self) { month in
+                        Text(monthName(for: month)).tag(month)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+
+                Picker("Day", selection: birthdayDayBinding) {
+                    ForEach(1...daysInSelectedBirthdayMonth, id: \.self) { day in
+                        Text("\(day)").tag(day)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+
+                Picker("Year", selection: birthdayYearBinding) {
+                    ForEach(birthdayYears, id: \.self) { year in
+                        Text(verbatim: String(year)).tag(year)
+                    }
+                }
+                .pickerStyle(.wheel)
+                .frame(maxWidth: .infinity)
+            }
+            .frame(height: 180)
 
             Spacer()
         }
@@ -595,6 +624,12 @@ struct OnboardingGoalsView: View {
 
             Button {
                 dismissKeyboard()
+
+                if currentStep == 1, ageInYears < 13 {
+                    showUnderageAlert = true
+                    return
+                }
+
                 // Sync goal weight with current weight when entering goal weight step
                 if currentStep == 4 {
                     goalWeight = weight
@@ -641,6 +676,11 @@ struct OnboardingGoalsView: View {
         do {
             // Calculate age from birthday
             let ageInYears = Calendar.current.dateComponents([.year], from: birthday, to: Date()).year ?? 25
+            guard ageInYears >= 13 else {
+                showUnderageAlert = true
+                isLoading = false
+                return
+            }
 
             // Save profile
             let profile = DBProfile(
@@ -689,6 +729,91 @@ struct OnboardingGoalsView: View {
         }
 
         isLoading = false
+    }
+
+    private var ageInYears: Int {
+        Calendar.current.dateComponents([.year], from: birthday, to: Date()).year ?? 0
+    }
+
+    private var birthdayYearBinding: Binding<Int> {
+        Binding(
+            get: { Calendar.current.component(.year, from: birthday) },
+            set: { updateBirthday(year: $0) }
+        )
+    }
+
+    private var birthdayMonthBinding: Binding<Int> {
+        Binding(
+            get: { Calendar.current.component(.month, from: birthday) },
+            set: { updateBirthday(month: $0) }
+        )
+    }
+
+    private var birthdayDayBinding: Binding<Int> {
+        Binding(
+            get: { Calendar.current.component(.day, from: birthday) },
+            set: { updateBirthday(day: $0) }
+        )
+    }
+
+    private var birthdayYears: [Int] {
+        let currentYear = Calendar.current.component(.year, from: Date())
+        return Array(stride(from: currentYear - 120, through: currentYear, by: 1))
+    }
+
+    private var daysInSelectedBirthdayMonth: Int {
+        daysInMonth(
+            year: Calendar.current.component(.year, from: birthday),
+            month: Calendar.current.component(.month, from: birthday)
+        )
+    }
+
+    private func updateBirthday(year: Int? = nil, month: Int? = nil, day: Int? = nil) {
+        let calendar = Calendar.current
+        let currentYear = calendar.component(.year, from: Date())
+        let selectedYear = min(max(year ?? calendar.component(.year, from: birthday), currentYear - 120), currentYear)
+        let selectedMonth = month ?? calendar.component(.month, from: birthday)
+        let selectedDay = min(day ?? calendar.component(.day, from: birthday), daysInMonth(year: selectedYear, month: selectedMonth))
+
+        var components = DateComponents()
+        components.year = selectedYear
+        components.month = selectedMonth
+        components.day = selectedDay
+
+        if let date = calendar.date(from: components) {
+            birthday = min(date, Date())
+        }
+    }
+
+    private func daysInMonth(year: Int, month: Int) -> Int {
+        let calendar = Calendar.current
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+
+        guard let date = calendar.date(from: components),
+              let range = calendar.range(of: .day, in: .month, for: date) else {
+            return 31
+        }
+
+        return range.count
+    }
+
+    private func monthName(for month: Int) -> String {
+        Calendar.current.monthSymbols[month - 1]
+    }
+
+    private func resetToOnboardingStart() {
+        firstName = ""
+        birthday = Calendar.current.date(byAdding: .year, value: -25, to: Date()) ?? Date()
+        gender = nil
+        activityLevel = nil
+        calculatedNutrition = nil
+        errorMessage = nil
+
+        withAnimation {
+            currentStep = 0
+        }
     }
 }
 
