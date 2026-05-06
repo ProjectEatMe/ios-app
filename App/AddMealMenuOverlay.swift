@@ -73,7 +73,7 @@ struct AddMealMenuOverlay: View {
                 }
                 .position(
                     x: geometry.size.width - geometry.safeAreaInsets.trailing - 50,
-                    y: geometry.size.height - geometry.safeAreaInsets.bottom - 200
+                    y: geometry.size.height - geometry.safeAreaInsets.bottom - 230
                 )
             }
         }
