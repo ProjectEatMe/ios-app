@@ -242,6 +242,65 @@ actor DatabaseService {
             .remove(paths: [path])
     }
 
+    // MARK: - Weight Entries
+
+    func fetchWeightEntries(userId: UUID, startDate: Date? = nil, endDate: Date? = nil) async throws -> [DBWeightEntry] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        var query = supabase
+            .from("weight_entries")
+            .select()
+            .eq("user_id", value: userId)
+
+        if let startDate = startDate {
+            query = query.gte("date", value: formatter.string(from: startDate))
+        }
+
+        if let endDate = endDate {
+            query = query.lte("date", value: formatter.string(from: endDate))
+        }
+
+        return try await query
+            .order("date", ascending: false)
+            .execute()
+            .value
+    }
+
+    func fetchWeightEntry(userId: UUID, date: Date) async throws -> DBWeightEntry? {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let dateString = formatter.string(from: date)
+
+        let results: [DBWeightEntry] = try await supabase
+            .from("weight_entries")
+            .select()
+            .eq("user_id", value: userId)
+            .eq("date", value: dateString)
+            .execute()
+            .value
+
+        return results.first
+    }
+
+    func upsertWeightEntry(_ entry: DBWeightEntryInsert) async throws -> DBWeightEntry {
+        try await supabase
+            .from("weight_entries")
+            .upsert(entry, onConflict: "user_id,date")
+            .select()
+            .single()
+            .execute()
+            .value
+    }
+
+    func deleteWeightEntry(id: UUID) async throws {
+        try await supabase
+            .from("weight_entries")
+            .delete()
+            .eq("id", value: id)
+            .execute()
+    }
+
     // MARK: - Account Deletion
 
     func deleteAllUserData(userId: UUID) async throws {
@@ -288,6 +347,15 @@ actor DatabaseService {
             .eq("user_id", value: userId)
             .execute()
         print("[DeleteAccount] Nutrition goals deleted")
+
+        // 5.5. Delete weight entries
+        print("[DeleteAccount] Deleting weight entries...")
+        try await supabase
+            .from("weight_entries")
+            .delete()
+            .eq("user_id", value: userId)
+            .execute()
+        print("[DeleteAccount] Weight entries deleted")
 
         // 6. Delete profile
         print("[DeleteAccount] Deleting profile...")

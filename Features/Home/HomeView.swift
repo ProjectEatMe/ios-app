@@ -268,6 +268,14 @@ struct HomeView: View {
                     }
                 }
             }
+
+            // Weight logged card
+            if let todayWeight = nutritionStore.todayWeightEntry {
+                WeightLoggedCard(
+                    weightEntry: todayWeight,
+                    goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil
+                )
+            }
         }
     }
 

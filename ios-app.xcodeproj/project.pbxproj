@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AD0FBE602FA80A0000A61D5F /* AddMealMenuOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE612FA80A0000A61D5F /* AddMealMenuOverlay.swift */; };
 		A1B2C3D41E00100000000001 /* EatMeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000001 /* EatMeApp.swift */; };
 		A1B2C3D41E00100000000002 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000002 /* HomeView.swift */; };
 		A1B2C3D41E00100000000003 /* AppRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000006 /* AppRootView.swift */; };
@@ -32,12 +31,16 @@
 		AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */; };
 		AD0FBE512FA1DE1A00A61D5F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = AD0FBE512FA1E00000A61D5F /* Supabase */; };
 		AD0FBE552FA30C0900A61D5F /* AudioMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */; };
-		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 		AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */; };
 		AD0FBE582FA50A0000A61D5F /* AICoachService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE592FA50A0000A61D5F /* AICoachService.swift */; };
 		AD0FBE5A2FA50A0000A61D5F /* coach-system-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */; };
 		AD0FBE5C2FA60A0000A61D5F /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */; };
 		AD0FBE5E2FA70A0000A61D5F /* WeekDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */; };
+		AD0FBE602FA80A0000A61D5F /* AddMealMenuOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE612FA80A0000A61D5F /* AddMealMenuOverlay.swift */; };
+		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
+		AD0FBE622FAB0A0000A61D5F /* WeightEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */; };
+		AD0FBE632FAB0A0000A61D5F /* WeightLoggedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */; };
+		AD0FBE642FAB0A0000A61D5F /* WeightGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -51,7 +54,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		AD0FBE612FA80A0000A61D5F /* AddMealMenuOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMealMenuOverlay.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000001 /* EatMeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EatMeApp.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000002 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -78,12 +80,16 @@
 		AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClient.swift; sourceTree = "<group>"; };
 		AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseModels.swift; sourceTree = "<group>"; };
 		AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMealEntryView.swift; sourceTree = "<group>"; };
+		AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightEntryView.swift; sourceTree = "<group>"; };
 		AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionCalculator.swift; sourceTree = "<group>"; };
-		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
+		AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightLoggedCard.swift; sourceTree = "<group>"; };
 		AD0FBE592FA50A0000A61D5F /* AICoachService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICoachService.swift; sourceTree = "<group>"; };
 		AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "coach-system-prompt.txt"; sourceTree = "<group>"; };
 		AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayDetailView.swift; sourceTree = "<group>"; };
 		AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekDetailView.swift; sourceTree = "<group>"; };
+		AD0FBE612FA80A0000A61D5F /* AddMealMenuOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMealMenuOverlay.swift; sourceTree = "<group>"; };
+		AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightGraphView.swift; sourceTree = "<group>"; };
+		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -138,8 +144,18 @@
 				A1B2C3D41E00300000000010 /* Stats */,
 				A1B2C3D41E00300000000011 /* AI */,
 				A1B2C3D41E00300000000012 /* Profile */,
+				AD0FBE662FAB0A0000A61D5F /* Weight */,
 			);
 			path = Features;
+			sourceTree = "<group>";
+		};
+		AD0FBE662FAB0A0000A61D5F /* Weight */ = {
+			isa = PBXGroup;
+			children = (
+				AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */,
+				AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */,
+			);
+			path = Weight;
 			sourceTree = "<group>";
 		};
 		A1B2C3D41E00300000000004 /* Core */ = {
@@ -198,6 +214,7 @@
 				AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */,
 				A1B2C3D41E00000000000012 /* StatsView.swift */,
 				AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */,
+				AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */,
 			);
 			path = Stats;
 			sourceTree = "<group>";
@@ -390,6 +407,9 @@
 				AD0FBE582FA50A0000A61D5F /* AICoachService.swift in Sources */,
 				AD0FBE5C2FA60A0000A61D5F /* DayDetailView.swift in Sources */,
 				AD0FBE5E2FA70A0000A61D5F /* WeekDetailView.swift in Sources */,
+				AD0FBE622FAB0A0000A61D5F /* WeightEntryView.swift in Sources */,
+				AD0FBE632FAB0A0000A61D5F /* WeightLoggedCard.swift in Sources */,
+				AD0FBE642FAB0A0000A61D5F /* WeightGraphView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

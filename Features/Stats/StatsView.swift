@@ -117,19 +117,12 @@ struct StatsView: View {
                 .tag(StatsPeriod.month)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: DayStats.self) { dayStats in
             DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
         }
         .navigationDestination(for: WeekStats.self) { weekStats in
             WeekDetailView(weekStats: weekStats, mealEditor: mealEditor)
-        }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text("Stats")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-            }
         }
     }
 
@@ -140,12 +133,15 @@ struct StatsView: View {
             VStack(spacing: 24) {
                 headerSection(title: "This Week", subtitle: weekRangeText, showRightArrow: true)
                 weeklyChartCard
+                weightGraphSection(period: .week)
                 dailyBreakdownSection(stats: weeklyStats.reversed())
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
-            .padding(.bottom, 40)
+            .padding(.bottom, 120)
         }
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
     }
 
     // MARK: - Month View
@@ -155,12 +151,15 @@ struct StatsView: View {
             VStack(spacing: 24) {
                 headerSection(title: "This Month", subtitle: monthRangeText, showLeftArrow: true)
                 monthlyChartCard
+                weightGraphSection(period: .month)
                 weeklyBreakdownSection
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
-            .padding(.bottom, 40)
+            .padding(.bottom, 120)
         }
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
     }
 
     // MARK: - Header
@@ -317,6 +316,16 @@ struct StatsView: View {
         guard maxCalories > 0 else { return 10 }
         let ratio = CGFloat(calories) / CGFloat(maxCalories)
         return max(ratio * 100, calories > 0 ? 10 : 4)
+    }
+
+    // MARK: - Weight Graph
+
+    private func weightGraphSection(period: WeightGraphView.WeightGraphPeriod) -> some View {
+        WeightGraphView(
+            weightEntries: nutritionStore.weightEntries,
+            goalWeight: nutritionStore.goalWeightLbs,
+            period: period
+        )
     }
 
     // MARK: - Monthly Chart

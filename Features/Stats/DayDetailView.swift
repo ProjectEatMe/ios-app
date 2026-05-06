@@ -283,6 +283,14 @@ struct DayDetailView: View {
                     }
                 }
             }
+
+            // Weight logged card for this day
+            if let weightEntry = nutritionStore.weightEntry(for: dayStats.date) {
+                WeightLoggedCard(
+                    weightEntry: weightEntry,
+                    goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil
+                )
+            }
         }
     }
 

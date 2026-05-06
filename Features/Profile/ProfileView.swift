@@ -53,11 +53,20 @@ struct ProfileView: View {
     @State private var showActivityLevelPicker = false
     @State private var tempActivityLevel: ActivityLevel = .moderate
 
+    // Goal weight picker
+    @State private var showGoalWeightPicker = false
+    @State private var tempGoalWeight: Int = 150
+
+    // Weekly rate picker
+    @State private var showRateOfChangePicker = false
+    @State private var tempWeeklyRate: Double = 1.0
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 24) {
                 profileHeader
                 goalsCard
+                weightGoalsCard
                 settingsCard
                 accountSection
             }
@@ -67,15 +76,10 @@ struct ProfileView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-
-                Button("Done") {
-                    commitFocusedGoal()
-                    commitFocusedProfileField()
-                }
-            }
+        .onTapGesture {
+            // Dismiss keyboard when tapping outside
+            focusedGoalField = nil
+            focusedProfileField = nil
         }
         .onAppear {
             syncGoalInputs()
@@ -105,6 +109,16 @@ struct ProfileView: View {
         .sheet(isPresented: $showActivityLevelPicker) {
             activityLevelPickerSheet
                 .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showGoalWeightPicker) {
+            goalWeightPickerSheet
+                .presentationDetents([.height(320)])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showRateOfChangePicker) {
+            rateOfChangePickerSheet
+                .presentationDetents([.height(380)])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -235,6 +249,151 @@ struct ProfileView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
             }
+        }
+    }
+
+    // MARK: - Goal Weight Picker Sheet
+
+    private var goalWeightPickerSheet: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Cancel") {
+                    showGoalWeightPicker = false
+                }
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("Goal Weight")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+                Spacer()
+
+                Button("Done") {
+                    nutritionStore.updateGoalWeight(tempGoalWeight)
+                    showGoalWeightPicker = false
+                    Task {
+                        await saveGoalWeightToDB()
+                    }
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(accentColor)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+
+            Picker("Goal Weight", selection: $tempGoalWeight) {
+                ForEach(80...400, id: \.self) { lbs in
+                    Text("\(lbs) lbs").tag(lbs)
+                }
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 180)
+            .padding(.horizontal, 20)
+
+            // Show gain/lose message
+            if tempGoalWeight != weightLbs {
+                let difference = abs(tempGoalWeight - weightLbs)
+                let action = tempGoalWeight > weightLbs ? "Gain" : "Lose"
+                Text("\(action) \(difference) lbs")
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(tempGoalWeight > weightLbs ? .green : .blue)
+                    .padding(.bottom, 16)
+            } else {
+                Text("Maintain current weight")
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 16)
+            }
+        }
+    }
+
+    // MARK: - Rate of Change Picker Sheet
+
+    private var rateOfChangePickerSheet: some View {
+        let goalWeightLbs = nutritionStore.goalWeightLbs
+        let weightDifference = abs(goalWeightLbs - weightLbs)
+        let weeksToGoal = tempWeeklyRate > 0 ? Double(weightDifference) / tempWeeklyRate : 0
+        let daysToGoal = Int(weeksToGoal * 7)
+
+        return VStack(spacing: 16) {
+            HStack {
+                Button("Cancel") {
+                    showRateOfChangePicker = false
+                }
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("Weekly Rate")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+                Spacer()
+
+                Button("Done") {
+                    nutritionStore.updateWeeklyWeightChangeRate(tempWeeklyRate)
+                    showRateOfChangePicker = false
+                    Task {
+                        await saveWeeklyRateToDB()
+                    }
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(accentColor)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+
+            Text(String(format: "%.1f lbs/week", tempWeeklyRate))
+                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .foregroundStyle(Color(red: 0.55, green: 0.35, blue: 0.85))
+
+            Slider(value: $tempWeeklyRate, in: 0.2...3.0, step: 0.1)
+                .tint(Color(red: 0.55, green: 0.35, blue: 0.85))
+                .padding(.horizontal, 32)
+
+            // Time estimate box
+            VStack(spacing: 4) {
+                Text("You will reach your goal in")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+
+                if daysToGoal < 30 {
+                    Text("\(daysToGoal) days")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                } else {
+                    let months = daysToGoal / 30
+                    let remainingDays = daysToGoal % 30
+                    if remainingDays == 0 {
+                        Text("\(months) month\(months == 1 ? "" : "s")")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                    } else {
+                        Text("\(months) month\(months == 1 ? "" : "s") \(remainingDays) days")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Color(uiColor: .tertiarySystemGroupedBackground))
+            .cornerRadius(12)
+            .padding(.horizontal, 20)
+
+            // Warning for fast weight change
+            if tempWeeklyRate > 2.0 {
+                Text("Fast weight \(goalWeightLbs > weightLbs ? "gain" : "loss") may lead to \(goalWeightLbs > weightLbs ? "excess fat" : "muscle loss")")
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            Spacer()
         }
     }
 
@@ -426,6 +585,29 @@ struct ProfileView: View {
         }
     }
 
+    // MARK: - Weight Goals Card
+
+    private var weightGoalsCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Weight Goals")
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            VStack(spacing: 4) {
+                activityLevelRow
+
+                goalWeightRow
+
+                // Only show weekly rate if goal weight differs from current weight
+                if nutritionStore.goalWeightLbs != nutritionStore.weightLbs {
+                    weeklyRateRow
+                }
+            }
+        }
+        .padding(20)
+        .background(cardBackground)
+    }
+
     // MARK: - Settings Card
 
     private var settingsCard: some View {
@@ -441,12 +623,79 @@ struct ProfileView: View {
                     title: "Notifications",
                     isOn: $notificationsEnabled
                 )
-
-                activityLevelRow
             }
         }
         .padding(20)
         .background(cardBackground)
+    }
+
+    private var goalWeightRow: some View {
+        Button {
+            tempGoalWeight = nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : weightLbs
+            showGoalWeightPicker = true
+        } label: {
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(Color.orange.opacity(0.15))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: "target")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.orange)
+                    )
+
+                Text("Goal Weight")
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                let goalWeight = nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : weightLbs
+                Text("\(goalWeight) lbs")
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.quaternary)
+            }
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var weeklyRateRow: some View {
+        Button {
+            tempWeeklyRate = nutritionStore.weeklyWeightChangeRate
+            showRateOfChangePicker = true
+        } label: {
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(Color(red: 0.55, green: 0.35, blue: 0.85).opacity(0.15))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: "speedometer")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.55, green: 0.35, blue: 0.85))
+                    )
+
+                Text("Weekly Rate")
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Text(String(format: "%.1f lbs/week", nutritionStore.weeklyWeightChangeRate))
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.quaternary)
+            }
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
     }
 
     private func settingsToggleRow(icon: String, iconColor: Color, title: String, isOn: Binding<Bool>) -> some View {
@@ -850,6 +1099,11 @@ struct ProfileView: View {
 
         do {
             try await DatabaseService.shared.updateProfile(profile)
+
+            // Recalculate goals based on updated profile data
+            if nutritionStore.recalculateGoals() {
+                await saveGoalsToDB()
+            }
         } catch {
             print("Failed to save profile: \(error)")
         }
@@ -878,8 +1132,79 @@ struct ProfileView: View {
 
         do {
             try await DatabaseService.shared.updateProfile(profile)
+
+            // Recalculate goals based on updated activity level
+            if nutritionStore.recalculateGoals() {
+                await saveGoalsToDB()
+            }
         } catch {
             print("Failed to save activity level: \(error)")
+        }
+    }
+
+    private func saveGoalWeightToDB() async {
+        guard let userId = authManager.currentUserId else { return }
+
+        let profile = DBProfile(
+            id: userId,
+            email: nil,
+            phone: nil,
+            displayName: nil,
+            gender: nil,
+            activityLevel: nil,
+            age: nil,
+            weightLbs: nil,
+            goalWeightLbs: nutritionStore.goalWeightLbs,
+            weeklyWeightChangeRate: nil,
+            heightFeet: nil,
+            heightInches: nil,
+            unitsPreference: nil,
+            createdAt: nil,
+            updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateProfile(profile)
+
+            // Recalculate goals based on updated goal weight
+            if nutritionStore.recalculateGoals() {
+                await saveGoalsToDB()
+            }
+        } catch {
+            print("Failed to save goal weight: \(error)")
+        }
+    }
+
+    private func saveWeeklyRateToDB() async {
+        guard let userId = authManager.currentUserId else { return }
+
+        let profile = DBProfile(
+            id: userId,
+            email: nil,
+            phone: nil,
+            displayName: nil,
+            gender: nil,
+            activityLevel: nil,
+            age: nil,
+            weightLbs: nil,
+            goalWeightLbs: nil,
+            weeklyWeightChangeRate: nutritionStore.weeklyWeightChangeRate,
+            heightFeet: nil,
+            heightInches: nil,
+            unitsPreference: nil,
+            createdAt: nil,
+            updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateProfile(profile)
+
+            // Recalculate goals based on updated weekly rate
+            if nutritionStore.recalculateGoals() {
+                await saveGoalsToDB()
+            }
+        } catch {
+            print("Failed to save weekly rate: \(error)")
         }
     }
 

@@ -6,6 +6,7 @@ struct AddMealMenuOverlay: View {
     let onCameraTapped: () -> Void
     let onMicrophoneTapped: () -> Void
     let onNoteTapped: () -> Void
+    let onScaleTapped: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -17,33 +18,39 @@ struct AddMealMenuOverlay: View {
         bottomInset: CGFloat,
         onCameraTapped: @escaping () -> Void,
         onMicrophoneTapped: @escaping () -> Void,
-        onNoteTapped: @escaping () -> Void
+        onNoteTapped: @escaping () -> Void,
+        onScaleTapped: @escaping () -> Void
     ) {
         self._isExpanded = isExpanded
         self.bottomInset = bottomInset
         self.onCameraTapped = onCameraTapped
         self.onMicrophoneTapped = onMicrophoneTapped
         self.onNoteTapped = onNoteTapped
+        self.onScaleTapped = onScaleTapped
         self.actions = [
             ("Camera", "camera.fill", Color(red: 0.35, green: 0.78, blue: 0.48), onCameraTapped),
             ("Voice", "mic.fill", Color(red: 0.95, green: 0.62, blue: 0.22), onMicrophoneTapped),
-            ("Note", "square.and.pencil", Color(red: 0.35, green: 0.55, blue: 0.95), onNoteTapped)
+            ("Note", "square.and.pencil", Color(red: 0.35, green: 0.55, blue: 0.95), onNoteTapped),
+            ("Weight", "scalemass.fill", Color(red: 0.55, green: 0.35, blue: 0.85), onScaleTapped)
         ]
     }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                // Tap to dismiss overlay (invisible)
+                // Tap or drag to dismiss overlay (invisible)
                 Color.clear
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .allowsHitTesting(isExpanded)
-                    .onTapGesture {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            isExpanded = false
-                        }
-                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { _ in
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                    isExpanded = false
+                                }
+                            }
+                    )
 
                 // Menu items positioned from bottom right
                 VStack(spacing: 12) {

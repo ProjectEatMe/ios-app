@@ -136,6 +136,27 @@ struct Meal: Identifiable, Sendable {
     }
 }
 
+struct WeightEntry: Identifiable, Sendable {
+    let id: UUID
+    let weightLbs: Int
+    let date: Date
+    var isPersisted: Bool
+
+    init(id: UUID = UUID(), weightLbs: Int, date: Date, isPersisted: Bool = false) {
+        self.id = id
+        self.weightLbs = weightLbs
+        self.date = date
+        self.isPersisted = isPersisted
+    }
+
+    init(from dbEntry: DBWeightEntry) {
+        self.id = dbEntry.id
+        self.weightLbs = dbEntry.weightLbs
+        self.date = dbEntry.dateAsDate
+        self.isPersisted = true
+    }
+}
+
 @MainActor
 final class NutritionStore: ObservableObject {
     private static let goalsStorageKey = "nutritionStore.goals"
@@ -154,7 +175,12 @@ final class NutritionStore: ObservableObject {
     @Published private(set) var heightInches: Int = 0
     @Published private(set) var gender: String = ""
     @Published private(set) var activityLevel: String = ""
+    @Published private(set) var weeklyWeightChangeRate: Double = 1.0
     @Published private(set) var isProfileLoaded: Bool = false
+
+    // Weight tracking
+    @Published private(set) var weightEntries: [WeightEntry] = []
+    @Published private(set) var todayWeightEntry: WeightEntry?
 
     init(
         totals: NutritionTotals = .zero,
@@ -168,13 +194,14 @@ final class NutritionStore: ObservableObject {
 
     // MARK: - Preload All Data
 
-    /// Loads all user data (meals, profile, goals) in parallel for instant UI
+    /// Loads all user data (meals, profile, goals, weight) in parallel for instant UI
     func loadAllData(userId: UUID) async {
         async let mealsTask: () = loadTodaysMeals(userId: userId)
         async let profileTask: () = loadProfile(userId: userId)
         async let goalsTask: () = loadGoalsFromDB(userId: userId)
+        async let weightTask: () = loadWeightEntries(userId: userId)
 
-        _ = await (mealsTask, profileTask, goalsTask)
+        _ = await (mealsTask, profileTask, goalsTask, weightTask)
     }
 
     // MARK: - Profile Loading
@@ -190,6 +217,7 @@ final class NutritionStore: ObservableObject {
                 heightInches = profile.heightInches ?? 0
                 gender = profile.gender?.rawValue ?? ""
                 activityLevel = profile.activityLevel?.displayName ?? ""
+                weeklyWeightChangeRate = profile.weeklyWeightChangeRate ?? 1.0
 
                 if let createdAt = profile.createdAt {
                     let formatter = DateFormatter()
@@ -223,6 +251,136 @@ final class NutritionStore: ObservableObject {
 
     func updateActivityLevel(_ level: String) {
         self.activityLevel = level
+    }
+
+    func updateWeeklyWeightChangeRate(_ rate: Double) {
+        self.weeklyWeightChangeRate = rate
+    }
+
+    // MARK: - Weight Entries
+
+    func loadWeightEntries(userId: UUID) async {
+        do {
+            // Load last 30 days of weight entries for graphs
+            let calendar = Calendar.current
+            let endDate = Date()
+            guard let startDate = calendar.date(byAdding: .day, value: -30, to: endDate) else { return }
+
+            let dbEntries = try await DatabaseService.shared.fetchWeightEntries(
+                userId: userId,
+                startDate: startDate,
+                endDate: endDate
+            )
+
+            weightEntries = dbEntries.map { WeightEntry(from: $0) }
+
+            // Check for today's entry
+            if let todayEntry = weightEntries.first(where: { calendar.isDateInToday($0.date) }) {
+                todayWeightEntry = todayEntry
+            }
+        } catch {
+            print("Failed to load weight entries: \(error)")
+        }
+    }
+
+    func logWeight(_ weight: Int, date: Date = Date(), userId: UUID?) async {
+        let calendar = Calendar.current
+
+        // Create local entry immediately
+        let entryId = UUID()
+        let entry = WeightEntry(id: entryId, weightLbs: weight, date: date, isPersisted: false)
+
+        // Update local state
+        if calendar.isDateInToday(date) {
+            todayWeightEntry = entry
+            // Also update the profile weight
+            self.weightLbs = weight
+        }
+
+        // Update or insert in local array
+        if let existingIndex = weightEntries.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: date) }) {
+            weightEntries[existingIndex] = entry
+        } else {
+            weightEntries.insert(entry, at: 0)
+            weightEntries.sort { $0.date > $1.date }
+        }
+
+        // Persist to database
+        guard let userId = userId else { return }
+
+        do {
+            let dbEntry = DBWeightEntryInsert(userId: userId, weightLbs: weight, date: date)
+            let savedEntry = try await DatabaseService.shared.upsertWeightEntry(dbEntry)
+
+            // Update local entry with persisted data
+            let persistedEntry = WeightEntry(from: savedEntry)
+            if let index = weightEntries.firstIndex(where: { $0.id == entryId }) {
+                weightEntries[index] = persistedEntry
+            }
+            if calendar.isDateInToday(date) {
+                todayWeightEntry = persistedEntry
+            }
+
+            // Also update profile weight in database if logging today
+            if calendar.isDateInToday(date) {
+                let profile = DBProfile(
+                    id: userId,
+                    email: nil, phone: nil, displayName: nil, gender: nil, activityLevel: nil,
+                    age: nil, weightLbs: weight, goalWeightLbs: nil, weeklyWeightChangeRate: nil,
+                    heightFeet: nil, heightInches: nil, unitsPreference: nil,
+                    createdAt: nil, updatedAt: Date()
+                )
+                try await DatabaseService.shared.updateProfile(profile)
+            }
+        } catch {
+            print("Failed to persist weight entry: \(error)")
+        }
+    }
+
+    func weightEntry(for date: Date) -> WeightEntry? {
+        weightEntries.first { Calendar.current.isDate($0.date, inSameDayAs: date) }
+    }
+
+    // MARK: - Goals Recalculation
+
+    /// Recalculates nutrition goals based on current profile data.
+    /// Returns true if recalculation was successful, false if required data is missing.
+    func recalculateGoals() -> Bool {
+        // Validate required data
+        guard let genderEnum = Gender(rawValue: gender),
+              age > 0,
+              weightLbs > 0,
+              heightFeet > 0 || heightInches > 0,
+              let activityLevelEnum = ActivityLevel.allCases.first(where: { $0.displayName == activityLevel })
+        else {
+            return false
+        }
+
+        // Build user profile for calculator
+        let profile = NutritionCalculator.UserProfile(
+            gender: genderEnum,
+            age: age,
+            weightLbs: weightLbs,
+            heightFeet: heightFeet,
+            heightInches: heightInches,
+            activityLevel: activityLevelEnum,
+            goalWeightLbs: goalWeightLbs,
+            weeklyWeightChangeRate: goalWeightLbs != weightLbs ? weeklyWeightChangeRate : nil
+        )
+
+        // Calculate new goals
+        let calculated = NutritionCalculator.calculate(for: profile)
+
+        // Update goals
+        let newGoals = NutritionGoals(
+            calories: calculated.calories,
+            proteinGrams: Double(calculated.proteinGrams),
+            carbGrams: Double(calculated.carbGrams),
+            fatGrams: Double(calculated.fatGrams)
+        )
+        updateGoals(newGoals)
+
+        return true
     }
 
     // MARK: - Goals Loading

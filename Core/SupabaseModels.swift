@@ -212,3 +212,47 @@ struct DBMealChatInsert: Codable {
         case content
     }
 }
+
+// MARK: - Weight Entry
+
+struct DBWeightEntry: Codable, Identifiable {
+    let id: UUID
+    let userId: UUID
+    var weightLbs: Int
+    var date: String  // DATE type returns "YYYY-MM-DD"
+    let createdAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case userId = "user_id"
+        case weightLbs = "weight_lbs"
+        case date
+        case createdAt = "created_at"
+    }
+
+    var dateAsDate: Date {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: date) ?? Date()
+    }
+}
+
+struct DBWeightEntryInsert: Codable {
+    let userId: UUID
+    var weightLbs: Int
+    var date: String
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case weightLbs = "weight_lbs"
+        case date
+    }
+
+    init(userId: UUID, weightLbs: Int, date: Date) {
+        self.userId = userId
+        self.weightLbs = weightLbs
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        self.date = formatter.string(from: date)
+    }
+}

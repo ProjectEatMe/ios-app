@@ -23,6 +23,7 @@ struct AppRootView: View {
     @State private var userAlert: UserAlert?
     @State private var showTextMealEntry = false
     @State private var showAudioMealEntry = false
+    @State private var showWeightEntry = false
     @State private var hasLoadedMeals = false
 
     private let uploader: OpenAIImageUploader = OpenAIImageUploader()
@@ -55,6 +56,10 @@ struct AppRootView: View {
                     onNoteTapped: {
                         showActionMenu = false
                         showTextMealEntry = true
+                    },
+                    onScaleTapped: {
+                        showActionMenu = false
+                        showWeightEntry = true
                     }
                 )
             }
@@ -100,6 +105,13 @@ struct AppRootView: View {
         }
         .sheet(isPresented: $showAudioMealEntry) {
             AudioMealEntryView(analyzer: uploader) {
+                // onDismiss callback - nothing extra needed
+            }
+            .environmentObject(nutritionStore)
+            .environmentObject(authManager)
+        }
+        .sheet(isPresented: $showWeightEntry) {
+            WeightEntryView {
                 // onDismiss callback - nothing extra needed
             }
             .environmentObject(nutritionStore)
