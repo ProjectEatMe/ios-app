@@ -8,5 +8,8 @@ enum SupabaseConfig {
 
 let supabase = SupabaseClient(
     supabaseURL: SupabaseConfig.projectURL,
-    supabaseKey: SupabaseConfig.anonKey
+    supabaseKey: SupabaseConfig.anonKey,
+    options: SupabaseClientOptions(
+        auth: .init(emitLocalSessionAsInitialSession: true)
+    )
 )

@@ -356,6 +356,7 @@
 /* Begin PBXShellScriptBuildPhase section */
 		A1B2C3D41E00200000000007 /* Generate OpenAI Runtime Secrets */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
