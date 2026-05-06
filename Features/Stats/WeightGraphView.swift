@@ -84,95 +84,54 @@ struct WeightGraphView: View {
                 }
             }
 
-            // Line Chart
-            lineChart
-                .frame(height: 120)
-
-            // X-axis labels
-            xAxisLabels
+            // Bar Chart
+            barChart
         }
         .padding(20)
         .background(cardBackground)
     }
 
-    // MARK: - Line Chart
+    // MARK: - Bar Chart
 
-    private var lineChart: some View {
-        GeometryReader { geometry in
-            let points = chartPoints(in: geometry.size)
+    private var barChart: some View {
+        HStack(alignment: .bottom, spacing: period == .week ? 8 : 4) {
+            ForEach(dailyData, id: \.date) { day in
+                let isToday = Calendar.current.isDateInToday(day.date)
+                let hasData = day.weight != nil
 
-            ZStack {
-                // Goal line (if set)
-                if goalWeight > 0 {
-                    let goalY = yPosition(for: goalWeight, in: geometry.size.height)
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: goalY))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: goalY))
-                    }
-                    .stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-                    .foregroundStyle(.secondary.opacity(0.5))
-                }
+                VStack(spacing: 8) {
+                    // Bar
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(barColor(hasData: hasData, isToday: isToday))
+                        .frame(height: barHeight(for: day.weight))
+                        .frame(maxWidth: .infinity)
 
-                // Gradient fill under the line
-                if points.count >= 2 {
-                    Path { path in
-                        path.move(to: CGPoint(x: points[0].x, y: geometry.size.height))
-                        path.addLine(to: points[0])
+                    // Day label
+                    if period == .week {
+                        VStack(spacing: 4) {
+                            Text(dayLetter(for: day.date))
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(isToday ? .primary : .tertiary)
 
-                        for i in 1..<points.count {
-                            path.addLine(to: points[i])
-                        }
-
-                        path.addLine(to: CGPoint(x: points[points.count - 1].x, y: geometry.size.height))
-                        path.closeSubpath()
-                    }
-                    .fill(
-                        LinearGradient(
-                            colors: [accentColor.opacity(0.3), accentColor.opacity(0.05)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                }
-
-                // Line
-                if points.count >= 2 {
-                    Path { path in
-                        path.move(to: points[0])
-                        for i in 1..<points.count {
-                            path.addLine(to: points[i])
+                            Circle()
+                                .fill(isToday ? accentColor : .clear)
+                                .frame(width: 4, height: 4)
                         }
                     }
-                    .stroke(accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                }
-
-                // Data points
-                ForEach(Array(points.enumerated()), id: \.offset) { index, point in
-                    Circle()
-                        .fill(accentColor)
-                        .frame(width: 8, height: 8)
-                        .position(point)
                 }
             }
         }
-    }
-
-    // MARK: - X-Axis Labels
-
-    private var xAxisLabels: some View {
-        HStack {
-            ForEach(Array(xLabels.enumerated()), id: \.offset) { index, label in
-                if index > 0 {
-                    Spacer()
-                }
-                Text(label)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
-        }
+        .frame(height: period == .week ? 140 : 100)
+        .padding(.top, 8)
     }
 
     // MARK: - Data Processing
+
+    private struct DayData: Identifiable {
+        let date: Date
+        let weight: Int?
+        var id: Date { date }
+    }
 
     private struct DataPoint {
         let date: Date
@@ -194,21 +153,23 @@ struct WeightGraphView: View {
             .map { DataPoint(date: $0.date, weight: $0.weightLbs) }
     }
 
-    private var xLabels: [String] {
+    private var dailyData: [DayData] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let formatter = DateFormatter()
+        let daysBack = period == .week ? 7 : 30
 
-        switch period {
-        case .week:
-            formatter.dateFormat = "EEE"
-            guard let startDate = calendar.date(byAdding: .day, value: -6, to: today) else { return [] }
-            return [formatter.string(from: startDate), formatter.string(from: today)]
+        // Create a dictionary of weights by day
+        var weightByDay: [Date: Int] = [:]
+        for entry in weightEntries {
+            let day = calendar.startOfDay(for: entry.date)
+            weightByDay[day] = entry.weightLbs
+        }
 
-        case .month:
-            formatter.dateFormat = "MMM d"
-            guard let startDate = calendar.date(byAdding: .day, value: -29, to: today) else { return [] }
-            return [formatter.string(from: startDate), formatter.string(from: today)]
+        // Generate array for each day
+        return (0..<daysBack).reversed().map { daysAgo in
+            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+            let dayStart = calendar.startOfDay(for: date)
+            return DayData(date: dayStart, weight: weightByDay[dayStart])
         }
     }
 
@@ -229,33 +190,30 @@ struct WeightGraphView: View {
         return (minWeight - padding, maxWeight + padding)
     }
 
-    private func chartPoints(in size: CGSize) -> [CGPoint] {
-        let entries = sortedEntries
-        guard !entries.isEmpty else { return [] }
+    private func barHeight(for weight: Int?) -> CGFloat {
+        guard let weight = weight else { return 4 }
 
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let daysBack = period == .week ? 7 : 30
-        guard let startDate = calendar.date(byAdding: .day, value: -(daysBack - 1), to: today) else {
-            return []
-        }
-
-        let totalDays = CGFloat(daysBack - 1)
-
-        return entries.map { entry in
-            let dayOffset = CGFloat(calendar.dateComponents([.day], from: startDate, to: entry.date).day ?? 0)
-            let x = totalDays > 0 ? (dayOffset / totalDays) * size.width : size.width / 2
-            let y = yPosition(for: entry.weight, in: size.height)
-            return CGPoint(x: x, y: y)
-        }
-    }
-
-    private func yPosition(for weight: Int, in height: CGFloat) -> CGFloat {
         let range = weightRange
         let normalizedRange = CGFloat(max(range.max - range.min, 1))
         let normalizedWeight = CGFloat(weight - range.min)
-        // Invert Y because SwiftUI's Y increases downward
-        return height - (normalizedWeight / normalizedRange) * height
+        let ratio = normalizedWeight / normalizedRange
+        return max(ratio * 100, 10)
+    }
+
+    private func barColor(hasData: Bool, isToday: Bool) -> Color {
+        if !hasData {
+            return Color(uiColor: .systemGray5)
+        } else if isToday {
+            return accentColor
+        } else {
+            return accentColor.opacity(0.6)
+        }
+    }
+
+    private func dayLetter(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEEE"
+        return formatter.string(from: date)
     }
 
     private var cardBackground: some View {

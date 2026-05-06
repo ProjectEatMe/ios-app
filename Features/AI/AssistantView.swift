@@ -33,6 +33,20 @@ struct AssistantView: View {
         } message: {
             Text(errorMessage)
         }
+        .toolbar {
+            if !messages.isEmpty || pendingChange != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        messages = []
+                        pendingChange = nil
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(accentColor)
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Welcome View

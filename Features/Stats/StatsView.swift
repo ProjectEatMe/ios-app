@@ -109,14 +109,15 @@ struct StatsView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            weekView
-                .tag(StatsPeriod.week)
-
-            monthView
-                .tag(StatsPeriod.month)
+        Group {
+            switch selectedTab {
+            case .week:
+                weekView
+            case .month:
+                monthView
+            }
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        .animation(.easeInOut(duration: 0.2), value: selectedTab)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: DayStats.self) { dayStats in
             DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
