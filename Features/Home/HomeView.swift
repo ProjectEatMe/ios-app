@@ -20,6 +20,7 @@ private struct MacroSummary: Identifiable {
 
 struct HomeView: View {
     let mealEditor: any AIMealEditing
+    var onLogFirstMealTapped: (() -> Void)?
 
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
@@ -153,7 +154,11 @@ struct HomeView: View {
         .background(cardBackground)
     }
 
-    private var insightPill: some View {
+    private var hasMeals: Bool {
+        !nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }.isEmpty
+    }
+
+    private var insightPillContent: some View {
         HStack(spacing: 8) {
             Image(systemName: insightIcon)
                 .font(.system(size: 14, weight: .semibold))
@@ -169,6 +174,18 @@ struct HomeView: View {
             Capsule()
                 .fill(Color(uiColor: .tertiarySystemGroupedBackground))
         )
+    }
+
+    @ViewBuilder
+    private var insightPill: some View {
+        if !hasMeals, let onLogFirstMealTapped {
+            Button(action: onLogFirstMealTapped) {
+                insightPillContent
+            }
+            .buttonStyle(LogFirstMealButtonStyle())
+        } else {
+            insightPillContent
+        }
     }
 
     // MARK: - Macro Row
@@ -652,6 +669,17 @@ private struct ArcShape: Shape {
 }
 
 // MARK: - Preview
+
+// MARK: - Log First Meal Button Style
+
+private struct LogFirstMealButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .opacity(configuration.isPressed ? 0.8 : 1.0)
+            .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
 
 struct HomeView_Previews: PreviewProvider {
     static var previews: some View {

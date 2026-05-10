@@ -4,6 +4,7 @@ import PostHog
 struct MainTabView: View {
     private let uploader = OpenAIImageUploader()
     let onAddTapped: () -> Void
+    var onCameraTapped: (() -> Void)?
 
     @State private var selectedTab: MainTab = .home
 
@@ -11,7 +12,7 @@ struct MainTabView: View {
         TabView(selection: $selectedTab) {
             Tab(MainTab.home.title, systemImage: MainTab.home.systemImage, value: .home) {
                 NavigationStack {
-                    HomeView(mealEditor: uploader)
+                    HomeView(mealEditor: uploader, onLogFirstMealTapped: onCameraTapped)
                 }
             }
 

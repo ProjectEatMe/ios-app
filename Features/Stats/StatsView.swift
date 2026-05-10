@@ -181,8 +181,8 @@ struct StatsView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.secondary)
                         .contentShape(Rectangle())
                         .padding(8)
                 }
@@ -207,8 +207,8 @@ struct StatsView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.secondary)
                         .contentShape(Rectangle())
                         .padding(8)
                 }

@@ -34,11 +34,17 @@ struct AppRootView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottomTrailing) {
-                MainTabView {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                        showActionMenu.toggle()
+                MainTabView(
+                    onAddTapped: {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                            showActionMenu.toggle()
+                        }
+                    },
+                    onCameraTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "camera", "source": "log_first_meal_pill"])
+                        startCameraFlow()
                     }
-                }
+                )
                 .tint(Color("AccentColor"))
                 .environmentObject(nutritionStore)
 
