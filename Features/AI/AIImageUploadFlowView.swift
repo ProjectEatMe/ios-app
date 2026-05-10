@@ -19,6 +19,7 @@ struct AIImageUploadFlowView: View {
     @EnvironmentObject private var authManager: AuthManager
 
     @State private var prompt = ""
+    @State private var selectedDate = Date()
     @FocusState private var isTextFieldFocused: Bool
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
@@ -33,6 +34,7 @@ struct AIImageUploadFlowView: View {
                     VStack(spacing: 24) {
                         imageCard
                         notesCard
+                        dateCard
                         uploadButton
                     }
                     .padding(.horizontal, 20)
@@ -161,6 +163,37 @@ ZStack(alignment: .topLeading) {
         .background(cardBackground)
     }
 
+    // MARK: - Date Card
+
+    private var dateCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "calendar")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(accentColor)
+
+                Text("Date")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.9))
+
+                Spacer()
+            }
+
+            DatePicker(
+                "",
+                selection: $selectedDate,
+                in: Calendar.current.date(byAdding: .day, value: -30, to: Date())!...Date(),
+                displayedComponents: .date
+            )
+            .datePickerStyle(.compact)
+            .labelsHidden()
+            .tint(accentColor)
+            .colorScheme(.dark)
+        }
+        .padding(18)
+        .background(cardBackground)
+    }
+
     // MARK: - Upload Button
 
     private var uploadButton: some View {
@@ -206,7 +239,7 @@ ZStack(alignment: .topLeading) {
         )
 
         // Add pending meal immediately and get its ID
-        let mealID = nutritionStore.addPendingMeal(thumbnail: capturedPhoto.image)
+        let mealID = nutritionStore.addPendingMeal(thumbnail: capturedPhoto.image, date: selectedDate)
 
         // Dismiss the view right away
         dismiss()

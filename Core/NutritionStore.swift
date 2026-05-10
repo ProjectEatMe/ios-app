@@ -425,7 +425,7 @@ final class NutritionStore: ObservableObject {
     }
 
     /// Adds a placeholder meal that shows as "analyzing" while the upload happens in background
-    func addPendingMeal(thumbnail: UIImage?) -> UUID {
+    func addPendingMeal(thumbnail: UIImage?, date: Date = Date()) -> UUID {
         let mealID = UUID()
         let thumbnailData = thumbnail?.jpegData(compressionQuality: 0.5)
 
@@ -435,7 +435,7 @@ final class NutritionStore: ObservableObject {
             summary: "",
             totals: .zero,
             detectedItems: [],
-            createdAt: Date(),
+            createdAt: date,
             status: .analyzing,
             thumbnailData: thumbnailData
         )
