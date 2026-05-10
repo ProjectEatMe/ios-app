@@ -49,6 +49,10 @@ struct ProfileView: View {
     @State private var tempHeightFeet: Int = 5
     @State private var tempHeightInches: Int = 9
 
+    // Weight picker
+    @State private var showWeightPicker = false
+    @State private var tempWeight: Int = 150
+
     // Activity level picker
     @State private var showActivityLevelPicker = false
     @State private var tempActivityLevel: ActivityLevel = .moderate
@@ -68,6 +72,9 @@ struct ProfileView: View {
     // Weekly rate picker
     @State private var showRateOfChangePicker = false
     @State private var tempWeeklyRate: Double = 1.0
+
+    // Account management sheet
+    @State private var showAccountSheet = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -114,6 +121,11 @@ struct ProfileView: View {
                 .presentationDetents([.height(280)])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showWeightPicker) {
+            weightPickerSheet
+                .presentationDetents([.height(280)])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $showActivityLevelPicker) {
             activityLevelPickerSheet
                 .presentationDetents([.large])
@@ -128,6 +140,37 @@ struct ProfileView: View {
             rateOfChangePickerSheet
                 .presentationDetents([.height(380)])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showAccountSheet) {
+            accountManagementSheet
+                .presentationDetents([.height(280)])
+                .presentationDragIndicator(.visible)
+        }
+        .alert("Log Out", isPresented: $showSignOutAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Log Out", role: .destructive) {
+                Task {
+                    try? await authManager.signOut()
+                }
+            }
+        } message: {
+            Text("Are you sure you want to log out?")
+        }
+        .alert("Delete Account", isPresented: $showDeleteAccountAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                Task {
+                    isDeletingAccount = true
+                    do {
+                        try await authManager.deleteAccount()
+                    } catch {
+                        print("Failed to delete account: \(error)")
+                    }
+                    isDeletingAccount = false
+                }
+            }
+        } message: {
+            Text("This will permanently delete your account and all your data including meals, photos, and goals. This action cannot be undone.")
         }
     }
 
@@ -184,6 +227,55 @@ struct ProfileView: View {
                 .pickerStyle(.wheel)
                 .frame(maxWidth: .infinity)
             }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    // MARK: - Weight Picker Sheet
+
+    private var weightPickerSheet: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Cancel") {
+                    showWeightPicker = false
+                }
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("Weight")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+                Spacer()
+
+                Button("Done") {
+                    let oldWeight = weightLbs
+                    nutritionStore.updateProfile(age: age, weightLbs: tempWeight, heightFeet: heightFeet, heightInches: heightInches)
+                    weightInput = String(tempWeight)
+                    showWeightPicker = false
+                    Task {
+                        await saveProfileToDB()
+                        // If weight changed, also log it as a weight entry for the chart
+                        if tempWeight != oldWeight {
+                            await nutritionStore.logWeight(tempWeight, userId: authManager.currentUserId)
+                        }
+                    }
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(accentColor)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+
+            Picker("Weight", selection: $tempWeight) {
+                ForEach(60...400, id: \.self) { lbs in
+                    Text("\(lbs) lbs").tag(lbs)
+                }
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 180)
             .padding(.horizontal, 20)
         }
     }
@@ -430,9 +522,9 @@ struct ProfileView: View {
                 .foregroundStyle(.primary)
 
             HStack(spacing: 16) {
-                editableStatItem(field: .age, value: age, label: "Age", unit: "")
+                ageStatItem
                 statDivider
-                editableStatItem(field: .weight, value: weightLbs, label: "lbs", unit: "")
+                weightStatItem
                 statDivider
                 heightStatItem
             }
@@ -471,6 +563,35 @@ struct ProfileView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             beginEditingProfile(field)
+        }
+    }
+
+    private var ageStatItem: some View {
+        VStack(spacing: 2) {
+            Text("\(age)")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            Text("Age")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var weightStatItem: some View {
+        VStack(spacing: 2) {
+            Text("\(weightLbs)")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+
+            Text("lbs")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            tempWeight = weightLbs
+            showWeightPicker = true
         }
     }
 
@@ -631,6 +752,14 @@ struct ProfileView: View {
                     title: "Notifications",
                     isOn: $notificationsEnabled
                 )
+
+                settingsNavigationRow(
+                    icon: "person.circle.fill",
+                    iconColor: Color(red: 0.55, green: 0.55, blue: 0.6),
+                    title: "Account"
+                ) {
+                    showAccountSheet = true
+                }
             }
         }
         .padding(20)
@@ -733,6 +862,33 @@ struct ProfileView: View {
         .padding(.vertical, 8)
     }
 
+    private func settingsNavigationRow(icon: String, iconColor: Color, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(iconColor.opacity(0.15))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: icon)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(iconColor)
+                    )
+
+                Text(title)
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.quaternary)
+            }
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var activityLevelRow: some View {
         Button {
             // Set temp to current value
@@ -775,83 +931,76 @@ struct ProfileView: View {
     // MARK: - Account Section
 
     private var accountSection: some View {
-        VStack(spacing: 12) {
-            Button {
-                showSignOutAlert = true
-            } label: {
-                HStack {
-                    Spacer()
+        Text("Version 1.0.0")
+            .font(.system(size: 13, weight: .medium, design: .rounded))
+            .foregroundStyle(.quaternary)
+            .padding(.top, 8)
+    }
 
-                    Text("Log Out")
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
+    // MARK: - Account Management Sheet
 
-                    Spacer()
-                }
-                .padding(18)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
-                )
-            }
-            .buttonStyle(.plain)
-            .alert("Log Out", isPresented: $showSignOutAlert) {
-                Button("Cancel", role: .cancel) { }
-                Button("Log Out", role: .destructive) {
-                    Task {
-                        try? await authManager.signOut()
+    private var accountManagementSheet: some View {
+        VStack(spacing: 16) {
+            Text("Account")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .padding(.top, 20)
+
+            VStack(spacing: 12) {
+                Button {
+                    showAccountSheet = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showSignOutAlert = true
                     }
-                }
-            } message: {
-                Text("Are you sure you want to log out?")
-            }
+                } label: {
+                    HStack {
+                        Spacer()
 
-            Button {
-                showDeleteAccountAlert = true
-            } label: {
-                HStack {
-                    Spacer()
-
-                    if isDeletingAccount {
-                        ProgressView()
-                            .tint(Color(red: 0.95, green: 0.35, blue: 0.35))
-                    } else {
-                        Text("Delete Account")
+                        Text("Log Out")
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                             .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
-                    }
 
-                    Spacer()
+                        Spacer()
+                    }
+                    .padding(18)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
+                    )
                 }
-                .padding(18)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
-                )
-            }
-            .buttonStyle(.plain)
-            .disabled(isDeletingAccount)
-            .alert("Delete Account", isPresented: $showDeleteAccountAlert) {
-                Button("Cancel", role: .cancel) { }
-                Button("Delete", role: .destructive) {
-                    Task {
-                        isDeletingAccount = true
-                        do {
-                            try await authManager.deleteAccount()
-                        } catch {
-                            print("Failed to delete account: \(error)")
+                .buttonStyle(.plain)
+
+                Button {
+                    showAccountSheet = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showDeleteAccountAlert = true
+                    }
+                } label: {
+                    HStack {
+                        Spacer()
+
+                        if isDeletingAccount {
+                            ProgressView()
+                                .tint(Color(red: 0.95, green: 0.35, blue: 0.35))
+                        } else {
+                            Text("Delete Account")
+                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
                         }
-                        isDeletingAccount = false
-                    }
-                }
-            } message: {
-                Text("This will permanently delete your account and all your data including meals, photos, and goals. This action cannot be undone.")
-            }
 
-            Text("Version 1.0.0")
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundStyle(.quaternary)
-                .padding(.top, 8)
+                        Spacer()
+                    }
+                    .padding(18)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isDeletingAccount)
+            }
+            .padding(.horizontal, 20)
+
+            Spacer()
         }
     }
 
