@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PostHog
 
 struct CapturedPhoto: Identifiable {
     let id = UUID()
@@ -63,6 +64,7 @@ struct AIImageUploadFlowView: View {
 
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        PostHogSDK.shared.capture("meal_photo_review_dismissed")
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
@@ -241,9 +243,25 @@ ZStack(alignment: .topLeading) {
                         initialChatHistory: initialChatHistory,
                         userId: authManager.currentUserId
                     )
+                    // PostHog: Track successful photo meal analysis
+                    PostHogSDK.shared.capture("meal_photo_analyzed", properties: [
+                        "calories": response.analysis.totals.calories,
+                        "protein_grams": Int(response.analysis.totals.proteinGrams),
+                        "carb_grams": Int(response.analysis.totals.carbGrams),
+                        "fat_grams": Int(response.analysis.totals.fatGrams),
+                        "has_user_prompt": userPrompt != nil,
+                        "items_detected": response.analysis.items.count,
+                    ])
                 }
             } catch {
                 await MainActor.run {
+                    // PostHog: Track failed photo meal analysis
+                    PostHogSDK.shared.capture("meal_photo_analysis_failed", properties: [
+                        "error": error.localizedDescription,
+                    ])
+                    AnalyticsService.trackError(category: .aiAnalysis, error: error, context: [
+                        "analysis_type": "photo"
+                    ])
                     nutritionStore.failPendingMeal(id: mealID, error: error.localizedDescription)
                 }
             }

@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct DayDetailView: View {
     let dayStats: DayStats
@@ -29,6 +30,17 @@ struct DayDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadMeals()
+        }
+        .onAppear {
+            let calendar = Calendar.current
+            let isToday = calendar.isDateInToday(dayStats.date)
+            let daysAgo = calendar.dateComponents([.day], from: dayStats.date, to: Date()).day ?? 0
+
+            PostHogSDK.shared.capture("stats_day_detail_viewed", properties: [
+                "is_today": isToday,
+                "days_ago": daysAgo,
+                "meal_count": dayStats.mealCount
+            ])
         }
         .sheet(item: $selectedMeal) { meal in
             MealEditorView(meal: meal, onSave: { updatedMeal in

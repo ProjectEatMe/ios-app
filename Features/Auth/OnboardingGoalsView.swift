@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct OnboardingGoalsView: View {
     @ObservedObject var authManager: AuthManager
@@ -28,6 +29,19 @@ struct OnboardingGoalsView: View {
 
     private var totalSteps: Int {
         goalWeight == weight ? 7 : 8  // +1 for results step
+    }
+
+    private func stepName(for step: Int) -> String {
+        switch step {
+        case 0: return "name"
+        case 1: return "birthday"
+        case 2: return "gender"
+        case 3: return "activity_level"
+        case 4: return "body_measurements"
+        case 5: return "goal_weight"
+        case 6: return goalWeight != weight ? "weight_change_rate" : "nutrition_results"
+        default: return "nutrition_results"
+        }
     }
 
     var body: some View {
@@ -72,6 +86,20 @@ struct OnboardingGoalsView: View {
             }
             .onChange(of: heightFeet) { _ in clampWeightsToMinimum() }
             .onChange(of: heightInches) { _ in clampWeightsToMinimum() }
+            .onAppear {
+                PostHogSDK.shared.capture("onboarding_step_viewed", properties: [
+                    "step_number": 0,
+                    "step_name": "name",
+                    "total_steps": totalSteps
+                ])
+            }
+            .onChange(of: currentStep) { newStep in
+                PostHogSDK.shared.capture("onboarding_step_viewed", properties: [
+                    "step_number": newStep,
+                    "step_name": stepName(for: newStep),
+                    "total_steps": totalSteps
+                ])
+            }
         }
     }
 
@@ -734,6 +762,22 @@ struct OnboardingGoalsView: View {
                     .upsert(nutritionGoals)
                     .execute()
             }
+
+            // PostHog: Track onboarding completion with goal type
+            PostHogSDK.shared.capture("onboarding_completed", properties: [
+                "goal_type": calculatedNutrition?.goalType.displayName ?? "unknown",
+                "daily_calories": calculatedNutrition?.calories ?? 0,
+            ])
+
+            // PostHog: Set user properties for segmentation
+            PostHogSDK.shared.identify(userId.uuidString, userProperties: [
+                "$set": [
+                    "goal_type": calculatedNutrition?.goalType.displayName ?? "unknown",
+                    "calorie_goal": calculatedNutrition?.calories ?? 0,
+                    "activity_level": activityLevel?.displayName ?? "unknown",
+                    "has_weight_goal": goalWeight != weight
+                ]
+            ])
 
             authManager.completeOnboarding()
         } catch {

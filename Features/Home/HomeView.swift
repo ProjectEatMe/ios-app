@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 private struct MacroSummary: Identifiable {
     let id = UUID()
@@ -439,6 +440,9 @@ struct HomeView: View {
 
     private func mealCard(_ meal: Meal) -> some View {
         Button {
+            PostHogSDK.shared.capture("meal_card_tapped", properties: [
+                "meal_calories": meal.totals.calories
+            ])
             selectedMeal = meal
         } label: {
             HStack(spacing: 14) {
@@ -488,6 +492,8 @@ struct HomeView: View {
         .contextMenu {
             Button(role: .destructive) {
                 withAnimation(.easeInOut(duration: 0.25)) {
+                    // PostHog: Track meal deletion
+                    PostHogSDK.shared.capture("meal_deleted")
                     nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
                 }
             } label: {

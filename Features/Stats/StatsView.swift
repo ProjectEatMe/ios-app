@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct DayStats: Identifiable, Hashable {
     let id = UUID()
@@ -124,6 +125,12 @@ struct StatsView: View {
         }
         .navigationDestination(for: WeekStats.self) { weekStats in
             WeekDetailView(weekStats: weekStats, mealEditor: mealEditor)
+        }
+        .onAppear {
+            trackStatsViewed()
+        }
+        .onChange(of: selectedTab) { oldValue, newValue in
+            trackPeriodChanged(from: oldValue, to: newValue)
         }
     }
 
@@ -888,6 +895,22 @@ struct StatsView: View {
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
             .fill(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+
+    // MARK: - Analytics Helpers
+
+    private func trackStatsViewed() {
+        let period = selectedTab == .week ? "week" : "month"
+        PostHogSDK.shared.capture("stats_viewed", properties: ["period": period])
+    }
+
+    private func trackPeriodChanged(from oldValue: StatsPeriod, to newValue: StatsPeriod) {
+        let fromPeriod = oldValue == .week ? "week" : "month"
+        let toPeriod = newValue == .week ? "week" : "month"
+        PostHogSDK.shared.capture("stats_period_changed", properties: [
+            "from_period": fromPeriod,
+            "to_period": toPeriod
+        ])
     }
 }
 

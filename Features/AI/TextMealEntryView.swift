@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct TextMealEntryView: View {
     let analyzer: any AITextAnalyzing
@@ -57,6 +58,7 @@ struct TextMealEntryView: View {
             .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .onAppear {
+                PostHogSDK.shared.capture("meal_text_entry_opened")
                 isTextFieldFocused = true
             }
         }
@@ -217,9 +219,24 @@ struct TextMealEntryView: View {
                         initialChatHistory: initialChatHistory,
                         userId: authManager.currentUserId
                     )
+                    // PostHog: Track successful text meal analysis
+                    PostHogSDK.shared.capture("meal_text_analyzed", properties: [
+                        "calories": response.analysis.totals.calories,
+                        "protein_grams": Int(response.analysis.totals.proteinGrams),
+                        "carb_grams": Int(response.analysis.totals.carbGrams),
+                        "fat_grams": Int(response.analysis.totals.fatGrams),
+                        "items_detected": response.analysis.items.count,
+                    ])
                 }
             } catch {
                 await MainActor.run {
+                    // PostHog: Track failed text meal analysis
+                    PostHogSDK.shared.capture("meal_text_analysis_failed", properties: [
+                        "error": error.localizedDescription,
+                    ])
+                    AnalyticsService.trackError(category: .aiAnalysis, error: error, context: [
+                        "analysis_type": "text"
+                    ])
                     nutritionStore.failPendingMeal(id: mealID, error: error.localizedDescription)
                 }
             }

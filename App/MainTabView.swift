@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct MainTabView: View {
     private let uploader = OpenAIImageUploader()
@@ -43,6 +44,12 @@ struct MainTabView: View {
                 // Reset to previous tab and trigger the action
                 selectedTab = oldValue
                 onAddTapped()
+            } else if newValue != oldValue {
+                // Track tab switch (excluding .add which is handled above)
+                PostHogSDK.shared.capture("tab_switched", properties: [
+                    "from_tab": oldValue.rawValue,
+                    "to_tab": newValue.rawValue
+                ])
             }
         }
     }

@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct MealEditorView: View {
     let meal: Meal
@@ -342,6 +343,9 @@ struct MealEditorView: View {
         let messageText = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !messageText.isEmpty, let mealEditor else { return }
 
+        // PostHog: Track AI chat refinement
+        PostHogSDK.shared.capture("meal_ai_chat_sent")
+
         let userMessage = ChatMessage(role: .user, content: messageText)
         chatHistory.append(userMessage)
         chatInput = ""
@@ -419,6 +423,11 @@ struct MealEditorView: View {
             chatHistory: chatHistory
         )
 
+        // PostHog: Track meal edit save
+        PostHogSDK.shared.capture("meal_edited", properties: [
+            "calories": updatedMeal.totals.calories,
+            "has_ai_chat": !chatHistory.isEmpty,
+        ])
         onSave(updatedMeal)
         dismiss()
     }

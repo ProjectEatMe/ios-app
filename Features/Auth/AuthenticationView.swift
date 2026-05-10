@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct AuthenticationView: View {
     @ObservedObject var authManager: AuthManager
@@ -158,6 +159,8 @@ struct AuthenticationView: View {
         do {
             let digits = phoneNumber.filter { $0.isNumber }
             try await authManager.sendOTP(phone: "+1\(digits)")
+            // PostHog: Track OTP request
+            PostHogSDK.shared.capture("otp_requested")
             withAnimation {
                 isAwaitingOTP = true
             }

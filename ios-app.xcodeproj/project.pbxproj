@@ -26,6 +26,7 @@
 		A1B2C3D41E00100000000023 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000023 /* AuthenticationView.swift */; };
 		A1B2C3D41E00100000000024 /* OnboardingGoalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */; };
 		AD0FBE4D2FA1DB3600A61D5F /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */; };
+		AD0FBE602FA60B0000A61D5F /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */; };
 		AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */; };
 		AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */; };
 		AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */; };
@@ -41,6 +42,7 @@
 		AD0FBE622FAB0A0000A61D5F /* WeightEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */; };
 		AD0FBE632FAB0A0000A61D5F /* WeightLoggedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */; };
 		AD0FBE642FAB0A0000A61D5F /* WeightGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */; };
+		ADFE00012FA1DE1A00A61D5F /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = ADFE00012FA1E00000A61D5F /* PostHog */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -75,6 +77,7 @@
 		A1B2C3D41E00000000000022 /* MealEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditorView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000023 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingGoalsView.swift; sourceTree = "<group>"; };
+		AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseService.swift; sourceTree = "<group>"; };
 		AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClient.swift; sourceTree = "<group>"; };
@@ -98,6 +101,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AD0FBE512FA1DE1A00A61D5F /* Supabase in Frameworks */,
+				ADFE00012FA1DE1A00A61D5F /* PostHog in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -161,6 +165,7 @@
 		A1B2C3D41E00300000000004 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */,
 				AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */,
 				AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */,
 				AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */,
@@ -268,6 +273,7 @@
 			name = "ios-app";
 			packageProductDependencies = (
 				AD0FBE512FA1E00000A61D5F /* Supabase */,
+				ADFE00012FA1E00000A61D5F /* PostHog */,
 			);
 			productName = EatMe;
 			productReference = A1B2C3D41E00000000000005 /* EatMe.app */;
@@ -321,6 +327,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				AD0FBE482FA1D89100A61D5F /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				ADFE00012FA1D89100A61D5F /* XCRemoteSwiftPackageReference "posthog-ios" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1B2C3D41E00300000000007 /* Products */;
@@ -391,6 +398,7 @@
 				ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */,
 				A1B2C3D41E00100000000013 /* FloatingActionMenu.swift in Sources */,
 				AD0FBE4D2FA1DB3600A61D5F /* AuthManager.swift in Sources */,
+				AD0FBE602FA60B0000A61D5F /* AnalyticsService.swift in Sources */,
 				AD0FBE552FA30C0900A61D5F /* AudioMealEntryView.swift in Sources */,
 				AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */,
 				AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */,
@@ -688,6 +696,14 @@
 				minimumVersion = 2.5.1;
 			};
 		};
+		ADFE00012FA1D89100A61D5F /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/PostHog/posthog-ios";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.58.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -695,6 +711,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AD0FBE482FA1D89100A61D5F /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
+		};
+		ADFE00012FA1E00000A61D5F /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = ADFE00012FA1D89100A61D5F /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

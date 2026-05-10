@@ -1,6 +1,7 @@
 import SwiftUI
 import Speech
 import AVFoundation
+import PostHog
 
 struct AudioMealEntryView: View {
     let analyzer: any AITextAnalyzing
@@ -14,6 +15,7 @@ struct AudioMealEntryView: View {
     @State private var transcribedText = ""
     @State private var permissionDenied = false
     @State private var showPermissionAlert = false
+    @State private var recordingStartTime: Date?
 
     /// Computed property that reflects the actual recording state
     private var isRecording: Bool {
@@ -75,6 +77,7 @@ struct AudioMealEntryView: View {
             .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .onAppear {
+                PostHogSDK.shared.capture("meal_voice_entry_opened")
                 checkPermissions()
             }
             .onDisappear {
@@ -337,12 +340,24 @@ struct AudioMealEntryView: View {
         speechRecognizer.errorMessage = nil
         do {
             try speechRecognizer.startRecording()
+            recordingStartTime = Date()
+            PostHogSDK.shared.capture("meal_voice_recording_started")
         } catch {
             speechRecognizer.errorMessage = error.localizedDescription
         }
     }
 
     private func stopRecording() {
+        let durationSeconds: Double
+        if let startTime = recordingStartTime {
+            durationSeconds = Date().timeIntervalSince(startTime)
+        } else {
+            durationSeconds = 0
+        }
+        PostHogSDK.shared.capture("meal_voice_recording_stopped", properties: [
+            "duration_seconds": Int(durationSeconds)
+        ])
+        recordingStartTime = nil
         speechRecognizer.stopRecording()
     }
 
@@ -398,9 +413,24 @@ struct AudioMealEntryView: View {
                         initialChatHistory: initialChatHistory,
                         userId: authManager.currentUserId
                     )
+                    // PostHog: Track successful voice meal analysis
+                    PostHogSDK.shared.capture("meal_voice_analyzed", properties: [
+                        "calories": response.analysis.totals.calories,
+                        "protein_grams": Int(response.analysis.totals.proteinGrams),
+                        "carb_grams": Int(response.analysis.totals.carbGrams),
+                        "fat_grams": Int(response.analysis.totals.fatGrams),
+                        "items_detected": response.analysis.items.count,
+                    ])
                 }
             } catch {
                 await MainActor.run {
+                    // PostHog: Track failed voice meal analysis
+                    PostHogSDK.shared.capture("meal_voice_analysis_failed", properties: [
+                        "error": error.localizedDescription,
+                    ])
+                    AnalyticsService.trackError(category: .aiAnalysis, error: error, context: [
+                        "analysis_type": "voice"
+                    ])
                     nutritionStore.failPendingMeal(id: mealID, error: error.localizedDescription)
                 }
             }

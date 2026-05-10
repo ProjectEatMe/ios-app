@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct AssistantView: View {
     @EnvironmentObject var nutritionStore: NutritionStore
@@ -37,6 +38,10 @@ struct AssistantView: View {
             if !messages.isEmpty || pendingChange != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        let messagesCleared = messages.count
+                        PostHogSDK.shared.capture("coach_conversation_cleared", properties: [
+                            "messages_cleared": messagesCleared
+                        ])
                         messages = []
                         pendingChange = nil
                     } label: {
@@ -46,6 +51,11 @@ struct AssistantView: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            PostHogSDK.shared.capture("coach_viewed", properties: [
+                "has_existing_conversation": !messages.isEmpty
+            ])
         }
     }
 
@@ -102,6 +112,9 @@ struct AssistantView: View {
 
     private func suggestedPrompt(_ text: String) -> some View {
         Button {
+            PostHogSDK.shared.capture("coach_suggested_prompt_tapped", properties: [
+                "prompt_text": text
+            ])
             inputText = text
             sendMessage()
         } label: {
@@ -407,6 +420,12 @@ struct AssistantView: View {
         isProcessing = true
         isInputFocused = false
 
+        // Track message sent
+        PostHogSDK.shared.capture("coach_message_sent", properties: [
+            "message_length": messageText.count,
+            "conversation_length": messages.count
+        ])
+
         Task {
             do {
                 let context = buildUserContext()
@@ -423,6 +442,12 @@ struct AssistantView: View {
                     messages.append(assistantMessage)
                     pendingChange = response.proposedChange
                     isProcessing = false
+
+                    // Track response received
+                    PostHogSDK.shared.capture("coach_response_received", properties: [
+                        "has_proposed_change": response.proposedChange != nil,
+                        "change_type": response.proposedChange?.type.rawValue ?? "none"
+                    ])
                 }
             } catch {
                 await MainActor.run {
@@ -431,6 +456,11 @@ struct AssistantView: View {
                     isProcessing = false
                     errorMessage = error.localizedDescription
                     showError = true
+
+                    // Track response failed
+                    PostHogSDK.shared.capture("coach_response_failed", properties: [
+                        "error": error.localizedDescription
+                    ])
                 }
             }
         }
@@ -485,6 +515,12 @@ struct AssistantView: View {
     }
 
     private func applyChange(_ change: ProposedChange) {
+        // Track change accepted
+        PostHogSDK.shared.capture("coach_change_accepted", properties: [
+            "change_type": change.type.rawValue,
+            "changes_made": Array(change.changes.keys)
+        ])
+
         switch change.type {
         case .updateGoals:
             applyGoalsChange(change.changes)
@@ -569,6 +605,13 @@ struct AssistantView: View {
     }
 
     private func rejectChange() {
+        // Track change rejected
+        if let change = pendingChange {
+            PostHogSDK.shared.capture("coach_change_rejected", properties: [
+                "change_type": change.type.rawValue
+            ])
+        }
+
         let rejectMessage = ChatMessage(role: .assistant, content: "No problem! Let me know if you'd like to make any other adjustments.")
         messages.append(rejectMessage)
         pendingChange = nil

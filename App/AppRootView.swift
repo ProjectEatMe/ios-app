@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PostHog
 
 private struct CaptureSession: Identifiable {
     let id = UUID()
@@ -46,18 +47,22 @@ struct AppRootView: View {
                     isExpanded: $showActionMenu,
                     bottomInset: proxy.safeAreaInsets.bottom,
                     onCameraTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "camera"])
                         showActionMenu = false
                         startCameraFlow()
                     },
                     onMicrophoneTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "voice"])
                         showActionMenu = false
                         showAudioMealEntry = true
                     },
                     onNoteTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "text"])
                         showActionMenu = false
                         showTextMealEntry = true
                     },
                     onScaleTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "weight"])
                         showActionMenu = false
                         showWeightEntry = true
                     }
@@ -120,6 +125,11 @@ struct AppRootView: View {
         .task {
             await loadInitialData()
         }
+        .onChange(of: showActionMenu) { _, isOpen in
+            if isOpen {
+                PostHogSDK.shared.capture("meal_add_menu_opened")
+            }
+        }
     }
 
     private func loadInitialData() async {
@@ -134,11 +144,13 @@ struct AppRootView: View {
 
     private func startCameraFlow() {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            PostHogSDK.shared.capture("meal_photo_capture_started", properties: ["source_type": "camera"])
             captureSession = CaptureSession(sourceType: .camera, sourceNote: nil)
             return
         }
 
         if UIImagePickerController.isSourceTypeAvailable(.photoLibrary) {
+            PostHogSDK.shared.capture("meal_photo_capture_started", properties: ["source_type": "photo_library"])
             captureSession = CaptureSession(
                 sourceType: .photoLibrary,
                 sourceNote: "Camera is unavailable here, so the app is using your photo library as a development fallback."
@@ -172,11 +184,14 @@ struct AppRootView: View {
 
     private func completeCapture(with image: UIImage?, for session: CaptureSession) {
         if let image {
+            PostHogSDK.shared.capture("meal_photo_captured")
             pendingCapturedPhoto = CapturedPhoto(
                 image: image,
                 sourceType: session.sourceType,
                 sourceNote: session.sourceNote
             )
+        } else {
+            PostHogSDK.shared.capture("meal_photo_capture_cancelled")
         }
 
         captureSession = nil

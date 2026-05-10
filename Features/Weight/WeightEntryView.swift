@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct WeightEntryView: View {
     let onDismiss: () -> Void
@@ -185,6 +186,13 @@ struct WeightEntryView: View {
     private func logWeight() {
         guard let weight = Int(weightInput.trimmingCharacters(in: .whitespacesAndNewlines)),
               weight > 0 else { return }
+
+        // PostHog: Track weight logging
+        let goalDiff = nutritionStore.goalWeightLbs > 0 ? weight - nutritionStore.goalWeightLbs : 0
+        PostHogSDK.shared.capture("weight_logged", properties: [
+            "weight_lbs": weight,
+            "lbs_from_goal": goalDiff,
+        ])
 
         // Dismiss immediately
         dismiss()

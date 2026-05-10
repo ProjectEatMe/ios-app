@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import PostHog
 
 @MainActor
 final class AuthManager: ObservableObject {
@@ -100,6 +101,15 @@ final class AuthManager: ObservableObject {
                 print("Failed to create initial user data: \(error)")
             }
             needsOnboarding = true
+            // PostHog: Identify and track new user sign-up with first_seen_date
+            PostHogSDK.shared.identify(session.user.id.uuidString, userProperties: [
+                "$set_once": ["first_seen_date": ISO8601DateFormatter().string(from: Date())]
+            ])
+            PostHogSDK.shared.capture("user_signed_up")
+        } else {
+            // PostHog: Identify and track returning user sign-in
+            PostHogSDK.shared.identify(session.user.id.uuidString)
+            PostHogSDK.shared.capture("user_signed_in")
         }
 
         isAuthenticated = true
@@ -122,6 +132,9 @@ final class AuthManager: ObservableObject {
     }
 
     func signOut() async throws {
+        // PostHog: Capture sign-out before reset
+        PostHogSDK.shared.capture("user_signed_out")
+        PostHogSDK.shared.reset()
         try await supabase.auth.signOut()
         currentUserId = nil
         isAuthenticated = false
@@ -132,6 +145,9 @@ final class AuthManager: ObservableObject {
         guard let userId = currentUserId else {
             throw NSError(domain: "AuthManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "No user logged in"])
         }
+
+        // PostHog: Capture account deletion before data is wiped
+        PostHogSDK.shared.capture("account_deleted")
 
         // Delete all user data from database and storage
         try await DatabaseService.shared.deleteAllUserData(userId: userId)

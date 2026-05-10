@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 private enum GoalField: Hashable {
     case calories
@@ -97,6 +98,7 @@ struct ProfileView: View {
             focusedProfileField = nil
         }
         .onAppear {
+            PostHogSDK.shared.capture("profile_viewed")
             syncGoalInputs()
             syncProfileInputs()
         }
@@ -193,10 +195,19 @@ struct ProfileView: View {
                 Spacer()
 
                 Button("Done") {
+                    let oldHeightFeet = heightFeet
+                    let oldHeightInches = heightInches
                     nutritionStore.updateProfile(age: age, weightLbs: weightLbs, heightFeet: tempHeightFeet, heightInches: tempHeightInches)
                     heightFeetInput = String(tempHeightFeet)
                     heightInchesInput = String(tempHeightInches)
                     showHeightPicker = false
+                    if tempHeightFeet != oldHeightFeet || tempHeightInches != oldHeightInches {
+                        PostHogSDK.shared.capture("profile_setting_changed", properties: [
+                            "setting_name": "height",
+                            "old_value": "\(oldHeightFeet)'\(oldHeightInches)\"",
+                            "new_value": "\(tempHeightFeet)'\(tempHeightInches)\""
+                        ])
+                    }
                     Task {
                         await saveProfileToDB()
                     }
@@ -254,6 +265,13 @@ struct ProfileView: View {
                     nutritionStore.updateProfile(age: age, weightLbs: tempWeight, heightFeet: heightFeet, heightInches: heightInches)
                     weightInput = String(tempWeight)
                     showWeightPicker = false
+                    if tempWeight != oldWeight {
+                        PostHogSDK.shared.capture("profile_setting_changed", properties: [
+                            "setting_name": "weight",
+                            "old_value": oldWeight,
+                            "new_value": tempWeight
+                        ])
+                    }
                     Task {
                         await saveProfileToDB()
                         // If weight changed, also log it as a weight entry for the chart
@@ -299,8 +317,16 @@ struct ProfileView: View {
                 Spacer()
 
                 Button("Done") {
+                    let oldActivityLevel = nutritionStore.activityLevel
                     nutritionStore.updateActivityLevel(tempActivityLevel.displayName)
                     showActivityLevelPicker = false
+                    if tempActivityLevel.displayName != oldActivityLevel {
+                        PostHogSDK.shared.capture("profile_setting_changed", properties: [
+                            "setting_name": "activity_level",
+                            "old_value": oldActivityLevel,
+                            "new_value": tempActivityLevel.displayName
+                        ])
+                    }
                     Task {
                         await saveActivityLevelToDB(tempActivityLevel)
                     }
@@ -371,8 +397,16 @@ struct ProfileView: View {
                 Spacer()
 
                 Button("Done") {
+                    let oldGoalWeight = nutritionStore.goalWeightLbs
                     nutritionStore.updateGoalWeight(tempGoalWeight)
                     showGoalWeightPicker = false
+                    if tempGoalWeight != oldGoalWeight {
+                        PostHogSDK.shared.capture("profile_setting_changed", properties: [
+                            "setting_name": "goal_weight",
+                            "old_value": oldGoalWeight,
+                            "new_value": tempGoalWeight
+                        ])
+                    }
                     Task {
                         await saveGoalWeightToDB()
                     }
@@ -434,8 +468,16 @@ struct ProfileView: View {
                 Spacer()
 
                 Button("Done") {
+                    let oldWeeklyRate = nutritionStore.weeklyWeightChangeRate
                     nutritionStore.updateWeeklyWeightChangeRate(tempWeeklyRate)
                     showRateOfChangePicker = false
+                    if tempWeeklyRate != oldWeeklyRate {
+                        PostHogSDK.shared.capture("profile_setting_changed", properties: [
+                            "setting_name": "weekly_rate",
+                            "old_value": oldWeeklyRate,
+                            "new_value": tempWeeklyRate
+                        ])
+                    }
                     Task {
                         await saveWeeklyRateToDB()
                     }
@@ -1387,6 +1429,13 @@ struct ProfileView: View {
 
         do {
             try await DatabaseService.shared.updateGoals(dbGoals)
+            // PostHog: Track nutrition goals update
+            PostHogSDK.shared.capture("goals_updated", properties: [
+                "calories": nutritionStore.goals.calories,
+                "protein_grams": Int(nutritionStore.goals.proteinGrams),
+                "carb_grams": Int(nutritionStore.goals.carbGrams),
+                "fat_grams": Int(nutritionStore.goals.fatGrams),
+            ])
         } catch {
             print("Failed to save goals: \(error)")
         }

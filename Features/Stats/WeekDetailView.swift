@@ -1,4 +1,5 @@
 import SwiftUI
+import PostHog
 
 struct WeekDetailView: View {
     let weekStats: WeekStats
@@ -27,6 +28,16 @@ struct WeekDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadDailyStats()
+        }
+        .onAppear {
+            let calendar = Calendar.current
+            let currentWeekStart = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date()))
+            let weeksAgo = calendar.dateComponents([.weekOfYear], from: weekStats.startDate, to: Date()).weekOfYear ?? 0
+
+            PostHogSDK.shared.capture("stats_week_detail_viewed", properties: [
+                "is_current_week": weekStats.isCurrentWeek,
+                "weeks_ago": weeksAgo
+            ])
         }
         .navigationDestination(for: DayStats.self) { dayStats in
             DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
