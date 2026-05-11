@@ -77,6 +77,9 @@ struct ProfileView: View {
     // Account management sheet
     @State private var showAccountSheet = false
 
+    // Goal contradiction alert
+    @State private var showGoalContradictionAlert = false
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 24) {
@@ -173,6 +176,18 @@ struct ProfileView: View {
             }
         } message: {
             Text("This will permanently delete your account and all your data including meals, photos, and goals. This action cannot be undone.")
+        }
+        .alert("Goal Conflict", isPresented: $showGoalContradictionAlert) {
+            Button("OK", role: .cancel) {
+                nutritionStore.goalContradictionMessage = nil
+            }
+        } message: {
+            Text(nutritionStore.goalContradictionMessage ?? "Your calorie goal conflicts with your weight goal.")
+        }
+        .onChange(of: nutritionStore.goalContradictionMessage) { message in
+            if message != nil {
+                showGoalContradictionAlert = true
+            }
         }
     }
 
@@ -1107,43 +1122,27 @@ struct ProfileView: View {
     private func applyGoalInput(for field: GoalField) {
         let sanitizedValue = parsedValue(for: field) ?? currentValue(for: field)
 
+        // Use interdependent update methods - changing one value recalculates the others
         switch field {
         case .calories:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: sanitizedValue,
-                    proteinGrams: nutritionStore.goals.proteinGrams,
-                    carbGrams: nutritionStore.goals.carbGrams,
-                    fatGrams: nutritionStore.goals.fatGrams
-                )
-            )
+            let success = nutritionStore.updateCaloriesWithRecalculation(sanitizedValue)
+            if success {
+                // Also save the updated weekly rate to the database
+                Task {
+                    await saveGoalsToDB()
+                    await saveWeeklyRateToDB()
+                }
+            } else {
+                // Contradiction detected - revert to current value
+                syncGoalInputs()
+            }
+            return
         case .protein:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: nutritionStore.goals.calories,
-                    proteinGrams: Double(sanitizedValue),
-                    carbGrams: nutritionStore.goals.carbGrams,
-                    fatGrams: nutritionStore.goals.fatGrams
-                )
-            )
+            nutritionStore.updateProteinWithRedistribution(sanitizedValue)
         case .carbs:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: nutritionStore.goals.calories,
-                    proteinGrams: nutritionStore.goals.proteinGrams,
-                    carbGrams: Double(sanitizedValue),
-                    fatGrams: nutritionStore.goals.fatGrams
-                )
-            )
+            nutritionStore.updateCarbsWithRedistribution(sanitizedValue)
         case .fat:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: nutritionStore.goals.calories,
-                    proteinGrams: nutritionStore.goals.proteinGrams,
-                    carbGrams: nutritionStore.goals.carbGrams,
-                    fatGrams: Double(sanitizedValue)
-                )
-            )
+            nutritionStore.updateFatWithRedistribution(sanitizedValue)
         }
 
         // Save to database

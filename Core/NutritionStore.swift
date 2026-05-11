@@ -182,6 +182,9 @@ final class NutritionStore: ObservableObject {
     @Published private(set) var weightEntries: [WeightEntry] = []
     @Published private(set) var todayWeightEntry: WeightEntry?
 
+    // Goal contradiction warning (shown when calorie goal conflicts with weight goal)
+    @Published var goalContradictionMessage: String?
+
     init(
         totals: NutritionTotals = .zero,
         meals: [Meal] = [],
@@ -627,6 +630,164 @@ final class NutritionStore: ObservableObject {
     func updateGoals(_ updatedGoals: NutritionGoals) {
         goals = updatedGoals
         persistGoals()
+    }
+
+    // MARK: - Interdependent Goal Updates
+
+    /// Updates calories, recalculates macros, and updates weekly rate to match.
+    /// Returns true if successful, false if there's a contradiction with weight goal or unhealthy value.
+    @discardableResult
+    func updateCaloriesWithRecalculation(_ newCalories: Int) -> Bool {
+        // Clear any previous contradiction message
+        goalContradictionMessage = nil
+
+        // Check minimum calorie floor based on BMR (accounts for gender, age, weight, height)
+        if let genderEnum = Gender(rawValue: gender), age > 0, weightLbs > 0, (heightFeet > 0 || heightInches > 0) {
+            let minimumCalories = NutritionCalculator.minimumSafeCalories(
+                gender: genderEnum,
+                age: age,
+                weightLbs: weightLbs,
+                heightFeet: heightFeet,
+                heightInches: heightInches
+            )
+            if newCalories < minimumCalories {
+                goalContradictionMessage = "A calorie goal below \(minimumCalories) is not safe for your body. This is your BMR - the minimum energy your body needs to function at rest."
+                return false
+            }
+        } else if let genderEnum = Gender(rawValue: gender) {
+            // Fallback to gender-based minimum if we don't have full profile
+            let minimumCalories = NutritionCalculator.minimumCaloriesFloor(for: genderEnum)
+            if newCalories < minimumCalories {
+                goalContradictionMessage = "A calorie goal below \(minimumCalories) is not recommended. This could be harmful to your health."
+                return false
+            }
+        } else {
+            // Default minimum if gender unknown
+            if newCalories < 1200 {
+                goalContradictionMessage = "A calorie goal below 1200 is not recommended. This could be harmful to your health."
+                return false
+            }
+        }
+
+        // Calculate TDEE to determine implied weekly rate
+        guard let genderEnum = Gender(rawValue: gender),
+              let activityLevelEnum = ActivityLevel.allCases.first(where: { $0.displayName == activityLevel }),
+              weightLbs > 0
+        else {
+            // Can't calculate TDEE, just update calories and macros
+            let goalType: NutritionCalculator.GoalType = goalWeightLbs < weightLbs ? .lose : (goalWeightLbs > weightLbs ? .gain : .maintain)
+            let macros = NutritionCalculator.recalculateMacrosForCalories(
+                newCalories: newCalories,
+                weightLbs: max(weightLbs, 100),
+                goalType: goalType
+            )
+            updateGoals(NutritionGoals(
+                calories: newCalories,
+                proteinGrams: Double(macros.protein),
+                carbGrams: Double(macros.carbs),
+                fatGrams: Double(macros.fat)
+            ))
+            return true
+        }
+
+        let tdee = NutritionCalculator.calculateTDEE(
+            gender: genderEnum,
+            age: age,
+            weightLbs: weightLbs,
+            heightFeet: heightFeet,
+            heightInches: heightInches,
+            activityLevel: activityLevelEnum
+        )
+
+        // Check if the new calories contradict the weight goal
+        let result = NutritionCalculator.calculateImpliedWeeklyRate(
+            targetCalories: newCalories,
+            tdee: tdee,
+            currentWeight: weightLbs,
+            goalWeight: goalWeightLbs
+        )
+
+        if result.isContradictory {
+            goalContradictionMessage = result.message
+            return false
+        }
+
+        // Update weekly rate to match the new calories
+        weeklyWeightChangeRate = result.impliedWeeklyRate
+
+        // Determine goal type and recalculate macros
+        let goalType: NutritionCalculator.GoalType
+        if goalWeightLbs < weightLbs {
+            goalType = .lose
+        } else if goalWeightLbs > weightLbs {
+            goalType = .gain
+        } else {
+            goalType = .maintain
+        }
+
+        let macros = NutritionCalculator.recalculateMacrosForCalories(
+            newCalories: newCalories,
+            weightLbs: weightLbs,
+            goalType: goalType
+        )
+
+        updateGoals(NutritionGoals(
+            calories: newCalories,
+            proteinGrams: Double(macros.protein),
+            carbGrams: Double(macros.carbs),
+            fatGrams: Double(macros.fat)
+        ))
+
+        return true
+    }
+
+    /// Updates protein and redistributes carbs/fat to maintain the same total calories
+    func updateProteinWithRedistribution(_ newProtein: Int) {
+        let redistribution = NutritionCalculator.redistributeForProteinChange(
+            newProtein: newProtein,
+            currentCalories: goals.calories,
+            currentCarbs: Int(goals.carbGrams),
+            currentFat: Int(goals.fatGrams)
+        )
+
+        updateGoals(NutritionGoals(
+            calories: goals.calories,
+            proteinGrams: Double(newProtein),
+            carbGrams: Double(redistribution.carbs),
+            fatGrams: Double(redistribution.fat)
+        ))
+    }
+
+    /// Updates carbs and adjusts fat to maintain the same total calories (protein stays fixed)
+    func updateCarbsWithRedistribution(_ newCarbs: Int) {
+        let newFat = NutritionCalculator.redistributeForCarbsChange(
+            newCarbs: newCarbs,
+            currentCalories: goals.calories,
+            currentProtein: Int(goals.proteinGrams)
+        )
+
+        updateGoals(NutritionGoals(
+            calories: goals.calories,
+            proteinGrams: goals.proteinGrams,
+            carbGrams: Double(newCarbs),
+            fatGrams: Double(newFat)
+        ))
+    }
+
+    /// Updates fat and adjusts carbs to maintain the same total calories (protein stays fixed)
+    func updateFatWithRedistribution(_ newFat: Int) {
+        let newCarbs = NutritionCalculator.redistributeForFatChange(
+            newFat: newFat,
+            currentCalories: goals.calories,
+            currentProtein: Int(goals.proteinGrams)
+        )
+
+        updateGoals(NutritionGoals(
+            calories: goals.calories,
+            proteinGrams: goals.proteinGrams,
+            carbGrams: Double(newCarbs),
+            fatGrams: Double(newFat)
+        ))
     }
 
     private func resolvedTitle(from analysis: MealAnalysis) -> String {
