@@ -13,6 +13,10 @@ struct AssistantView: View {
     @State private var errorMessage: String = ""
     @FocusState private var isInputFocused: Bool
 
+    // Animation state
+    @State private var typingAnimationActive: Bool = false
+    @State private var animatingMessageIds: Set<UUID> = []
+
     private let coachService: AICoaching = OpenAICoachService()
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
 
@@ -44,8 +48,9 @@ struct AssistantView: View {
                         ])
                         messages = []
                         pendingChange = nil
+                        animatingMessageIds.removeAll()
                     } label: {
-                        Image(systemName: "square.and.pencil")
+                        Image(systemName: "arrow.clockwise")
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(accentColor)
                     }
@@ -197,15 +202,26 @@ struct AssistantView: View {
             }
 
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
-                Text(message.content)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(message.role == .user ? .white : .primary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(message.role == .user ? accentColor : Color(uiColor: .tertiarySystemGroupedBackground))
-                    )
+                Group {
+                    if message.role == .assistant && animatingMessageIds.contains(message.id) {
+                        TypewriterText(
+                            fullText: message.content,
+                            onComplete: {
+                                animatingMessageIds.remove(message.id)
+                            }
+                        )
+                    } else {
+                        Text(message.content)
+                    }
+                }
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(message.role == .user ? .white : .primary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(message.role == .user ? accentColor : Color(uiColor: .tertiarySystemGroupedBackground))
+                )
 
                 Text(message.timestamp, style: .time)
                     .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -221,11 +237,18 @@ struct AssistantView: View {
     private var typingIndicator: some View {
         HStack {
             HStack(spacing: 4) {
-                ForEach(0..<3) { index in
+                ForEach(0..<3, id: \.self) { index in
                     Circle()
                         .fill(Color.secondary)
                         .frame(width: 8, height: 8)
                         .opacity(0.6)
+                        .offset(y: typingAnimationActive ? -2 : 2)
+                        .animation(
+                            .easeInOut(duration: 0.4)
+                                .repeatForever(autoreverses: true)
+                                .delay(Double(index) * 0.15),
+                            value: typingAnimationActive
+                        )
                 }
             }
             .padding(.horizontal, 16)
@@ -234,6 +257,12 @@ struct AssistantView: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(Color(uiColor: .tertiarySystemGroupedBackground))
             )
+            .onAppear {
+                typingAnimationActive = true
+            }
+            .onDisappear {
+                typingAnimationActive = false
+            }
 
             Spacer()
         }
@@ -414,6 +443,9 @@ struct AssistantView: View {
         let messageText = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !messageText.isEmpty else { return }
 
+        // Clear any in-progress typewriter animations
+        animatingMessageIds.removeAll()
+
         let userMessage = ChatMessage(role: .user, content: messageText)
         messages.append(userMessage)
         inputText = ""
@@ -439,6 +471,7 @@ struct AssistantView: View {
 
                 await MainActor.run {
                     let assistantMessage = ChatMessage(role: .assistant, content: response.message)
+                    animatingMessageIds.insert(assistantMessage.id)
                     messages.append(assistantMessage)
                     pendingChange = response.proposedChange
                     isProcessing = false
@@ -615,6 +648,59 @@ struct AssistantView: View {
         let rejectMessage = ChatMessage(role: .assistant, content: "No problem! Let me know if you'd like to make any other adjustments.")
         messages.append(rejectMessage)
         pendingChange = nil
+    }
+}
+
+// MARK: - TypewriterText
+
+private struct TypewriterText: View {
+    let fullText: String
+    let onComplete: () -> Void
+
+    @State private var displayedCharacters: Int = 0
+    @State private var timer: Timer?
+
+    // Base speed: ~40 chars/sec, adaptive for long messages
+    private var charactersPerSecond: Double {
+        let length = fullText.count
+        if length > 400 {
+            return 120 // Very long messages: faster
+        } else if length > 200 {
+            return 80 // Long messages: medium-fast
+        } else {
+            return 40 // Normal messages: standard speed
+        }
+    }
+
+    private var timerInterval: Double {
+        1.0 / charactersPerSecond
+    }
+
+    var body: some View {
+        Text(String(fullText.prefix(displayedCharacters)))
+            .onAppear {
+                startTyping()
+            }
+            .onDisappear {
+                stopTyping()
+            }
+    }
+
+    private func startTyping() {
+        displayedCharacters = 0
+        timer = Timer.scheduledTimer(withTimeInterval: timerInterval, repeats: true) { _ in
+            if displayedCharacters < fullText.count {
+                displayedCharacters += 1
+            } else {
+                stopTyping()
+                onComplete()
+            }
+        }
+    }
+
+    private func stopTyping() {
+        timer?.invalidate()
+        timer = nil
     }
 }
 
