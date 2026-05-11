@@ -13,11 +13,7 @@ struct AssistantView: View {
     @State private var errorMessage: String = ""
     @FocusState private var isInputFocused: Bool
 
-    // Animation state
-    @State private var typingAnimationActive: Bool = false
-    @State private var animatingMessageIds: Set<UUID> = []
-
-    private let coachService: AICoaching = OpenAICoachService()
+    private let coachService: AICoaching = KimiCoachService()
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
 
     var body: some View {
