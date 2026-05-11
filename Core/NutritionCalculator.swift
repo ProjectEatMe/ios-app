@@ -84,6 +84,116 @@ struct NutritionCalculator {
         }
     }
 
+    // MARK: - TDEE Calculation
+
+    /// Calculates TDEE (Total Daily Energy Expenditure) for given parameters
+    static func calculateTDEE(
+        gender: Gender,
+        age: Int,
+        weightLbs: Int,
+        heightFeet: Int,
+        heightInches: Int,
+        activityLevel: ActivityLevel
+    ) -> Int {
+        let weightKg = Double(weightLbs) * 0.453592
+        let totalInches = Double(heightFeet * 12 + heightInches)
+        let heightCm = totalInches * 2.54
+
+        // Mifflin-St Jeor BMR
+        let base = (10 * weightKg) + (6.25 * heightCm) - (5 * Double(age))
+        let bmr: Double
+        switch gender {
+        case .male:
+            bmr = base + 5
+        case .female:
+            bmr = base - 161
+        case .other:
+            bmr = (base + 5 + base - 161) / 2
+        }
+
+        let multiplier = activityMultiplier(for: activityLevel)
+        return Int(bmr * multiplier)
+    }
+
+    /// Result of calculating weekly rate from a calorie goal
+    struct CalorieGoalResult {
+        let impliedWeeklyRate: Double
+        let isContradictory: Bool
+        let message: String?
+    }
+
+    /// Given a calorie goal, calculates the implied weekly weight change rate
+    /// Returns information about whether this contradicts the user's weight goal
+    static func calculateImpliedWeeklyRate(
+        targetCalories: Int,
+        tdee: Int,
+        currentWeight: Int,
+        goalWeight: Int
+    ) -> CalorieGoalResult {
+        let calorieDifference = targetCalories - tdee
+        let impliedWeeklyRate = abs(Double(calorieDifference)) / 500.0
+
+        // Determine what direction the calories imply
+        let caloriesImplyGain = calorieDifference > 0
+        let caloriesImplyLoss = calorieDifference < 0
+        let caloriesImplyMaintain = calorieDifference == 0
+
+        // Determine what the user's goal is
+        let goalIsGain = goalWeight > currentWeight
+        let goalIsLoss = goalWeight < currentWeight
+        let goalIsMaintain = goalWeight == currentWeight
+
+        // Check for contradictions
+        if goalIsGain && caloriesImplyLoss {
+            return CalorieGoalResult(
+                impliedWeeklyRate: impliedWeeklyRate,
+                isContradictory: true,
+                message: "This calorie goal would cause weight loss, not gain. Consider lowering your goal weight or increasing calories."
+            )
+        }
+
+        if goalIsGain && caloriesImplyMaintain {
+            return CalorieGoalResult(
+                impliedWeeklyRate: 0,
+                isContradictory: true,
+                message: "This calorie goal equals your maintenance calories. You won't gain weight. Increase calories or set goal weight to maintain."
+            )
+        }
+
+        if goalIsLoss && caloriesImplyGain {
+            return CalorieGoalResult(
+                impliedWeeklyRate: impliedWeeklyRate,
+                isContradictory: true,
+                message: "This calorie goal would cause weight gain, not loss. Consider raising your goal weight or decreasing calories."
+            )
+        }
+
+        if goalIsLoss && caloriesImplyMaintain {
+            return CalorieGoalResult(
+                impliedWeeklyRate: 0,
+                isContradictory: true,
+                message: "This calorie goal equals your maintenance calories. You won't lose weight. Decrease calories or set goal weight to maintain."
+            )
+        }
+
+        if goalIsMaintain && !caloriesImplyMaintain {
+            let direction = caloriesImplyGain ? "gain" : "lose"
+            let rateFormatted = String(format: "%.1f", impliedWeeklyRate)
+            return CalorieGoalResult(
+                impliedWeeklyRate: impliedWeeklyRate,
+                isContradictory: true,
+                message: "This calorie goal will cause you to \(direction) about \(rateFormatted) lbs/week. Update your goal weight if you want to \(direction) weight."
+            )
+        }
+
+        // No contradiction - calories align with goal
+        return CalorieGoalResult(
+            impliedWeeklyRate: min(impliedWeeklyRate, 3.0), // Cap at 3 lbs/week
+            isContradictory: false,
+            message: nil
+        )
+    }
+
     // MARK: - Calculation
 
     /// Calculate personalized nutrition targets using Mifflin-St Jeor equation
@@ -159,12 +269,46 @@ struct NutritionCalculator {
 
     // MARK: - Minimum Calorie Floors
 
-    private static func minimumCaloriesFloor(for gender: Gender) -> Int {
+    /// Returns an absolute minimum safe daily calorie intake for a given gender.
+    /// This is a fallback when we can't calculate BMR.
+    static func minimumCaloriesFloor(for gender: Gender) -> Int {
         switch gender {
         case .male: return 1500
         case .female: return 1200
         case .other: return 1350
         }
+    }
+
+    /// Calculates the minimum safe daily calorie intake based on BMR.
+    /// You should never eat below your BMR as it's the energy your body needs just to function at rest.
+    /// Takes into account gender, age, weight, and height for a personalized minimum.
+    static func minimumSafeCalories(
+        gender: Gender,
+        age: Int,
+        weightLbs: Int,
+        heightFeet: Int,
+        heightInches: Int
+    ) -> Int {
+        let weightKg = Double(weightLbs) * 0.453592
+        let totalInches = Double(heightFeet * 12 + heightInches)
+        let heightCm = totalInches * 2.54
+
+        // Mifflin-St Jeor BMR calculation
+        let base = (10 * weightKg) + (6.25 * heightCm) - (5 * Double(age))
+        let bmr: Int
+        switch gender {
+        case .male:
+            bmr = Int(base + 5)
+        case .female:
+            bmr = Int(base - 161)
+        case .other:
+            bmr = Int((base + 5 + base - 161) / 2)
+        }
+
+        // BMR is the absolute minimum - but we also enforce the gender-based floor
+        // in case of edge cases (very small/young people)
+        let absoluteFloor = minimumCaloriesFloor(for: gender)
+        return max(bmr, absoluteFloor)
     }
 
     // MARK: - Healthy Weight Validation
@@ -232,5 +376,68 @@ struct NutritionCalculator {
         let carbGrams = Int(remainingCalories / 4)
 
         return (protein: proteinGrams, carbs: carbGrams, fat: fatGrams)
+    }
+
+    // MARK: - Macro Redistribution
+
+    /// Recalculates macros when calories change, using standard ratios based on weight and goal type
+    static func recalculateMacrosForCalories(
+        newCalories: Int,
+        weightLbs: Int,
+        goalType: GoalType
+    ) -> (protein: Int, carbs: Int, fat: Int) {
+        calculateMacros(calories: newCalories, weightLbs: weightLbs, goalType: goalType)
+    }
+
+    /// Redistributes carbs and fat when protein changes, keeping total calories fixed
+    /// Splits the remaining calories between carbs and fat proportionally
+    static func redistributeForProteinChange(
+        newProtein: Int,
+        currentCalories: Int,
+        currentCarbs: Int,
+        currentFat: Int
+    ) -> (carbs: Int, fat: Int) {
+        let proteinCalories = newProtein * 4
+        let remainingCalories = max(0, currentCalories - proteinCalories)
+
+        // Calculate current carb/fat ratio to preserve relative proportions
+        let currentCarbCalories = Double(currentCarbs * 4)
+        let currentFatCalories = Double(currentFat * 9)
+        let currentNonProteinCalories = currentCarbCalories + currentFatCalories
+
+        if currentNonProteinCalories > 0 {
+            let carbRatio = currentCarbCalories / currentNonProteinCalories
+            let newCarbCalories = Double(remainingCalories) * carbRatio
+            let newFatCalories = Double(remainingCalories) * (1 - carbRatio)
+            return (carbs: max(0, Int(newCarbCalories / 4)), fat: max(0, Int(newFatCalories / 9)))
+        } else {
+            // Default to 50/50 split if no existing ratio
+            let halfCalories = remainingCalories / 2
+            return (carbs: max(0, halfCalories / 4), fat: max(0, halfCalories / 9))
+        }
+    }
+
+    /// Redistributes carbs when fat changes, keeping calories and protein fixed
+    static func redistributeForFatChange(
+        newFat: Int,
+        currentCalories: Int,
+        currentProtein: Int
+    ) -> Int {
+        let proteinCalories = currentProtein * 4
+        let fatCalories = newFat * 9
+        let remainingCalories = max(0, currentCalories - proteinCalories - fatCalories)
+        return max(0, remainingCalories / 4)
+    }
+
+    /// Redistributes fat when carbs change, keeping calories and protein fixed
+    static func redistributeForCarbsChange(
+        newCarbs: Int,
+        currentCalories: Int,
+        currentProtein: Int
+    ) -> Int {
+        let proteinCalories = currentProtein * 4
+        let carbCalories = newCarbs * 4
+        let remainingCalories = max(0, currentCalories - proteinCalories - carbCalories)
+        return max(0, remainingCalories / 9)
     }
 }

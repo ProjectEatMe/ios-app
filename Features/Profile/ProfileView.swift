@@ -77,6 +77,15 @@ struct ProfileView: View {
     // Account management sheet
     @State private var showAccountSheet = false
 
+    // Feedback sheet
+    @State private var showFeedbackSheet = false
+    @State private var feedbackText = ""
+    @State private var isSubmittingFeedback = false
+    @FocusState private var isFeedbackFocused: Bool
+
+    // Goal contradiction alert
+    @State private var showGoalContradictionAlert = false
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 24) {
@@ -148,6 +157,11 @@ struct ProfileView: View {
                 .presentationDetents([.height(280)])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showFeedbackSheet) {
+            feedbackSheet
+                .presentationDetents([.height(340)])
+                .presentationDragIndicator(.visible)
+        }
         .alert("Log Out", isPresented: $showSignOutAlert) {
             Button("Cancel", role: .cancel) { }
             Button("Log Out", role: .destructive) {
@@ -173,6 +187,18 @@ struct ProfileView: View {
             }
         } message: {
             Text("This will permanently delete your account and all your data including meals, photos, and goals. This action cannot be undone.")
+        }
+        .alert("Goal Conflict", isPresented: $showGoalContradictionAlert) {
+            Button("OK", role: .cancel) {
+                nutritionStore.goalContradictionMessage = nil
+            }
+        } message: {
+            Text(nutritionStore.goalContradictionMessage ?? "Your calorie goal conflicts with your weight goal.")
+        }
+        .onChange(of: nutritionStore.goalContradictionMessage) { message in
+            if message != nil {
+                showGoalContradictionAlert = true
+            }
         }
     }
 
@@ -802,6 +828,14 @@ struct ProfileView: View {
                 ) {
                     showAccountSheet = true
                 }
+
+                settingsNavigationRow(
+                    icon: "envelope.fill",
+                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
+                    title: "Send Feedback"
+                ) {
+                    showFeedbackSheet = true
+                }
             }
         }
         .padding(20)
@@ -1046,6 +1080,84 @@ struct ProfileView: View {
         }
     }
 
+    // MARK: - Feedback Sheet
+
+    private var feedbackSheet: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Cancel") {
+                    feedbackText = ""
+                    showFeedbackSheet = false
+                }
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("Send Feedback")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+
+                Spacer()
+
+                Button("Send") {
+                    submitFeedback()
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(accentColor)
+                .disabled(feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingFeedback)
+                .opacity(feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 16)
+
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $feedbackText)
+                    .font(.system(size: 16, design: .rounded))
+                    .focused($isFeedbackFocused)
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                    )
+
+                if feedbackText.isEmpty {
+                    Text("Tell us what you think...")
+                        .font(.system(size: 16, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 16)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(height: 200)
+            .padding(.horizontal, 20)
+            .onAppear {
+                isFeedbackFocused = true
+            }
+
+            Spacer()
+        }
+    }
+
+    private func submitFeedback() {
+        let trimmedFeedback = feedbackText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedFeedback.isEmpty else { return }
+
+        isSubmittingFeedback = true
+
+        PostHogSDK.shared.capture("feedback_submitted", properties: [
+            "feedback_text": trimmedFeedback,
+            "feedback_length": trimmedFeedback.count
+        ])
+
+        feedbackText = ""
+        isSubmittingFeedback = false
+        showFeedbackSheet = false
+    }
+
     // MARK: - Helpers
 
     private var cardBackground: some View {
@@ -1107,43 +1219,27 @@ struct ProfileView: View {
     private func applyGoalInput(for field: GoalField) {
         let sanitizedValue = parsedValue(for: field) ?? currentValue(for: field)
 
+        // Use interdependent update methods - changing one value recalculates the others
         switch field {
         case .calories:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: sanitizedValue,
-                    proteinGrams: nutritionStore.goals.proteinGrams,
-                    carbGrams: nutritionStore.goals.carbGrams,
-                    fatGrams: nutritionStore.goals.fatGrams
-                )
-            )
+            let success = nutritionStore.updateCaloriesWithRecalculation(sanitizedValue)
+            if success {
+                // Also save the updated weekly rate to the database
+                Task {
+                    await saveGoalsToDB()
+                    await saveWeeklyRateToDB()
+                }
+            } else {
+                // Contradiction detected - revert to current value
+                syncGoalInputs()
+            }
+            return
         case .protein:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: nutritionStore.goals.calories,
-                    proteinGrams: Double(sanitizedValue),
-                    carbGrams: nutritionStore.goals.carbGrams,
-                    fatGrams: nutritionStore.goals.fatGrams
-                )
-            )
+            nutritionStore.updateProteinWithRedistribution(sanitizedValue)
         case .carbs:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: nutritionStore.goals.calories,
-                    proteinGrams: nutritionStore.goals.proteinGrams,
-                    carbGrams: Double(sanitizedValue),
-                    fatGrams: nutritionStore.goals.fatGrams
-                )
-            )
+            nutritionStore.updateCarbsWithRedistribution(sanitizedValue)
         case .fat:
-            nutritionStore.updateGoals(
-                NutritionGoals(
-                    calories: nutritionStore.goals.calories,
-                    proteinGrams: nutritionStore.goals.proteinGrams,
-                    carbGrams: nutritionStore.goals.carbGrams,
-                    fatGrams: Double(sanitizedValue)
-                )
-            )
+            nutritionStore.updateFatWithRedistribution(sanitizedValue)
         }
 
         // Save to database
