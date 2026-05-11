@@ -93,59 +93,46 @@ enum ChangeValue: Sendable, Equatable {
     }
 }
 
-// MARK: - OpenAI Implementation
+// MARK: - Kimi Implementation
 
-struct OpenAICoachService: AICoaching {
+struct KimiCoachService: AICoaching {
     private let session: URLSession
-    private let defaultModel = "gpt-4o"
-    private let endpoint = URL(string: "https://api.openai.com/v1/chat/completions")!
+    private let model: String
+    private let endpoint: URL
 
-    init(session: URLSession = .shared) {
+    init(
+        session: URLSession = .shared,
+        model: String = KimiClientConfig.defaultModel,
+        endpoint: URL = KimiClientConfig.defaultEndpoint
+    ) {
         self.session = session
+        self.model = model
+        self.endpoint = endpoint
     }
 
     func sendMessage(_ request: CoachMessageRequest) async throws -> CoachMessageResponse {
-        let apiKey = try RuntimeSecretsLoader().openAIAPIKey()
+        let client = try makeClient()
         let systemPrompt = try buildSystemPrompt(context: request.userContext)
 
-        var messages: [[String: Any]] = [
-            ["role": "system", "content": systemPrompt]
+        var messages: [KimiChatMessage] = [
+            KimiChatMessage(role: "system", content: .text(systemPrompt))
         ]
 
-        // Add conversation history
         for chatMessage in request.conversationHistory {
             let role = chatMessage.role == .user ? "user" : "assistant"
-            messages.append(["role": role, "content": chatMessage.content])
+            messages.append(KimiChatMessage(role: role, content: .text(chatMessage.content)))
         }
 
-        // Add the new user message
-        messages.append(["role": "user", "content": request.userMessage])
+        messages.append(KimiChatMessage(role: "user", content: .text(request.userMessage)))
 
-        let payload: [String: Any] = [
-            "model": defaultModel,
-            "messages": messages,
-            "temperature": 0.7,
-            "max_tokens": 1000
-        ]
+        let payload = KimiChatRequest(
+            model: client.config.model,
+            messages: messages,
+            maxCompletionTokens: 1000
+        )
 
-        var urlRequest = URLRequest(url: endpoint)
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONSerialization.data(withJSONObject: payload)
-
-        let (data, response) = try await session.data(for: urlRequest)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw CoachServiceError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw parseAPIError(from: data, statusCode: httpResponse.statusCode)
-        }
-
-        let decoded = try JSONDecoder().decode(OpenAIChatResponse.self, from: data)
-        guard let responseText = decoded.choices.first?.message.content else {
+        let decoded = try await send(payload, using: client)
+        guard let responseText = decoded.messageText else {
             throw CoachServiceError.invalidResponse
         }
 
@@ -300,15 +287,24 @@ struct OpenAICoachService: AICoaching {
         return result
     }
 
-    private func parseAPIError(from data: Data, statusCode: Int) -> CoachServiceError {
-        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let error = json["error"] as? [String: Any],
-           let message = error["message"] as? String {
-            return .apiError(statusCode: statusCode, message: message)
+    private func makeClient() throws -> KimiClient {
+        do {
+            let apiKey = try KimiSecretsLoader().moonshotAPIKey()
+            let config = KimiClientConfig(apiKey: apiKey, model: model, endpoint: endpoint)
+            return KimiClient(config: config, session: session)
+        } catch KimiClientError.missingAPIKey {
+            throw CoachServiceError.missingAPIKey
         }
+    }
 
-        let fallback = String(data: data, encoding: .utf8) ?? "Unknown error"
-        return .apiError(statusCode: statusCode, message: fallback)
+    private func send(_ request: KimiChatRequest, using client: KimiClient) async throws -> KimiChatResponse {
+        do {
+            return try await client.send(request)
+        } catch KimiClientError.invalidResponse {
+            throw CoachServiceError.invalidResponse
+        } catch let KimiClientError.apiRequestFailed(statusCode, message) {
+            throw CoachServiceError.apiError(statusCode: statusCode, message: message)
+        }
     }
 }
 
@@ -323,83 +319,13 @@ enum CoachServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingAPIKey:
-            return "No OpenAI API key found."
+            return "No Moonshot API key found."
         case .missingPromptTemplate:
             return "Coach system prompt template not found."
         case .invalidResponse:
-            return "Invalid response from AI service."
+            return "Invalid response from Kimi."
         case .apiError(let statusCode, let message):
-            return "API error (\(statusCode)): \(message)"
+            return "Kimi API error (\(statusCode)): \(message)"
         }
-    }
-}
-
-// MARK: - OpenAI Response Models
-
-private struct OpenAIChatResponse: Decodable {
-    let choices: [Choice]
-
-    struct Choice: Decodable {
-        let message: Message
-    }
-
-    struct Message: Decodable {
-        let content: String
-    }
-}
-
-// MARK: - RuntimeSecretsLoader Extension
-
-private struct RuntimeSecretsLoader {
-    func openAIAPIKey() throws -> String {
-        if let processValue = sanitizedValue(ProcessInfo.processInfo.environment["OPENAI_API_KEY"]) {
-            return processValue
-        }
-
-        guard let url = Bundle.main.url(forResource: "RuntimeSecrets", withExtension: "env") else {
-            throw CoachServiceError.missingAPIKey
-        }
-
-        let contents = try String(contentsOf: url, encoding: .utf8)
-        let lines = contents.components(separatedBy: .newlines)
-
-        for line in lines {
-            let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedLine.isEmpty, !trimmedLine.hasPrefix("#") else {
-                continue
-            }
-
-            let components = trimmedLine.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard components.count == 2 else {
-                continue
-            }
-
-            let key = String(components[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard key == "OPENAI_API_KEY" else {
-                continue
-            }
-
-            if let value = sanitizedValue(String(components[1])) {
-                return value
-            }
-        }
-
-        throw CoachServiceError.missingAPIKey
-    }
-
-    private func sanitizedValue(_ rawValue: String?) -> String? {
-        guard var value = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
-            return nil
-        }
-
-        if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
-            value.removeFirst()
-            value.removeLast()
-        } else if value.hasPrefix("'"), value.hasSuffix("'"), value.count >= 2 {
-            value.removeFirst()
-            value.removeLast()
-        }
-
-        return value.isEmpty ? nil : value
     }
 }

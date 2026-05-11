@@ -442,7 +442,7 @@ struct WeekDetailView_Previews: PreviewProvider {
                     daysWithData: 7,
                     totalMeals: 21
                 ),
-                mealEditor: OpenAIImageUploader()
+                mealEditor: KimiMealService()
             )
         }
         .environmentObject(NutritionStore.preview)

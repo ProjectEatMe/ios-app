@@ -27,7 +27,7 @@ struct AppRootView: View {
     @State private var showWeightEntry = false
     @State private var hasLoadedMeals = false
 
-    private let uploader: OpenAIImageUploader = OpenAIImageUploader()
+    private let uploader = KimiMealService()
 
     @State private var showActionMenu = false
 

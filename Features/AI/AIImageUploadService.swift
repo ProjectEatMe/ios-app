@@ -119,36 +119,38 @@ enum AIImageUploadError: LocalizedError {
         case .failedToPrepareImageData:
             return "The captured image could not be converted into upload data."
         case .missingAPIKey:
-            return "No OpenAI API key was found. Add OPENAI_API_KEY to a local .env file."
+            return "No Moonshot API key was found. Add MOONSHOT_API_KEY to a local .env file."
         case .missingPromptTemplate:
             return "The bundled meal-analysis prompt file is missing."
         case .invalidResponse:
-            return "OpenAI returned a response that the app could not read."
+            return "Kimi returned a response that the app could not read."
         case .invalidMealAnalysis:
             return "The AI response could not be converted into meal data."
         case let .apiRequestFailed(statusCode, message):
-            return "OpenAI request failed (\(statusCode)): \(message)"
+            return "Kimi request failed (\(statusCode)): \(message)"
         }
     }
 }
 
-struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
+struct KimiMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
     private let session: URLSession
-    private let defaultModel = "gpt-4o"
-    private let endpoint = URL(string: "https://api.openai.com/v1/responses")!
+    private let model: String
+    private let endpoint: URL
 
-    init(session: URLSession = .shared) {
+    init(
+        session: URLSession = .shared,
+        model: String = KimiClientConfig.defaultModel,
+        endpoint: URL = KimiClientConfig.defaultEndpoint
+    ) {
         self.session = session
+        self.model = model
+        self.endpoint = endpoint
     }
 
     func editMeal(_ request: AIMealEditRequest) async throws -> AIMealEditResponse {
-        let apiKey = try RuntimeSecretsLoader().openAIAPIKey()
+        let client = try makeClient()
         let promptTemplate = try PromptTemplateLoader().loadMealAnalysisPrompt()
 
-        // Build the conversation history as messages
-        var messages: [OpenAIResponsesRequest.Message] = []
-
-        // System context with current meal state
         let systemContext = """
         \(promptTemplate)
 
@@ -165,62 +167,33 @@ struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
         The user will provide corrections or clarifications. Update the nutrition analysis accordingly.
         """
 
-        messages.append(OpenAIResponsesRequest.Message(
-            role: "user",
-            content: [.init(type: "input_text", text: systemContext, imageURL: nil)]
-        ))
+        var messages: [KimiChatMessage] = [
+            KimiChatMessage(role: "system", content: .text(systemContext))
+        ]
 
-        // Add chat history
         for chatMessage in request.chatHistory {
-            if chatMessage.role == .user {
-                messages.append(OpenAIResponsesRequest.Message(
-                    role: "user",
-                    content: [.init(type: "input_text", text: chatMessage.content, imageURL: nil)]
-                ))
-            } else {
-                // Assistant messages use output_text type
-                messages.append(OpenAIResponsesRequest.Message(
-                    role: "assistant",
-                    content: [.init(type: "output_text", text: chatMessage.content, imageURL: nil)]
-                ))
-            }
+            let role = chatMessage.role == .user ? "user" : "assistant"
+            messages.append(KimiChatMessage(role: role, content: .text(chatMessage.content)))
         }
 
-        // Add the new user message
-        messages.append(OpenAIResponsesRequest.Message(
+        messages.append(KimiChatMessage(
             role: "user",
-            content: [.init(type: "input_text", text: request.newUserMessage, imageURL: nil)]
+            content: .text(request.newUserMessage)
         ))
 
-        let payload = OpenAIResponsesRequest(
-            model: defaultModel,
-            input: messages
+        let payload = KimiChatRequest(
+            model: client.config.model,
+            messages: messages,
+            responseFormat: .jsonObject,
+            maxCompletionTokens: 2048
         )
 
-        var urlRequest = URLRequest(url: endpoint)
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(payload)
-
-        let (data, response) = try await session.data(for: urlRequest)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw AIImageUploadError.invalidResponse
-        }
-
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            throw apiError(from: data, statusCode: httpResponse.statusCode)
-        }
-
-        let decodedResponse = try JSONDecoder().decode(OpenAIResponsesAPIResponse.self, from: data)
-        guard let responseText = decodedResponse.outputText else {
+        let decodedResponse = try await send(payload, using: client)
+        guard let responseText = decodedResponse.messageText else {
             throw AIImageUploadError.invalidMealAnalysis
         }
 
         let analysis = try MealAnalysisParser().parse(text: responseText)
-
-        // Create a user-friendly assistant message
         let assistantMessage = buildAssistantMessage(from: analysis, originalMeal: request.currentMeal)
 
         return AIMealEditResponse(
@@ -246,7 +219,7 @@ struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
     }
 
     func analyze(_ request: AITextAnalysisRequest) async throws -> AITextAnalysisResponse {
-        let apiKey = try RuntimeSecretsLoader().openAIAPIKey()
+        let client = try makeClient(modelHint: request.modelHint)
         let promptTemplate = try PromptTemplateLoader().loadMealAnalysisPrompt()
 
         let textPrompt = """
@@ -258,36 +231,20 @@ struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
         Based on this description, estimate the nutritional content as accurately as possible.
         """
 
-        let payload = OpenAIResponsesRequest(
-            model: resolvedModelName(from: request.modelHint),
-            input: [
-                OpenAIResponsesRequest.Message(
+        let payload = KimiChatRequest(
+            model: client.config.model,
+            messages: [
+                KimiChatMessage(
                     role: "user",
-                    content: [
-                        .init(type: "input_text", text: textPrompt, imageURL: nil)
-                    ]
+                    content: .text(textPrompt)
                 )
-            ]
+            ],
+            responseFormat: .jsonObject,
+            maxCompletionTokens: 2048
         )
 
-        var urlRequest = URLRequest(url: endpoint)
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(payload)
-
-        let (data, response) = try await session.data(for: urlRequest)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw AIImageUploadError.invalidResponse
-        }
-
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            throw apiError(from: data, statusCode: httpResponse.statusCode)
-        }
-
-        let decodedResponse = try JSONDecoder().decode(OpenAIResponsesAPIResponse.self, from: data)
-        guard let responseText = decodedResponse.outputText else {
+        let decodedResponse = try await send(payload, using: client)
+        guard let responseText = decodedResponse.messageText else {
             throw AIImageUploadError.invalidMealAnalysis
         }
 
@@ -295,48 +252,34 @@ struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
 
         return AITextAnalysisResponse(
             requestID: decodedResponse.id,
-            statusMessage: "OpenAI request completed.",
+            statusMessage: "Kimi request completed.",
             modelName: decodedResponse.model,
-            createdAt: decodedResponse.createdAt.map(Date.init(timeIntervalSince1970:)) ?? Date(),
+            createdAt: decodedResponse.created.map(Date.init(timeIntervalSince1970:)) ?? Date(),
             responseText: responseText,
             analysis: analysis
         )
     }
 
     func upload(_ request: AIImageUploadRequest) async throws -> AIImageUploadResponse {
-        let apiKey = try RuntimeSecretsLoader().openAIAPIKey()
+        let client = try makeClient(modelHint: request.modelHint)
         let promptTemplate = try PromptTemplateLoader().loadMealAnalysisPrompt()
-        let payload = OpenAIResponsesRequest(
-            model: resolvedModelName(from: request.modelHint),
-            input: [
-                OpenAIResponsesRequest.Message(
+        let payload = KimiChatRequest(
+            model: client.config.model,
+            messages: [
+                KimiChatMessage(
                     role: "user",
-                    content: [
-                        .init(type: "input_text", text: combinedPrompt(promptTemplate: promptTemplate, userPrompt: request.prompt), imageURL: nil),
-                        .init(type: "input_image", text: nil, imageURL: dataURL(for: request))
-                    ]
+                    content: .parts([
+                        .imageURL(dataURL(for: request)),
+                        .text(combinedPrompt(promptTemplate: promptTemplate, userPrompt: request.prompt))
+                    ])
                 )
-            ]
+            ],
+            responseFormat: .jsonObject,
+            maxCompletionTokens: 2048
         )
 
-        var urlRequest = URLRequest(url: endpoint)
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(payload)
-
-        let (data, response) = try await session.data(for: urlRequest)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw AIImageUploadError.invalidResponse
-        }
-
-        guard (200 ... 299).contains(httpResponse.statusCode) else {
-            throw apiError(from: data, statusCode: httpResponse.statusCode)
-        }
-
-        let decodedResponse = try JSONDecoder().decode(OpenAIResponsesAPIResponse.self, from: data)
-        guard let responseText = decodedResponse.outputText else {
+        let decodedResponse = try await send(payload, using: client)
+        guard let responseText = decodedResponse.messageText else {
             throw AIImageUploadError.invalidMealAnalysis
         }
 
@@ -344,23 +287,36 @@ struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
 
         return AIImageUploadResponse(
             requestID: decodedResponse.id,
-            statusMessage: "OpenAI request completed.",
+            statusMessage: "Kimi request completed.",
             modelName: decodedResponse.model,
             endpointSummary: endpoint.host ?? endpoint.absoluteString,
             uploadedByteCount: request.imageData.count,
-            createdAt: decodedResponse.createdAt.map(Date.init(timeIntervalSince1970:)) ?? Date(),
+            createdAt: decodedResponse.created.map(Date.init(timeIntervalSince1970:)) ?? Date(),
             responseText: responseText,
             analysis: analysis
         )
     }
 
+    private func makeClient(modelHint: String? = nil) throws -> KimiClient {
+        do {
+            let apiKey = try KimiSecretsLoader().moonshotAPIKey()
+            let config = KimiClientConfig(
+                apiKey: apiKey,
+                model: resolvedModelName(from: modelHint),
+                endpoint: endpoint
+            )
+            return KimiClient(config: config, session: session)
+        } catch KimiClientError.missingAPIKey {
+            throw AIImageUploadError.missingAPIKey
+        }
+    }
+
     private func resolvedModelName(from modelHint: String?) -> String {
         guard let modelHint else {
-            return defaultModel
+            return model
         }
-
         let trimmedValue = modelHint.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmedValue.isEmpty ? defaultModel : trimmedValue
+        return trimmedValue.isEmpty ? model : trimmedValue
     }
 
     private func combinedPrompt(promptTemplate: String, userPrompt: String?) -> String {
@@ -380,17 +336,14 @@ struct OpenAIImageUploader: AIImageUploading, AITextAnalyzing, AIMealEditing {
         "data:\(request.mimeType);base64,\(request.imageData.base64EncodedString())"
     }
 
-    private func apiError(from data: Data, statusCode: Int) -> AIImageUploadError {
-        if
-            let decodedError = try? JSONDecoder().decode(OpenAIErrorEnvelope.self, from: data),
-            let message = decodedError.error?.message,
-            message.isEmpty == false
-        {
-            return .apiRequestFailed(statusCode: statusCode, message: message)
+    private func send(_ request: KimiChatRequest, using client: KimiClient) async throws -> KimiChatResponse {
+        do {
+            return try await client.send(request)
+        } catch KimiClientError.invalidResponse {
+            throw AIImageUploadError.invalidResponse
+        } catch let KimiClientError.apiRequestFailed(statusCode, message) {
+            throw AIImageUploadError.apiRequestFailed(statusCode: statusCode, message: message)
         }
-
-        let fallbackMessage = String(data: data, encoding: .utf8) ?? "Unknown API error."
-        return .apiRequestFailed(statusCode: statusCode, message: fallbackMessage)
     }
 }
 
@@ -461,129 +414,5 @@ private struct PromptTemplateLoader {
         }
 
         return prompt
-    }
-}
-
-private struct RuntimeSecretsLoader {
-    func openAIAPIKey() throws -> String {
-        if let processValue = sanitizedValue(ProcessInfo.processInfo.environment["OPENAI_API_KEY"]) {
-            return processValue
-        }
-
-        guard let url = Bundle.main.url(forResource: "RuntimeSecrets", withExtension: "env") else {
-            throw AIImageUploadError.missingAPIKey
-        }
-
-        let contents = try String(contentsOf: url, encoding: .utf8)
-        let lines = contents.components(separatedBy: .newlines)
-
-        for line in lines {
-            let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmedLine.isEmpty == false, trimmedLine.hasPrefix("#") == false else {
-                continue
-            }
-
-            let components = trimmedLine.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard components.count == 2 else {
-                continue
-            }
-
-            let key = String(components[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard key == "OPENAI_API_KEY" else {
-                continue
-            }
-
-            if let value = sanitizedValue(String(components[1])) {
-                return value
-            }
-        }
-
-        throw AIImageUploadError.missingAPIKey
-    }
-
-    private func sanitizedValue(_ rawValue: String?) -> String? {
-        guard var value = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines), value.isEmpty == false else {
-            return nil
-        }
-
-        if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
-            value.removeFirst()
-            value.removeLast()
-        } else if value.hasPrefix("'"), value.hasSuffix("'"), value.count >= 2 {
-            value.removeFirst()
-            value.removeLast()
-        }
-
-        return value.isEmpty ? nil : value
-    }
-}
-
-private struct OpenAIResponsesRequest: Encodable {
-    let model: String
-    let input: [Message]
-
-    struct Message: Encodable {
-        let role: String
-        let content: [Content]
-    }
-
-    struct Content: Encodable {
-        let type: String
-        let text: String?
-        let imageURL: String?
-
-        enum CodingKeys: String, CodingKey {
-            case type
-            case text
-            case imageURL = "image_url"
-        }
-
-        init(type: String, text: String? = nil, imageURL: String? = nil) {
-            self.type = type
-            self.text = text
-            self.imageURL = imageURL
-        }
-    }
-}
-
-private struct OpenAIResponsesAPIResponse: Decodable {
-    let id: String
-    let model: String
-    let createdAt: TimeInterval?
-    let output: [OutputItem]?
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case model
-        case createdAt = "created_at"
-        case output
-    }
-
-    var outputText: String? {
-        let text = output?
-            .flatMap { $0.content ?? [] }
-            .filter { $0.type == "output_text" }
-            .compactMap(\.text)
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return text?.isEmpty == false ? text : nil
-    }
-
-    struct OutputItem: Decodable {
-        let content: [OutputContent]?
-    }
-
-    struct OutputContent: Decodable {
-        let type: String
-        let text: String?
-    }
-}
-
-private struct OpenAIErrorEnvelope: Decodable {
-    let error: OpenAIErrorBody?
-
-    struct OpenAIErrorBody: Decodable {
-        let message: String?
     }
 }

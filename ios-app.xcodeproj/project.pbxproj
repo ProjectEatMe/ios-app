@@ -34,6 +34,8 @@
 		AD0FBE552FA30C0900A61D5F /* AudioMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */; };
 		AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */; };
 		AD0FBE582FA50A0000A61D5F /* AICoachService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE592FA50A0000A61D5F /* AICoachService.swift */; };
+		AD0FBE682FAC0A0000A61D5F /* KimiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */; };
+		AD0FBE6B2FAC0A0000A61D5F /* KimiClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */; };
 		AD0FBE5A2FA50A0000A61D5F /* coach-system-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */; };
 		AD0FBE5C2FA60A0000A61D5F /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */; };
 		AD0FBE5E2FA70A0000A61D5F /* WeekDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */; };
@@ -87,6 +89,8 @@
 		AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionCalculator.swift; sourceTree = "<group>"; };
 		AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightLoggedCard.swift; sourceTree = "<group>"; };
 		AD0FBE592FA50A0000A61D5F /* AICoachService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICoachService.swift; sourceTree = "<group>"; };
+		AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClient.swift; sourceTree = "<group>"; };
+		AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClientTests.swift; sourceTree = "<group>"; };
 		AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "coach-system-prompt.txt"; sourceTree = "<group>"; };
 		AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayDetailView.swift; sourceTree = "<group>"; };
 		AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekDetailView.swift; sourceTree = "<group>"; };
@@ -122,6 +126,7 @@
 				A1B2C3D41E00300000000003 /* Features */,
 				A1B2C3D41E00300000000004 /* Core */,
 				A1B2C3D41E00300000000006 /* Resources */,
+				AD0FBE692FAC0A0000A61D5F /* ios-appTests */,
 				A1B2C3D41E00300000000007 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -233,8 +238,17 @@
 				A1B2C3D41E00000000000013 /* AssistantView.swift */,
 				A1B2C3D41E00000000000018 /* AIImageUploadService.swift */,
 				A1B2C3D41E00000000000019 /* AIImageUploadFlowView.swift */,
+				AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */,
 			);
 			path = AI;
+			sourceTree = "<group>";
+		};
+		AD0FBE692FAC0A0000A61D5F /* ios-appTests */ = {
+			isa = PBXGroup;
+			children = (
+				AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */,
+			);
+			path = "ios-appTests";
 			sourceTree = "<group>";
 		};
 		A1B2C3D41E00300000000012 /* Profile */ = {
@@ -264,7 +278,7 @@
 				A1B2C3D41E00200000000002 /* Sources */,
 				A1B2C3D41E00200000000001 /* Frameworks */,
 				A1B2C3D41E00200000000003 /* Resources */,
-				A1B2C3D41E00200000000007 /* Generate OpenAI Runtime Secrets */,
+				A1B2C3D41E00200000000007 /* Generate Kimi Runtime Secrets */,
 			);
 			buildRules = (
 			);
@@ -361,7 +375,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		A1B2C3D41E00200000000007 /* Generate OpenAI Runtime Secrets */ = {
+		A1B2C3D41E00200000000007 /* Generate Kimi Runtime Secrets */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -371,7 +385,7 @@
 			);
 			inputPaths = (
 			);
-			name = "Generate OpenAI Runtime Secrets";
+			name = "Generate Kimi Runtime Secrets";
 			outputFileListPaths = (
 			);
 			outputPaths = (
@@ -379,7 +393,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\n\nOUTPUT_PATH=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RuntimeSecrets.env\"\nmkdir -p \"$(dirname \"$OUTPUT_PATH\")\"\n\nENV_FILE=\"\"\nfor candidate in \\\n    \"${SRCROOT}/.env\" \\\n    \"${SRCROOT}/../.env\" \\\n    \"${HOME}/.env\"\ndo\n    if [ -f \"$candidate\" ]; then\n        ENV_FILE=\"$candidate\"\n        break\n    fi\ndone\n\nOPENAI_API_KEY=\"\"\nif [ -n \"$ENV_FILE\" ]; then\n    RAW_LINE=$(grep -m 1 '^[[:space:]]*\\(export[[:space:]]\\{1,\\}\\)\\?OPENAI_API_KEY[[:space:]]*=' \"$ENV_FILE\" || true)\n    if [ -n \"$RAW_LINE\" ]; then\n        OPENAI_API_KEY=${RAW_LINE#*=}\n        OPENAI_API_KEY=$(printf '%s' \"$OPENAI_API_KEY\" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^\"//' -e 's/\"$//' -e \"s/^'//\" -e \"s/'$//\")\n    fi\nfi\n\nif [ -z \"$OPENAI_API_KEY\" ]; then\n    echo \"warning: OPENAI_API_KEY was not found in .env. Uploads will fail until the key is added.\"\nfi\n\nprintf 'OPENAI_API_KEY=%s\\n' \"$OPENAI_API_KEY\" > \"$OUTPUT_PATH\"\n";
+			shellScript = "set -eu\n\nOUTPUT_PATH=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RuntimeSecrets.env\"\nmkdir -p \"$(dirname \"$OUTPUT_PATH\")\"\n\nENV_FILE=\"\"\nfor candidate in \\\n    \"${SRCROOT}/.env\" \\\n    \"${SRCROOT}/../.env\" \\\n    \"${HOME}/.env\"\ndo\n    if [ -f \"$candidate\" ]; then\n        ENV_FILE=\"$candidate\"\n        break\n    fi\ndone\n\nMOONSHOT_API_KEY=\"\"\nif [ -n \"$ENV_FILE\" ]; then\n    RAW_LINE=$(grep -m 1 '^[[:space:]]*\\(export[[:space:]]\\{1,\\}\\)\\?MOONSHOT_API_KEY[[:space:]]*=' \"$ENV_FILE\" || true)\n    if [ -n \"$RAW_LINE\" ]; then\n        MOONSHOT_API_KEY=${RAW_LINE#*=}\n        MOONSHOT_API_KEY=$(printf '%s' \"$MOONSHOT_API_KEY\" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^\"//' -e 's/\"$//' -e \"s/^'//\" -e \"s/'$//\")\n    fi\nfi\n\nif [ -z \"$MOONSHOT_API_KEY\" ]; then\n    echo \"warning: MOONSHOT_API_KEY was not found in .env. Kimi requests will fail until the key is added.\"\nfi\n\nprintf 'MOONSHOT_API_KEY=%s\\n' \"$MOONSHOT_API_KEY\" > \"$OUTPUT_PATH\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -404,6 +418,7 @@
 				AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */,
 				AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */,
 				AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */,
+				AD0FBE682FAC0A0000A61D5F /* KimiClient.swift in Sources */,
 				A1B2C3D41E00100000000002 /* HomeView.swift in Sources */,
 				A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */,
 				A1B2C3D41E00100000000004 /* MainTab.swift in Sources */,
@@ -426,6 +441,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AD0FBE6B2FAC0A0000A61D5F /* KimiClientTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
