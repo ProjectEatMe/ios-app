@@ -218,7 +218,7 @@ struct AssistantView: View {
                 .padding(.vertical, 10)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(message.role == .user ? accentColor : Color(uiColor: .tertiarySystemGroupedBackground))
+                        .fill(message.role == .user ? accentColor : Color(uiColor: .secondarySystemGroupedBackground))
                 )
 
                 Text(message.timestamp, style: .time)
@@ -253,7 +253,7 @@ struct AssistantView: View {
             .padding(.vertical, 14)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
             )
             .onAppear {
                 typingAnimationActive = true

@@ -277,7 +277,7 @@ struct MealEditorView: View {
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(message.role == .user ? accentColor : Color(uiColor: .tertiarySystemGroupedBackground))
+                            .fill(message.role == .user ? accentColor : Color(uiColor: .systemBackground))
                     )
 
                 Text(message.timestamp, style: .time)

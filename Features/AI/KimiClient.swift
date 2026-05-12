@@ -107,9 +107,9 @@ enum KimiClientError: LocalizedError, Equatable, Sendable {
         case .missingAPIKey:
             return "No Moonshot API key was found. Add MOONSHOT_API_KEY to a local .env file."
         case .invalidResponse:
-            return "Kimi returned a response that the app could not read."
+            return "AI returned a response that the app could not read."
         case let .apiRequestFailed(statusCode, message):
-            return "Kimi request failed (\(statusCode)): \(message)"
+            return "AI request failed (\(statusCode)): \(message)"
         }
     }
 }

@@ -234,13 +234,13 @@ enum AIImageUploadError: LocalizedError {
         case .missingPromptTemplate:
             return "The bundled meal-analysis prompt file is missing."
         case .invalidResponse:
-            return "Kimi returned a response that the app could not read."
+            return "AI returned a response that the app could not read."
         case .invalidMealAnalysis:
             return "The AI response could not be converted into meal data."
         case .rateLimited:
-            return "Kimi is rate limiting requests right now. Please wait a minute and try again."
+            return "AI is rate limiting requests right now. Please wait a minute and try again."
         case let .apiRequestFailed(statusCode, message):
-            return "Kimi request failed (\(statusCode)): \(message)"
+            return "AI request failed (\(statusCode)): \(message)"
         }
     }
 }

@@ -332,9 +332,9 @@ enum CoachServiceError: LocalizedError {
         case .missingPromptTemplate:
             return "Coach system prompt template not found."
         case .invalidResponse:
-            return "Invalid response from Kimi."
+            return "Invalid response from AI."
         case .apiError(let statusCode, let message):
-            return "Kimi API error (\(statusCode)): \(message)"
+            return "AI error (\(statusCode)): \(message)"
         }
     }
 }
