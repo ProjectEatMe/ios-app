@@ -11,6 +11,8 @@ struct AssistantView: View {
     @State private var pendingChange: ProposedChange? = nil
     @State private var showError: Bool = false
     @State private var errorMessage: String = ""
+    @State private var animatingMessageIds: Set<UUID> = []
+    @State private var typingAnimationActive: Bool = false
     @FocusState private var isInputFocused: Bool
 
     private let coachService: AICoaching = KimiCoachService()

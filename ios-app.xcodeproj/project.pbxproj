@@ -26,7 +26,6 @@
 		A1B2C3D41E00100000000023 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000023 /* AuthenticationView.swift */; };
 		A1B2C3D41E00100000000024 /* OnboardingGoalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */; };
 		AD0FBE4D2FA1DB3600A61D5F /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */; };
-		AD0FBE602FA60B0000A61D5F /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */; };
 		AD0FBE4E2FA1DB3600A61D5F /* DatabaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */; };
 		AD0FBE4F2FA1DB3600A61D5F /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */; };
 		AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE4C2FA1DB3600A61D5F /* SupabaseModels.swift */; };
@@ -34,16 +33,17 @@
 		AD0FBE552FA30C0900A61D5F /* AudioMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */; };
 		AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */; };
 		AD0FBE582FA50A0000A61D5F /* AICoachService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE592FA50A0000A61D5F /* AICoachService.swift */; };
-		AD0FBE682FAC0A0000A61D5F /* KimiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */; };
-		AD0FBE6B2FAC0A0000A61D5F /* KimiClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */; };
 		AD0FBE5A2FA50A0000A61D5F /* coach-system-prompt.txt in Resources */ = {isa = PBXBuildFile; fileRef = AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */; };
 		AD0FBE5C2FA60A0000A61D5F /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */; };
 		AD0FBE5E2FA70A0000A61D5F /* WeekDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */; };
+		AD0FBE602FA60B0000A61D5F /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */; };
 		AD0FBE602FA80A0000A61D5F /* AddMealMenuOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE612FA80A0000A61D5F /* AddMealMenuOverlay.swift */; };
-		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 		AD0FBE622FAB0A0000A61D5F /* WeightEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */; };
 		AD0FBE632FAB0A0000A61D5F /* WeightLoggedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */; };
 		AD0FBE642FAB0A0000A61D5F /* WeightGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */; };
+		AD0FBE682FAC0A0000A61D5F /* KimiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */; };
+		AD0FBE6B2FAC0A0000A61D5F /* KimiClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */; };
+		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 		ADFE00012FA1DE1A00A61D5F /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = ADFE00012FA1E00000A61D5F /* PostHog */; };
 /* End PBXBuildFile section */
 
@@ -79,7 +79,6 @@
 		A1B2C3D41E00000000000022 /* MealEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditorView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000023 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
 		A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingGoalsView.swift; sourceTree = "<group>"; };
-		AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseService.swift; sourceTree = "<group>"; };
 		AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClient.swift; sourceTree = "<group>"; };
@@ -89,13 +88,14 @@
 		AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionCalculator.swift; sourceTree = "<group>"; };
 		AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightLoggedCard.swift; sourceTree = "<group>"; };
 		AD0FBE592FA50A0000A61D5F /* AICoachService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICoachService.swift; sourceTree = "<group>"; };
-		AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClient.swift; sourceTree = "<group>"; };
-		AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClientTests.swift; sourceTree = "<group>"; };
 		AD0FBE5B2FA50A0000A61D5F /* coach-system-prompt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "coach-system-prompt.txt"; sourceTree = "<group>"; };
 		AD0FBE5D2FA60A0000A61D5F /* DayDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayDetailView.swift; sourceTree = "<group>"; };
+		AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
 		AD0FBE5F2FA70A0000A61D5F /* WeekDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekDetailView.swift; sourceTree = "<group>"; };
 		AD0FBE612FA80A0000A61D5F /* AddMealMenuOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMealMenuOverlay.swift; sourceTree = "<group>"; };
 		AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightGraphView.swift; sourceTree = "<group>"; };
+		AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClient.swift; sourceTree = "<group>"; };
+		AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClientTests.swift; sourceTree = "<group>"; };
 		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -156,15 +156,6 @@
 				AD0FBE662FAB0A0000A61D5F /* Weight */,
 			);
 			path = Features;
-			sourceTree = "<group>";
-		};
-		AD0FBE662FAB0A0000A61D5F /* Weight */ = {
-			isa = PBXGroup;
-			children = (
-				AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */,
-				AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */,
-			);
-			path = Weight;
 			sourceTree = "<group>";
 		};
 		A1B2C3D41E00300000000004 /* Core */ = {
@@ -243,14 +234,6 @@
 			path = AI;
 			sourceTree = "<group>";
 		};
-		AD0FBE692FAC0A0000A61D5F /* ios-appTests */ = {
-			isa = PBXGroup;
-			children = (
-				AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */,
-			);
-			path = "ios-appTests";
-			sourceTree = "<group>";
-		};
 		A1B2C3D41E00300000000012 /* Profile */ = {
 			isa = PBXGroup;
 			children = (
@@ -266,6 +249,23 @@
 				A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */,
 			);
 			path = Auth;
+			sourceTree = "<group>";
+		};
+		AD0FBE662FAB0A0000A61D5F /* Weight */ = {
+			isa = PBXGroup;
+			children = (
+				AD0FBE562FAAC01300A61D5F /* WeightEntryView.swift */,
+				AD0FBE572FAAC01300A61D5F /* WeightLoggedCard.swift */,
+			);
+			path = Weight;
+			sourceTree = "<group>";
+		};
+		AD0FBE692FAC0A0000A61D5F /* ios-appTests */ = {
+			isa = PBXGroup;
+			children = (
+				AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */,
+			);
+			path = "ios-appTests";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -556,7 +556,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = 5363ZHTYN5;
+				DEVELOPMENT_TEAM = 2962RAC5RN;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
@@ -591,7 +591,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = 5363ZHTYN5;
+				DEVELOPMENT_TEAM = 2962RAC5RN;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
