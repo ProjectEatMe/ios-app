@@ -572,7 +572,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.carterdessommes.eatme;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cs377u.eatme;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
@@ -607,7 +607,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.carterdessommes.eatme;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cs377u.eatme;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
