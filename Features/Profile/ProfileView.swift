@@ -111,18 +111,18 @@ struct ProfileView: View {
             syncGoalInputs()
             syncProfileInputs()
         }
-        .onChange(of: nutritionStore.isProfileLoaded) { _ in
+        .onChange(of: nutritionStore.isProfileLoaded) {
             syncProfileInputs()
         }
-        .onChange(of: nutritionStore.goals) { _ in
+        .onChange(of: nutritionStore.goals) {
             syncGoalInputs()
         }
-        .onChange(of: focusedGoalField) { newValue in
+        .onChange(of: focusedGoalField) { _, newValue in
             if newValue == nil, let editingGoalField {
                 finishEditing(field: editingGoalField)
             }
         }
-        .onChange(of: focusedProfileField) { newValue in
+        .onChange(of: focusedProfileField) { _, newValue in
             if newValue == nil, let editingProfileField {
                 finishEditingProfile(field: editingProfileField)
             }
@@ -195,7 +195,7 @@ struct ProfileView: View {
         } message: {
             Text(nutritionStore.goalContradictionMessage ?? "Your calorie goal conflicts with your weight goal.")
         }
-        .onChange(of: nutritionStore.goalContradictionMessage) { message in
+        .onChange(of: nutritionStore.goalContradictionMessage) { _, message in
             if message != nil {
                 showGoalContradictionAlert = true
             }

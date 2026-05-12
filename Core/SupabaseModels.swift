@@ -1,5 +1,23 @@
 import Foundation
 
+enum DatabaseDateCoding {
+    static func string(from date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    static func date(from string: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: string)
+    }
+}
+
 // MARK: - Profile
 
 enum UnitsPreference: String, Codable {
@@ -134,9 +152,7 @@ struct DBMeal: Codable, Identifiable {
     }
 
     var dateAsDate: Date {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: date) ?? Date()
+        DatabaseDateCoding.date(from: date) ?? Date()
     }
 }
 
@@ -177,9 +193,7 @@ struct DBMealInsert: Codable {
         self.detectedItems = detectedItems
         self.thumbnailUrl = thumbnailUrl
 
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        self.date = formatter.string(from: date)
+        self.date = DatabaseDateCoding.string(from: date)
     }
 }
 
@@ -202,11 +216,13 @@ struct DBMealChat: Codable, Identifiable {
 }
 
 struct DBMealChatInsert: Codable {
+    let id: UUID
     let mealId: UUID
     var role: String
     var content: String
 
     enum CodingKeys: String, CodingKey {
+        case id
         case mealId = "meal_id"
         case role
         case content

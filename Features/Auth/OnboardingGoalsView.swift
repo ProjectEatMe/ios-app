@@ -84,8 +84,12 @@ struct OnboardingGoalsView: View {
                     resetToOnboardingStart()
                 }
             }
-            .onChange(of: heightFeet) { _ in clampWeightsToMinimum() }
-            .onChange(of: heightInches) { _ in clampWeightsToMinimum() }
+            .onChange(of: heightFeet) {
+                clampWeightsToMinimum()
+            }
+            .onChange(of: heightInches) {
+                clampWeightsToMinimum()
+            }
             .onAppear {
                 PostHogSDK.shared.capture("onboarding_step_viewed", properties: [
                     "step_number": 0,
@@ -93,7 +97,7 @@ struct OnboardingGoalsView: View {
                     "total_steps": totalSteps
                 ])
             }
-            .onChange(of: currentStep) { newStep in
+            .onChange(of: currentStep) { _, newStep in
                 PostHogSDK.shared.capture("onboarding_step_viewed", properties: [
                     "step_number": newStep,
                     "step_name": stepName(for: newStep),

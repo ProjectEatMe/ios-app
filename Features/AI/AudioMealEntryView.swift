@@ -406,6 +406,7 @@ struct AudioMealEntryView: View {
 
         // Add pending meal immediately
         let mealID = nutritionStore.addPendingMeal(thumbnail: nil)
+        let userId = authManager.currentUserId
 
         // Dismiss the view right away
         dismiss()
@@ -416,6 +417,18 @@ struct AudioMealEntryView: View {
         Task {
             do {
                 let response = try await analyzer.analyze(request)
+                AIAnalysisDebugLogger.logSuccess(
+                    source: "voice",
+                    requestID: response.requestID,
+                    statusMessage: response.statusMessage,
+                    modelName: response.modelName,
+                    createdAt: response.createdAt,
+                    analysis: response.analysis,
+                    responseText: response.responseText,
+                    context: [
+                        "transcriptionLength": String(description.count)
+                    ]
+                )
 
                 // Build initial chat history
                 let userMessage = ChatMessage(
@@ -439,7 +452,7 @@ struct AudioMealEntryView: View {
                         analysis: response.analysis,
                         createdAt: response.createdAt,
                         initialChatHistory: initialChatHistory,
-                        userId: authManager.currentUserId
+                        userId: userId
                     )
                     // PostHog: Track successful voice meal analysis
                     PostHogSDK.shared.capture("meal_voice_analyzed", properties: [
@@ -451,6 +464,13 @@ struct AudioMealEntryView: View {
                     ])
                 }
             } catch {
+                AIAnalysisDebugLogger.logFailure(
+                    source: "voice",
+                    error: error,
+                    context: [
+                        "transcriptionLength": String(description.count)
+                    ]
+                )
                 await MainActor.run {
                     // PostHog: Track failed voice meal analysis
                     PostHogSDK.shared.capture("meal_voice_analysis_failed", properties: [

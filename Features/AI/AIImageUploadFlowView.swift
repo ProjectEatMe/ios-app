@@ -240,6 +240,7 @@ ZStack(alignment: .topLeading) {
 
         // Add pending meal immediately and get its ID
         let mealID = nutritionStore.addPendingMeal(thumbnail: capturedPhoto.image, date: selectedDate)
+        let userId = authManager.currentUserId
 
         // Dismiss the view right away
         dismiss()
@@ -274,7 +275,7 @@ ZStack(alignment: .topLeading) {
                         analysis: response.analysis,
                         createdAt: response.createdAt,
                         initialChatHistory: initialChatHistory,
-                        userId: authManager.currentUserId
+                        userId: userId
                     )
                     // PostHog: Track successful photo meal analysis
                     PostHogSDK.shared.capture("meal_photo_analyzed", properties: [
@@ -287,6 +288,16 @@ ZStack(alignment: .topLeading) {
                     ])
                 }
             } catch {
+                AIAnalysisDebugLogger.logFailure(
+                    source: "photo",
+                    error: error,
+                    context: [
+                        "fileName": request.fileName,
+                        "mimeType": request.mimeType,
+                        "uploadedByteCount": String(request.imageData.count),
+                        "hasUserPrompt": String(userPrompt != nil)
+                    ]
+                )
                 await MainActor.run {
                     // PostHog: Track failed photo meal analysis
                     PostHogSDK.shared.capture("meal_photo_analysis_failed", properties: [

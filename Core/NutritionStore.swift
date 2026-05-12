@@ -409,6 +409,14 @@ final class NutritionStore: ObservableObject {
     func loadTodaysMeals(userId: UUID) async {
         do {
             let dbMeals = try await DatabaseService.shared.fetchTodaysMeals(userId: userId)
+            print(
+                """
+                [MealPersistence] Loaded today's meals
+                userId: \(userId)
+                date: \(DatabaseDateCoding.string(from: Date()))
+                count: \(dbMeals.count)
+                """
+            )
 
             var loadedMeals: [Meal] = []
             for dbMeal in dbMeals {
@@ -475,53 +483,142 @@ final class NutritionStore: ObservableObject {
             Task {
                 await persistMeal(mealToSave, userId: userId, initialChatHistory: initialChatHistory)
             }
+        } else {
+            print(
+                """
+                [MealPersistence] Skipped save
+                id: \(meal.id)
+                title: \(meal.title)
+                reason: missing authenticated user id
+                """
+            )
         }
     }
 
     private func persistMeal(_ meal: Meal, userId: UUID, initialChatHistory: [ChatMessage]) async {
         do {
-            // Upload thumbnail if available
-            var thumbnailUrl: String? = nil
-            if let thumbnailData = meal.thumbnailData {
-                thumbnailUrl = try await DatabaseService.shared.uploadMealThumbnail(
-                    mealId: meal.id,
-                    userId: userId,
-                    date: meal.createdAt,
-                    imageData: thumbnailData
-                )
-            }
-
-            // Create DB insert model
-            let dbMealInsert = DBMealInsert(
-                userId: userId,
-                title: meal.title,
-                summary: meal.summary,
-                calories: meal.totals.calories,
-                proteinGrams: meal.totals.proteinGrams,
-                carbGrams: meal.totals.carbGrams,
-                fatGrams: meal.totals.fatGrams,
-                detectedItems: meal.detectedItems,
-                thumbnailUrl: thumbnailUrl,
-                date: meal.createdAt
-            )
-
-            // Insert meal with specific ID to preserve local ID
-            _ = try await DatabaseService.shared.insertMealWithId(id: meal.id, meal: dbMealInsert)
-
-            // Insert chat history
-            if !initialChatHistory.isEmpty {
-                let chatInserts = initialChatHistory.map { $0.toDBMealChatInsert(mealId: meal.id) }
-                _ = try await DatabaseService.shared.insertMealChats(chatInserts)
-            }
-
-            // Mark as persisted and update thumbnail URL
-            if let index = meals.firstIndex(where: { $0.id == meal.id }) {
-                meals[index].isPersisted = true
-                meals[index].thumbnailUrl = thumbnailUrl
-            }
+            try await persistMealWithRetry(meal, userId: userId, initialChatHistory: initialChatHistory)
         } catch {
-            print("Failed to persist meal: \(error)")
+            print(
+                """
+                [MealPersistence] Failed to save meal
+                id: \(meal.id)
+                title: \(meal.title)
+                error: \(error)
+                """
+            )
         }
+    }
+
+    private func persistMealWithRetry(_ meal: Meal, userId: UUID, initialChatHistory: [ChatMessage]) async throws {
+        let maxAttempts = 3
+
+        for attempt in 1...maxAttempts {
+            do {
+                try await persistMealOnce(meal, userId: userId, initialChatHistory: initialChatHistory, attempt: attempt)
+                return
+            } catch {
+                guard attempt < maxAttempts, isTransientPersistenceError(error) else {
+                    throw error
+                }
+
+                print(
+                    """
+                    [MealPersistence] Retry scheduled
+                    id: \(meal.id)
+                    attempt: \(attempt + 1)
+                    previousError: \(error.localizedDescription)
+                    """
+                )
+                try await Task.sleep(nanoseconds: UInt64(attempt) * 1_500_000_000)
+            }
+        }
+    }
+
+    private func persistMealOnce(_ meal: Meal, userId: UUID, initialChatHistory: [ChatMessage], attempt: Int) async throws {
+        // Upload thumbnail if available
+        var thumbnailUrl: String? = nil
+        if let thumbnailData = meal.thumbnailData {
+            thumbnailUrl = try await DatabaseService.shared.uploadMealThumbnail(
+                mealId: meal.id,
+                userId: userId,
+                date: meal.createdAt,
+                imageData: thumbnailData
+            )
+        }
+
+        // Create DB insert model
+        let dbMealInsert = DBMealInsert(
+            userId: userId,
+            title: meal.title,
+            summary: meal.summary,
+            calories: meal.totals.calories,
+            proteinGrams: meal.totals.proteinGrams,
+            carbGrams: meal.totals.carbGrams,
+            fatGrams: meal.totals.fatGrams,
+            detectedItems: meal.detectedItems,
+            thumbnailUrl: thumbnailUrl,
+            date: meal.createdAt
+        )
+
+        // Insert meal with specific ID to preserve local ID
+        _ = try await DatabaseService.shared.insertMealWithId(id: meal.id, meal: dbMealInsert)
+
+        // Insert chat history
+        if !initialChatHistory.isEmpty {
+            let chatInserts = initialChatHistory.map { $0.toDBMealChatInsert(mealId: meal.id) }
+            _ = try await DatabaseService.shared.upsertMealChats(chatInserts)
+        }
+
+        print(
+            """
+            [MealPersistence] Saved meal
+            id: \(meal.id)
+            attempt: \(attempt)
+            userId: \(userId)
+            title: \(meal.title)
+            date: \(meal.createdAt)
+            totals: kcal=\(meal.totals.calories), protein=\(meal.totals.proteinGrams), carbs=\(meal.totals.carbGrams), fat=\(meal.totals.fatGrams)
+            detectedItems: \(meal.detectedItems.joined(separator: ", "))
+            thumbnailUploaded: \(thumbnailUrl != nil)
+            chatMessages: \(initialChatHistory.count)
+            """
+        )
+
+        // Mark as persisted and update thumbnail URL
+        if let index = meals.firstIndex(where: { $0.id == meal.id }) {
+            meals[index].isPersisted = true
+            meals[index].thumbnailUrl = thumbnailUrl
+        }
+    }
+
+    private func isTransientPersistenceError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain {
+            return transientURLErrorCodes.contains(nsError.code)
+        }
+
+        if let underlyingError = nsError.userInfo[NSUnderlyingErrorKey] as? NSError,
+           underlyingError.domain == NSURLErrorDomain
+        {
+            return transientURLErrorCodes.contains(underlyingError.code)
+        }
+
+        return false
+    }
+
+    private var transientURLErrorCodes: Set<Int> {
+        [
+            NSURLErrorTimedOut,
+            NSURLErrorCannotFindHost,
+            NSURLErrorCannotConnectToHost,
+            NSURLErrorNetworkConnectionLost,
+            NSURLErrorDNSLookupFailed,
+            NSURLErrorNotConnectedToInternet,
+            NSURLErrorInternationalRoamingOff,
+            NSURLErrorCallIsActive,
+            NSURLErrorDataNotAllowed
+        ]
     }
 
     /// Marks a pending meal as failed
@@ -873,9 +970,6 @@ extension Meal {
     }
 
     func toDBMeal(userId: UUID) -> DBMeal {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-
         return DBMeal(
             id: id,
             userId: userId,
@@ -887,7 +981,7 @@ extension Meal {
             fatGrams: totals.fatGrams,
             detectedItems: detectedItems,
             thumbnailUrl: thumbnailUrl,
-            date: formatter.string(from: createdAt),
+            date: DatabaseDateCoding.string(from: createdAt),
             createdAt: createdAt,
             updatedAt: nil  // Server will set this via trigger
         )
@@ -906,6 +1000,7 @@ extension ChatMessage {
 
     func toDBMealChatInsert(mealId: UUID) -> DBMealChatInsert {
         DBMealChatInsert(
+            id: id,
             mealId: mealId,
             role: role.rawValue,
             content: content

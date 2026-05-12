@@ -51,9 +51,7 @@ actor DatabaseService {
 
     func fetchMeals(userId: UUID, date: Date? = nil) async throws -> [DBMeal] {
         if let date = date {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withFullDate]
-            let dateString = formatter.string(from: date)
+            let dateString = DatabaseDateCoding.string(from: date)
             return try await supabase
                 .from("meals")
                 .select()
@@ -135,6 +133,16 @@ actor DatabaseService {
             .value
     }
 
+    func upsertMealChats(_ chats: [DBMealChatInsert]) async throws -> [DBMealChat] {
+        guard !chats.isEmpty else { return [] }
+        return try await supabase
+            .from("meal_chats")
+            .upsert(chats, onConflict: "id")
+            .select()
+            .execute()
+            .value
+    }
+
     func deleteMealChats(mealId: UUID) async throws {
         try await supabase
             .from("meal_chats")
@@ -190,7 +198,7 @@ actor DatabaseService {
 
         return try await supabase
             .from("meals")
-            .insert(mealWithId)
+            .upsert(mealWithId, onConflict: "id")
             .select()
             .single()
             .execute()
@@ -209,9 +217,7 @@ actor DatabaseService {
         }
 
         // Format date for folder structure
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd"
-        let dateString = dateFormatter.string(from: date)
+        let dateString = DatabaseDateCoding.string(from: date)
 
         // Store in user-scoped path with date subfolder: {user_id}/{date}/{meal_id}.jpg
         let path = "\(userId.uuidString.lowercased())/\(dateString)/\(mealId.uuidString.lowercased()).jpg"
@@ -234,9 +240,7 @@ actor DatabaseService {
     }
 
     func deleteMealThumbnail(mealId: UUID, userId: UUID, date: Date) async throws {
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd"
-        let dateString = dateFormatter.string(from: date)
+        let dateString = DatabaseDateCoding.string(from: date)
 
         let path = "\(userId.uuidString.lowercased())/\(dateString)/\(mealId.uuidString.lowercased()).jpg"
         _ = try await supabase.storage

@@ -44,6 +44,24 @@ final class KimiClientTests: XCTestCase {
         XCTAssertEqual(responseFormat["type"] as? String, "json_object")
     }
 
+    func testMealRequestCanDisableKimiThinking() throws {
+        let request = KimiChatRequest(
+            model: "kimi-k2.6",
+            messages: [
+                KimiChatMessage(role: "user", content: .text("Return a compact meal JSON object."))
+            ],
+            responseFormat: .jsonObject,
+            maxCompletionTokens: 2048,
+            thinking: .disabled
+        )
+
+        let object = try encodedJSONObject(from: request)
+        let thinking = try XCTUnwrap(object["thinking"] as? [String: Any])
+
+        XCTAssertEqual(thinking["type"] as? String, "disabled")
+        XCTAssertEqual(object["max_completion_tokens"] as? Int, 2048)
+    }
+
     func testChatResponseDecodesFirstChoiceContent() throws {
         let data = """
         {
@@ -71,6 +89,56 @@ final class KimiClientTests: XCTestCase {
         XCTAssertEqual(response.messageText, "{\"summary\":\"ok\"}")
     }
 
+    func testChatResponseDecodesArrayContentText() throws {
+        let data = """
+        {
+          "id": "cmpl-test",
+          "model": "kimi-k2.6",
+          "choices": [
+            {
+              "message": {
+                "role": "assistant",
+                "content": [
+                  { "type": "text", "text": "  {\\\"summary\\\":\\\"ok\\\"}  " }
+                ]
+              },
+              "finish_reason": "stop"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let response = try JSONDecoder().decode(KimiChatResponse.self, from: data)
+
+        XCTAssertEqual(response.messageText, "{\"summary\":\"ok\"}")
+    }
+
+    func testChatResponseDiagnosticExplainsEmptyContent() throws {
+        let data = """
+        {
+          "id": "cmpl-empty",
+          "model": "kimi-k2.6",
+          "choices": [
+            {
+              "message": {
+                "role": "assistant",
+                "content": "",
+                "reasoning_content": "I should answer with JSON."
+              },
+              "finish_reason": "length"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let response = try JSONDecoder().decode(KimiChatResponse.self, from: data)
+
+        XCTAssertNil(response.messageText)
+        XCTAssertTrue(response.diagnosticSummary.contains("finish_reason=length"))
+        XCTAssertTrue(response.diagnosticSummary.contains("contentLength=0"))
+        XCTAssertTrue(response.diagnosticSummary.contains("reasoningContentLength=26"))
+    }
+
     func testProviderErrorBodyMapsToKimiClientError() throws {
         let data = """
         {
@@ -88,6 +156,52 @@ final class KimiClientTests: XCTestCase {
             XCTAssertEqual(message, "invalid api key")
         default:
             XCTFail("Expected apiRequestFailed, got \(error)")
+        }
+    }
+
+    func testMealAnalysisParserAcceptsCommonProviderJSONVariations() throws {
+        let responseText = """
+        ```json
+        {
+          "mealTitle": "Egg breakfast",
+          "foods": [
+            {
+              "food": "Eggs",
+              "portion": "2 large eggs",
+              "calories": "140 kcal",
+              "protein": "12 g",
+              "carbohydrates": "1 g",
+              "fat": "10 g"
+            }
+          ],
+          "nutrition": {
+            "kcal": "140",
+            "protein": "12 g",
+            "carbohydrates": "1 g",
+            "fat": "10 g"
+          }
+        }
+        ```
+        """
+
+        let analysis = try MealAnalysisParser().parse(text: responseText)
+
+        XCTAssertEqual(analysis.mealTitle, "Egg breakfast")
+        XCTAssertEqual(analysis.items.first?.name, "Eggs")
+        XCTAssertEqual(analysis.items.first?.portionEstimate, "2 large eggs")
+        XCTAssertEqual(analysis.totals.calories, 140)
+        XCTAssertEqual(analysis.totals.proteinGrams, 12)
+    }
+
+    func testMealAnalysisParserIncludesRawResponseWhenParsingFails() {
+        XCTAssertThrowsError(try MealAnalysisParser().parse(text: "I cannot analyze this image.")) { error in
+            guard case let AIImageUploadError.invalidMealAnalysis(reason, responseText) = error else {
+                XCTFail("Expected invalidMealAnalysis, got \(error)")
+                return
+            }
+
+            XCTAssertTrue(reason.contains("no JSON object"))
+            XCTAssertEqual(responseText, "I cannot analyze this image.")
         }
     }
 

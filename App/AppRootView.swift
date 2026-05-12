@@ -16,6 +16,7 @@ private struct UserAlert: Identifiable {
 
 struct AppRootView: View {
     @EnvironmentObject private var authManager: AuthManager
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var nutritionStore = NutritionStore()
     @State private var captureSession: CaptureSession?
     @State private var pendingCapturedPhoto: CapturedPhoto?
@@ -25,7 +26,7 @@ struct AppRootView: View {
     @State private var showTextMealEntry = false
     @State private var showAudioMealEntry = false
     @State private var showWeightEntry = false
-    @State private var hasLoadedMeals = false
+    @State private var isLoadingInitialData = false
 
     private let uploader = KimiMealService()
 
@@ -128,8 +129,14 @@ struct AppRootView: View {
             .environmentObject(nutritionStore)
             .environmentObject(authManager)
         }
-        .task {
+        .task(id: authManager.currentUserId) {
             await loadInitialData()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task {
+                await loadInitialData()
+            }
         }
         .onChange(of: showActionMenu) { _, isOpen in
             if isOpen {
@@ -139,10 +146,12 @@ struct AppRootView: View {
     }
 
     private func loadInitialData() async {
-        guard !hasLoadedMeals, let userId = authManager.currentUserId else {
+        guard let userId = authManager.currentUserId, !isLoadingInitialData else {
             return
         }
-        hasLoadedMeals = true
+        isLoadingInitialData = true
+        defer { isLoadingInitialData = false }
+
         // Preload all data (meals, profile, goals) in parallel for instant UI
         await nutritionStore.loadAllData(userId: userId)
     }

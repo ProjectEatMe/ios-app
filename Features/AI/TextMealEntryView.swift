@@ -184,6 +184,7 @@ struct TextMealEntryView: View {
 
         // Add pending meal immediately
         let mealID = nutritionStore.addPendingMeal(thumbnail: nil)
+        let userId = authManager.currentUserId
 
         // Dismiss the view right away
         dismiss()
@@ -194,6 +195,18 @@ struct TextMealEntryView: View {
         Task {
             do {
                 let response = try await analyzer.analyze(request)
+                AIAnalysisDebugLogger.logSuccess(
+                    source: "text",
+                    requestID: response.requestID,
+                    statusMessage: response.statusMessage,
+                    modelName: response.modelName,
+                    createdAt: response.createdAt,
+                    analysis: response.analysis,
+                    responseText: response.responseText,
+                    context: [
+                        "descriptionLength": String(description.count)
+                    ]
+                )
 
                 // Build initial chat history
                 let userMessage = ChatMessage(
@@ -217,7 +230,7 @@ struct TextMealEntryView: View {
                         analysis: response.analysis,
                         createdAt: response.createdAt,
                         initialChatHistory: initialChatHistory,
-                        userId: authManager.currentUserId
+                        userId: userId
                     )
                     // PostHog: Track successful text meal analysis
                     PostHogSDK.shared.capture("meal_text_analyzed", properties: [
@@ -229,6 +242,13 @@ struct TextMealEntryView: View {
                     ])
                 }
             } catch {
+                AIAnalysisDebugLogger.logFailure(
+                    source: "text",
+                    error: error,
+                    context: [
+                        "descriptionLength": String(description.count)
+                    ]
+                )
                 await MainActor.run {
                     // PostHog: Track failed text meal analysis
                     PostHogSDK.shared.capture("meal_text_analysis_failed", properties: [
