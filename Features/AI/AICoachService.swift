@@ -93,25 +93,26 @@ enum ChangeValue: Sendable, Equatable {
     }
 }
 
-// MARK: - Kimi Implementation
+// MARK: - Supabase Edge Function Implementation
 
-struct KimiCoachService: AICoaching {
+struct SupabaseCoachService: AICoaching {
     private let session: URLSession
     private let model: String
-    private let endpoint: URL
+    private let edgeFunctionURL: URL
 
     init(
         session: URLSession = .shared,
-        model: String = KimiClientConfig.defaultModel,
-        endpoint: URL = KimiClientConfig.defaultEndpoint
+        model: String = KimiClientConfig.defaultModel
     ) {
         self.session = session
         self.model = model
-        self.endpoint = endpoint
+        self.edgeFunctionURL = SupabaseConfig.projectURL
+            .appendingPathComponent("functions")
+            .appendingPathComponent("v1")
+            .appendingPathComponent("moonshot-proxy")
     }
 
     func sendMessage(_ request: CoachMessageRequest) async throws -> CoachMessageResponse {
-        let client = try makeClient()
         let systemPrompt = try buildSystemPrompt(context: request.userContext)
 
         var messages: [KimiChatMessage] = [
@@ -126,12 +127,12 @@ struct KimiCoachService: AICoaching {
         messages.append(KimiChatMessage(role: "user", content: .text(request.userMessage)))
 
         let payload = KimiChatRequest(
-            model: client.config.model,
+            model: model,
             messages: messages,
             maxCompletionTokens: 1000
         )
 
-        let decoded = try await send(payload, using: client)
+        let decoded = try await sendToEdgeFunction(payload)
         guard let responseText = decoded.messageText else {
             throw CoachServiceError.invalidResponse
         }
@@ -146,7 +147,6 @@ struct KimiCoachService: AICoaching {
 
         var template = try String(contentsOf: url, encoding: .utf8)
 
-        // Replace placeholders with actual values
         template = template.replacingOccurrences(of: "{{USER_NAME}}", with: context.displayName.isEmpty ? "there" : context.displayName)
         template = template.replacingOccurrences(of: "{{USER_AGE}}", with: String(context.age))
         template = template.replacingOccurrences(of: "{{USER_GENDER}}", with: context.gender)
@@ -165,7 +165,6 @@ struct KimiCoachService: AICoaching {
         template = template.replacingOccurrences(of: "{{TODAY_CARBS}}", with: String(Int(context.todayCarbs)))
         template = template.replacingOccurrences(of: "{{TODAY_FAT}}", with: String(Int(context.todayFat)))
 
-        // Build meals summary
         let mealsSummary: String
         if context.todayMeals.isEmpty {
             mealsSummary = "No meals logged yet today."
@@ -180,10 +179,7 @@ struct KimiCoachService: AICoaching {
     }
 
     private func parseResponse(_ text: String) -> CoachMessageResponse {
-        // Look for embedded JSON change request
         let proposedChange = extractProposedChange(from: text)
-
-        // Clean the message by removing the JSON block if present
         let cleanedMessage = removeJSONBlock(from: text)
 
         return CoachMessageResponse(
@@ -193,10 +189,8 @@ struct KimiCoachService: AICoaching {
     }
 
     private func extractProposedChange(from text: String) -> ProposedChange? {
-        // Look for JSON blocks that indicate a proposed change
         guard let jsonStart = text.range(of: "```json"),
               let jsonEnd = text.range(of: "```", range: jsonStart.upperBound..<text.endIndex) else {
-            // Try to find inline JSON with our action marker
             return extractInlineChange(from: text)
         }
 
@@ -207,7 +201,6 @@ struct KimiCoachService: AICoaching {
     }
 
     private func extractInlineChange(from text: String) -> ProposedChange? {
-        // Look for {"action": pattern
         guard let actionStart = text.range(of: "{\"action\""),
               let jsonEnd = findMatchingBrace(in: text, from: actionStart.lowerBound) else {
             return nil
@@ -272,13 +265,11 @@ struct KimiCoachService: AICoaching {
     private func removeJSONBlock(from text: String) -> String {
         var result = text
 
-        // Remove ```json ... ``` blocks
         while let jsonStart = result.range(of: "```json"),
               let jsonEnd = result.range(of: "```", range: jsonStart.upperBound..<result.endIndex) {
             result.removeSubrange(jsonStart.lowerBound...jsonEnd.upperBound)
         }
 
-        // Remove inline {"action": ...} blocks
         while let actionStart = result.range(of: "{\"action\""),
               let jsonEnd = findMatchingBrace(in: result, from: actionStart.lowerBound) {
             result.removeSubrange(actionStart.lowerBound...jsonEnd)
@@ -287,24 +278,42 @@ struct KimiCoachService: AICoaching {
         return result
     }
 
-    private func makeClient() throws -> KimiClient {
-        do {
-            let apiKey = try KimiSecretsLoader().moonshotAPIKey()
-            let config = KimiClientConfig(apiKey: apiKey, model: model, endpoint: endpoint)
-            return KimiClient(config: config, session: session)
-        } catch KimiClientError.missingAPIKey {
+    private func sendToEdgeFunction(_ chatRequest: KimiChatRequest) async throws -> KimiChatResponse {
+        guard let accessToken = try? await supabase.auth.session.accessToken else {
             throw CoachServiceError.missingAPIKey
         }
+
+        var urlRequest = URLRequest(url: edgeFunctionURL)
+        urlRequest.httpMethod = "POST"
+        urlRequest.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        urlRequest.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        urlRequest.httpBody = try JSONEncoder().encode(chatRequest)
+
+        let (data, response) = try await session.data(for: urlRequest)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw CoachServiceError.invalidResponse
+        }
+
+        guard (200 ... 299).contains(httpResponse.statusCode) else {
+            let errorMessage = parseErrorMessage(from: data) ?? "Unknown error"
+            throw CoachServiceError.apiError(statusCode: httpResponse.statusCode, message: errorMessage)
+        }
+
+        return try JSONDecoder().decode(KimiChatResponse.self, from: data)
     }
 
-    private func send(_ request: KimiChatRequest, using client: KimiClient) async throws -> KimiChatResponse {
-        do {
-            return try await client.send(request)
-        } catch KimiClientError.invalidResponse {
-            throw CoachServiceError.invalidResponse
-        } catch let KimiClientError.apiRequestFailed(statusCode, message) {
-            throw CoachServiceError.apiError(statusCode: statusCode, message: message)
+    private func parseErrorMessage(from data: Data) -> String? {
+        struct ErrorEnvelope: Decodable {
+            let error: String?
         }
+
+        if let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: data) {
+            return envelope.error
+        }
+
+        return String(data: data, encoding: .utf8)
     }
 }
 

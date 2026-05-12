@@ -28,7 +28,7 @@ struct AppRootView: View {
     @State private var showWeightEntry = false
     @State private var isLoadingInitialData = false
 
-    private let uploader = KimiMealService()
+    private let uploader = SupabaseMealService()
 
     @State private var showActionMenu = false
 

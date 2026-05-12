@@ -919,7 +919,7 @@ struct StatsView: View {
 struct StatsView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationStack {
-            StatsView(mealEditor: KimiMealService())
+            StatsView(mealEditor: SupabaseMealService())
         }
         .environmentObject(previewStore)
     }

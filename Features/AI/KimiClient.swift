@@ -361,60 +361,6 @@ private struct DecodedContentPart: Decodable {
     }
 }
 
-struct KimiSecretsLoader {
-    func moonshotAPIKey() throws -> String {
-        if let processValue = sanitizedValue(ProcessInfo.processInfo.environment["MOONSHOT_API_KEY"]) {
-            return processValue
-        }
-
-        guard let url = Bundle.main.url(forResource: "RuntimeSecrets", withExtension: "env") else {
-            throw KimiClientError.missingAPIKey
-        }
-
-        let contents = try String(contentsOf: url, encoding: .utf8)
-        let lines = contents.components(separatedBy: .newlines)
-
-        for line in lines {
-            let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmedLine.isEmpty == false, trimmedLine.hasPrefix("#") == false else {
-                continue
-            }
-
-            let components = trimmedLine.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard components.count == 2 else {
-                continue
-            }
-
-            let key = String(components[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard key == "MOONSHOT_API_KEY" else {
-                continue
-            }
-
-            if let value = sanitizedValue(String(components[1])) {
-                return value
-            }
-        }
-
-        throw KimiClientError.missingAPIKey
-    }
-
-    private func sanitizedValue(_ rawValue: String?) -> String? {
-        guard var value = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines), value.isEmpty == false else {
-            return nil
-        }
-
-        if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
-            value.removeFirst()
-            value.removeLast()
-        } else if value.hasPrefix("'"), value.hasSuffix("'"), value.count >= 2 {
-            value.removeFirst()
-            value.removeLast()
-        }
-
-        return value.isEmpty ? nil : value
-    }
-}
-
 private struct KimiErrorEnvelope: Decodable {
     let error: KimiErrorBody?
 

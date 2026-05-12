@@ -515,7 +515,7 @@ struct DayDetailView_Previews: PreviewProvider {
                     totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62),
                     mealCount: 3
                 ),
-                mealEditor: KimiMealService()
+                mealEditor: SupabaseMealService()
             )
         }
         .environmentObject(NutritionStore.preview)

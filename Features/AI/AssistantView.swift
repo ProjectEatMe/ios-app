@@ -15,7 +15,7 @@ struct AssistantView: View {
     @State private var typingAnimationActive: Bool = false
     @FocusState private var isInputFocused: Bool
 
-    private let coachService: AICoaching = KimiCoachService()
+    private let coachService: AICoaching = SupabaseCoachService()
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
 
     var body: some View {

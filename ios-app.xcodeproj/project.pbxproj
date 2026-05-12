@@ -43,6 +43,7 @@
 		AD0FBE642FAB0A0000A61D5F /* WeightGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */; };
 		AD0FBE682FAC0A0000A61D5F /* KimiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */; };
 		AD0FBE6B2FAC0A0000A61D5F /* KimiClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */; };
+		AD0FBE6C2FAD0A0000A61D5F /* SupabaseMealService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6D2FAD0A0000A61D5F /* SupabaseMealService.swift */; };
 		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 		ADFE00012FA1DE1A00A61D5F /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = ADFE00012FA1E00000A61D5F /* PostHog */; };
 /* End PBXBuildFile section */
@@ -96,6 +97,7 @@
 		AD0FBE652FAB0A0000A61D5F /* WeightGraphView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightGraphView.swift; sourceTree = "<group>"; };
 		AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClient.swift; sourceTree = "<group>"; };
 		AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClientTests.swift; sourceTree = "<group>"; };
+		AD0FBE6D2FAD0A0000A61D5F /* SupabaseMealService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseMealService.swift; sourceTree = "<group>"; };
 		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -230,6 +232,7 @@
 				A1B2C3D41E00000000000018 /* AIImageUploadService.swift */,
 				A1B2C3D41E00000000000019 /* AIImageUploadFlowView.swift */,
 				AD0FBE672FAC0A0000A61D5F /* KimiClient.swift */,
+				AD0FBE6D2FAD0A0000A61D5F /* SupabaseMealService.swift */,
 			);
 			path = AI;
 			sourceTree = "<group>";
@@ -278,7 +281,6 @@
 				A1B2C3D41E00200000000002 /* Sources */,
 				A1B2C3D41E00200000000001 /* Frameworks */,
 				A1B2C3D41E00200000000003 /* Resources */,
-				A1B2C3D41E00200000000007 /* Generate Kimi Runtime Secrets */,
 			);
 			buildRules = (
 			);
@@ -374,29 +376,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		A1B2C3D41E00200000000007 /* Generate Kimi Runtime Secrets */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Generate Kimi Runtime Secrets";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RuntimeSecrets.env",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -eu\n\nOUTPUT_PATH=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RuntimeSecrets.env\"\nmkdir -p \"$(dirname \"$OUTPUT_PATH\")\"\n\nENV_FILE=\"\"\nfor candidate in \\\n    \"${SRCROOT}/.env\" \\\n    \"${SRCROOT}/../.env\" \\\n    \"${HOME}/.env\"\ndo\n    if [ -f \"$candidate\" ]; then\n        ENV_FILE=\"$candidate\"\n        break\n    fi\ndone\n\nMOONSHOT_API_KEY=\"\"\nif [ -n \"$ENV_FILE\" ]; then\n    RAW_LINE=$(grep -m 1 '^[[:space:]]*\\(export[[:space:]]\\{1,\\}\\)\\?MOONSHOT_API_KEY[[:space:]]*=' \"$ENV_FILE\" || true)\n    if [ -n \"$RAW_LINE\" ]; then\n        MOONSHOT_API_KEY=${RAW_LINE#*=}\n        MOONSHOT_API_KEY=$(printf '%s' \"$MOONSHOT_API_KEY\" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^\"//' -e 's/\"$//' -e \"s/^'//\" -e \"s/'$//\")\n    fi\nfi\n\nif [ -z \"$MOONSHOT_API_KEY\" ]; then\n    echo \"warning: MOONSHOT_API_KEY was not found in .env. Kimi requests will fail until the key is added.\"\nfi\n\nprintf 'MOONSHOT_API_KEY=%s\\n' \"$MOONSHOT_API_KEY\" > \"$OUTPUT_PATH\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		A1B2C3D41E00200000000002 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -419,6 +398,7 @@
 				AD0FBE502FA1DB3600A61D5F /* SupabaseModels.swift in Sources */,
 				AD0FBE562FA40A0000A61D5F /* NutritionCalculator.swift in Sources */,
 				AD0FBE682FAC0A0000A61D5F /* KimiClient.swift in Sources */,
+				AD0FBE6C2FAD0A0000A61D5F /* SupabaseMealService.swift in Sources */,
 				A1B2C3D41E00100000000002 /* HomeView.swift in Sources */,
 				A1B2C3D41E00100000000019 /* MealEditorView.swift in Sources */,
 				A1B2C3D41E00100000000004 /* MainTab.swift in Sources */,
@@ -556,7 +536,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = 2962RAC5RN;
+				DEVELOPMENT_TEAM = BMJ543ZCNX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
@@ -572,7 +552,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cs377u.eatme;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eatme.cs377u;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
@@ -591,7 +571,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = 2962RAC5RN;
+				DEVELOPMENT_TEAM = BMJ543ZCNX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
@@ -607,7 +587,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cs377u.eatme;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eatme.cs377u;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;

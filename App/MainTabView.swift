@@ -2,7 +2,7 @@ import SwiftUI
 import PostHog
 
 struct MainTabView: View {
-    private let uploader = KimiMealService()
+    private let uploader = SupabaseMealService()
     let onAddTapped: () -> Void
     var onCameraTapped: (() -> Void)?
 

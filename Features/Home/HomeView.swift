@@ -684,7 +684,7 @@ private struct LogFirstMealButtonStyle: ButtonStyle {
 struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationStack {
-            HomeView(mealEditor: KimiMealService())
+            HomeView(mealEditor: SupabaseMealService())
         }
         .environmentObject(NutritionStore.preview)
         .environmentObject(AuthManager.shared)
