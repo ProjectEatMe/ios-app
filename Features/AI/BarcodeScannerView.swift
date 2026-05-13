@@ -12,6 +12,10 @@ struct BarcodeScannerView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var servings: Double = 1.0
+    @State private var servingsText: String = "1"
+    @State private var weightGramsText: String = ""
+    @FocusState private var servingsFieldFocused: Bool
+    @FocusState private var weightFieldFocused: Bool
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
 
@@ -41,6 +45,9 @@ struct BarcodeScannerView: View {
                             product = nil
                             scannedBarcode = nil
                             errorMessage = nil
+                            servings = 1.0
+                            servingsText = "1"
+                            weightGramsText = ""
                         } else {
                             dismiss()
                         }
@@ -137,7 +144,7 @@ struct BarcodeScannerView: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 20) {
                 productInfoCard(product)
-                servingsCard
+                servingsCard(product)
                 nutritionSummaryCard(product)
                 logButton(product)
             }
@@ -184,33 +191,108 @@ struct BarcodeScannerView: View {
         .background(cardBackground)
     }
 
-    private var servingsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+    private func servingsCard(_ product: OpenFoodFactsProduct) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // Number of Servings
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Number of Servings")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
 
-                Spacer()
-
-                Text(servings == floor(servings) ? "\(Int(servings))" : String(format: "%.1f", servings))
+                TextField("1", text: $servingsText)
+                    .keyboardType(.decimalPad)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white.opacity(0.08))
+                    )
+                    .focused($servingsFieldFocused)
+                    .onChange(of: servingsText) { _, newValue in
+                        guard !weightFieldFocused else { return }
+                        updateFromServingsText(newValue, servingSizeGrams: product.servingSizeGrams)
+                    }
             }
 
-            Stepper("", value: $servings, in: 0.5...10, step: 0.5)
-                .labelsHidden()
-                .tint(accentColor)
+            // Weight in Grams
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Weight (grams)")
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
+
+                TextField("0", text: $weightGramsText)
+                    .keyboardType(.decimalPad)
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white.opacity(0.08))
+                    )
+                    .focused($weightFieldFocused)
+                    .onChange(of: weightGramsText) { _, newValue in
+                        guard !servingsFieldFocused else { return }
+                        updateFromWeightText(newValue, servingSizeGrams: product.servingSizeGrams)
+                    }
+
+                Text("1 serving = \(Int(product.servingSizeGrams))g")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
         }
         .padding(18)
         .background(cardBackground)
+        .onAppear {
+            // Initialize weight based on default servings
+            let weight = servings * product.servingSizeGrams
+            weightGramsText = formatWeight(weight)
+        }
+    }
+
+    private func updateFromServingsText(_ text: String, servingSizeGrams: Double) {
+        let filtered = text.filter { $0.isNumber || $0 == "." }
+        if let value = Double(filtered), value > 0 {
+            servings = value
+            let weight = value * servingSizeGrams
+            weightGramsText = formatWeight(weight)
+        }
+    }
+
+    private func updateFromWeightText(_ text: String, servingSizeGrams: Double) {
+        let filtered = text.filter { $0.isNumber || $0 == "." }
+        if let weight = Double(filtered), weight > 0, servingSizeGrams > 0 {
+            let newServings = weight / servingSizeGrams
+            servings = newServings
+            servingsText = formatServings(newServings)
+        }
+    }
+
+    private func formatServings(_ value: Double) -> String {
+        if value == floor(value) {
+            return "\(Int(value))"
+        } else {
+            return String(format: "%.2g", value)
+        }
+    }
+
+    private func formatWeight(_ value: Double) -> String {
+        if value == floor(value) {
+            return "\(Int(value))"
+        } else {
+            return String(format: "%.1f", value)
+        }
     }
 
     private func nutritionSummaryCard(_ product: OpenFoodFactsProduct) -> some View {
-        let cal = Int(Double(product.calories) * servings)
-        let prot = product.proteinGrams * servings
-        let carb = product.carbGrams * servings
-        let f = product.fatGrams * servings
+        // Calculate based on weight: product values are per 100g
+        let weightInGrams = servings * product.servingSizeGrams
+        let cal = Int(Double(product.calories) * weightInGrams / 100.0)
+        let prot = product.proteinGrams * weightInGrams / 100.0
+        let carb = product.carbGrams * weightInGrams / 100.0
+        let f = product.fatGrams * weightInGrams / 100.0
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
@@ -292,6 +374,7 @@ struct BarcodeScannerView: View {
                             name: remembered.title,
                             brands: result.brands,
                             servingSize: result.servingSize,
+                            servingSizeGrams: result.servingSizeGrams,
                             calories: remembered.calories,
                             proteinGrams: remembered.proteinGrams,
                             carbGrams: remembered.carbGrams,
@@ -328,10 +411,12 @@ struct BarcodeScannerView: View {
     }
 
     private func logScannedProduct(_ product: OpenFoodFactsProduct) {
-        let cal = Int(Double(product.calories) * servings)
-        let prot = product.proteinGrams * servings
-        let carb = product.carbGrams * servings
-        let f = product.fatGrams * servings
+        // Calculate based on weight: product values are per 100g
+        let weightInGrams = servings * product.servingSizeGrams
+        let cal = Int((Double(product.calories) * weightInGrams / 100.0).rounded())
+        let prot = (product.proteinGrams * weightInGrams / 100.0).rounded()
+        let carb = (product.carbGrams * weightInGrams / 100.0).rounded()
+        let f = (product.fatGrams * weightInGrams / 100.0).rounded()
 
         let displayName = [product.name, product.brands].compactMap { $0 }.joined(separator: " - ")
 

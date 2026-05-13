@@ -51,6 +51,7 @@
 		CC000001FAE10A0000000003 /* OpenFoodFactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000013 /* OpenFoodFactsService.swift */; };
 		CC000001FAE10A0000000004 /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000014 /* BarcodeScannerView.swift */; };
 		CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000015 /* ManualMealEntryView.swift */; };
+		CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -109,6 +110,7 @@
 		CC000001FAE10A0000000013 /* OpenFoodFactsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFactsService.swift; sourceTree = "<group>"; };
 		CC000001FAE10A0000000014 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
 		CC000001FAE10A0000000015 /* ManualMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualMealEntryView.swift; sourceTree = "<group>"; };
+		CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToDeleteWrapper.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -138,9 +140,26 @@
 				A1B2C3D41E00300000000003 /* Features */,
 				A1B2C3D41E00300000000004 /* Core */,
 				A1B2C3D41E00300000000006 /* Resources */,
+				CC000002FAE20A0000000020 /* Shared */,
 				AD0FBE692FAC0A0000A61D5F /* ios-appTests */,
 				A1B2C3D41E00300000000007 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CC000002FAE20A0000000020 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				CC000002FAE20A0000000021 /* Components */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		CC000002FAE20A0000000021 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */,
+			);
+			path = Components;
 			sourceTree = "<group>";
 		};
 		A1B2C3D41E00300000000002 /* App */ = {
@@ -434,6 +453,7 @@
 				CC000001FAE10A0000000003 /* OpenFoodFactsService.swift in Sources */,
 				CC000001FAE10A0000000004 /* BarcodeScannerView.swift in Sources */,
 				CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */,
+				CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

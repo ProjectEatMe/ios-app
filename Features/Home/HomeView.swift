@@ -456,12 +456,7 @@ struct HomeView: View {
     // MARK: - Regular Meal Card
 
     private func mealCard(_ meal: Meal) -> some View {
-        Button {
-            PostHogSDK.shared.capture("meal_card_tapped", properties: [
-                "meal_calories": meal.totals.calories
-            ])
-            selectedMeal = meal
-        } label: {
+        SwipeToDeleteWrapper {
             HStack(spacing: 14) {
                 if case .none = meal.imageSource {
                     Circle()
@@ -504,18 +499,24 @@ struct HomeView: View {
             }
             .padding(16)
             .background(cardBackground)
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button(role: .destructive) {
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    // PostHog: Track meal deletion
+            .contentShape(Rectangle())
+            .onTapGesture {
+                PostHogSDK.shared.capture("meal_card_tapped", properties: [
+                    "meal_calories": meal.totals.calories
+                ])
+                selectedMeal = meal
+            }
+            .contextMenu {
+                Button(role: .destructive) {
                     PostHogSDK.shared.capture("meal_deleted")
                     nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
+                } label: {
+                    Label("Delete", systemImage: "trash")
                 }
-            } label: {
-                Label("Delete", systemImage: "trash")
             }
+        } onDelete: {
+            PostHogSDK.shared.capture("meal_deleted")
+            nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
         }
     }
 

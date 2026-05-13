@@ -5,6 +5,7 @@ struct OpenFoodFactsProduct: Sendable {
     let name: String
     let brands: String?
     let servingSize: String?
+    let servingSizeGrams: Double
     let calories: Int
     let proteinGrams: Double
     let carbGrams: Double
@@ -22,7 +23,7 @@ actor OpenFoodFactsService {
     }()
 
     func fetchProduct(barcode: String) async throws -> OpenFoodFactsProduct {
-        let urlString = "https://world.openfoodfacts.org/api/v2/product/\(barcode).json?fields=product_name,brands,serving_size,nutriments,image_url"
+        let urlString = "https://world.openfoodfacts.org/api/v2/product/\(barcode).json?fields=product_name,brands,serving_size,serving_quantity,nutriments,image_url"
         guard let url = URL(string: urlString) else {
             throw OpenFoodFactsError.invalidBarcode
         }
@@ -58,22 +59,30 @@ actor OpenFoodFactsService {
         let carbs = nutrimentDouble(nutriments, key: "carbohydrates_100g")
         let fat = nutrimentDouble(nutriments, key: "fat_100g")
 
-        let perServingCalories = nutrimentValue(nutriments, key: "energy-kcal_serving")
-        let perServingProtein = nutrimentDouble(nutriments, key: "proteins_serving")
-        let perServingCarbs = nutrimentDouble(nutriments, key: "carbohydrates_serving")
-        let perServingFat = nutrimentDouble(nutriments, key: "fat_serving")
+        // Parse serving size in grams from the API or string
+        var servingSizeGrams: Double = 100 // default to 100g
+        // Try to get serving_quantity from API (grams per serving)
+        if let qty = product["serving_quantity"] as? Double, qty > 0 {
+            servingSizeGrams = qty
+        } else if let qty = product["serving_quantity"] as? Int, qty > 0 {
+            servingSizeGrams = Double(qty)
+        } else if let sizeStr = servingSize {
+            // Parse grams from serving_size string (e.g., "30g", "1 cup (240g)")
+            servingSizeGrams = parseGramsFromString(sizeStr) ?? 100
+        }
 
-        let useServing = perServingCalories > 0
-
+        // Always use per-100g values for consistency
+        // The UI will calculate actual nutrition based on weight
         return OpenFoodFactsProduct(
             barcode: barcode,
             name: name.isEmpty ? "Unknown Product" : name,
             brands: brands,
             servingSize: servingSize,
-            calories: useServing ? perServingCalories : calories,
-            proteinGrams: useServing ? perServingProtein : protein,
-            carbGrams: useServing ? perServingCarbs : carbs,
-            fatGrams: useServing ? perServingFat : fat,
+            servingSizeGrams: servingSizeGrams,
+            calories: calories,
+            proteinGrams: protein,
+            carbGrams: carbs,
+            fatGrams: fat,
             imageUrl: product["image_url"] as? String
         )
     }
@@ -88,6 +97,20 @@ actor OpenFoodFactsService {
         if let val = nutriments[key] as? Double { return val }
         if let val = nutriments[key] as? Int { return Double(val) }
         return 0
+    }
+
+    private func parseGramsFromString(_ str: String) -> Double? {
+        // Match patterns like "30g", "30 g", "100 grams", "(240g)", etc.
+        let pattern = #"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else {
+            return nil
+        }
+        let range = NSRange(str.startIndex..., in: str)
+        guard let match = regex.firstMatch(in: str, options: [], range: range),
+              let numRange = Range(match.range(at: 1), in: str) else {
+            return nil
+        }
+        return Double(str[numRange])
     }
 }
 
