@@ -70,11 +70,6 @@ struct AppRootView: View {
                         showActionMenu = false
                         showTextMealEntry = true
                     },
-                    onBarcodeTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "barcode"])
-                        showActionMenu = false
-                        showBarcodeScanner = true
-                    },
                     onManualTapped: {
                         PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "manual"])
                         showActionMenu = false
@@ -91,9 +86,16 @@ struct AppRootView: View {
         .fullScreenCover(item: $captureSession, onDismiss: presentPendingCaptureIfNeeded) { session in
             Group {
                 if session.sourceType == .camera {
-                    CameraCaptureView { image in
-                        completeCapture(with: image, for: session)
-                    }
+                    CameraCaptureView(
+                        onComplete: { image in
+                            completeCapture(with: image, for: session)
+                        },
+                        onBarcodeTapped: {
+                            PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "barcode", "source": "camera_view"])
+                            captureSession = nil
+                            showBarcodeScanner = true
+                        }
+                    )
                 } else {
                     PhotoLibraryCaptureView { image in
                         completeCapture(with: image, for: session)
