@@ -408,18 +408,14 @@ struct MealEditorView: View {
     }
 
     private func saveMeal() {
-        let updatedMeal = Meal(
-            id: meal.id,
+        let updatedMeal = meal.editedCopy(
             title: sanitizedTitle,
-            summary: meal.summary,
             totals: NutritionTotals(
                 calories: max(Int(calories.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
                 proteinGrams: max(Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
                 carbGrams: max(Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
                 fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
             ),
-            detectedItems: meal.detectedItems,
-            createdAt: meal.createdAt,
             chatHistory: chatHistory
         )
 

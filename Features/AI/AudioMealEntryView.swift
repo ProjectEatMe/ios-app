@@ -22,6 +22,7 @@ struct AudioMealEntryView: View {
     @State private var permissionState: VoiceInputPermissionState = .checking
     @State private var showPermissionAlert = false
     @State private var recordingStartTime: Date?
+    @State private var isSubmitting = false
 
     /// Computed property that reflects the actual recording state
     private var isRecording: Bool {
@@ -78,6 +79,7 @@ struct AudioMealEntryView: View {
                                     .fill(.white.opacity(0.1))
                             )
                     }
+                    .disabled(isSubmitting)
                 }
             }
             .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
@@ -248,7 +250,7 @@ struct AudioMealEntryView: View {
                 Image(systemName: "sparkles")
                     .font(.system(size: 16, weight: .semibold))
 
-                Text("Analyze with AI")
+                Text(isSubmitting ? "Analyzing..." : "Analyze with AI")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
             }
             .frame(maxWidth: .infinity)
@@ -285,7 +287,9 @@ struct AudioMealEntryView: View {
     }
 
     private var canAnalyze: Bool {
-        !transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !speechRecognizer.recordingState.isActive
+        !isSubmitting
+        && !transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !speechRecognizer.recordingState.isActive
     }
 
     private func checkPermissions() {
@@ -397,7 +401,8 @@ struct AudioMealEntryView: View {
 
     private func beginAnalysis() {
         let description = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !description.isEmpty else { return }
+        guard !isSubmitting, !description.isEmpty else { return }
+        isSubmitting = true
 
         let request = AITextAnalysisRequest(
             mealDescription: description,

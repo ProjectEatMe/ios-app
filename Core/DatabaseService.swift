@@ -85,11 +85,11 @@ actor DatabaseService {
             .value
     }
 
-    func updateMeal(_ meal: DBMeal) async throws {
+    func updateMeal(id: UUID, update: DBMealUpdate) async throws {
         try await supabase
             .from("meals")
-            .update(meal)
-            .eq("id", value: meal.id)
+            .update(update)
+            .eq("id", value: id)
             .execute()
     }
 

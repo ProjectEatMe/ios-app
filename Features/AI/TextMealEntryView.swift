@@ -10,6 +10,7 @@ struct TextMealEntryView: View {
     @EnvironmentObject private var authManager: AuthManager
 
     @State private var mealDescription = ""
+    @State private var isSubmitting = false
     @FocusState private var isTextFieldFocused: Bool
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
@@ -53,6 +54,7 @@ struct TextMealEntryView: View {
                                     .fill(.white.opacity(0.1))
                             )
                     }
+                    .disabled(isSubmitting)
                 }
             }
             .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
@@ -147,7 +149,7 @@ struct TextMealEntryView: View {
                 Image(systemName: "sparkles")
                     .font(.system(size: 16, weight: .semibold))
 
-                Text("Analyze with AI")
+                Text(isSubmitting ? "Analyzing..." : "Analyze with AI")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
             }
             .frame(maxWidth: .infinity)
@@ -170,12 +172,13 @@ struct TextMealEntryView: View {
     }
 
     private var canAnalyze: Bool {
-        !mealDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isSubmitting && !mealDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func beginAnalysis() {
         let description = mealDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !description.isEmpty else { return }
+        guard !isSubmitting, !description.isEmpty else { return }
+        isSubmitting = true
 
         let request = AITextAnalysisRequest(
             mealDescription: description,

@@ -20,6 +20,7 @@ struct AIImageUploadFlowView: View {
 
     @State private var prompt = ""
     @State private var selectedDate = Date()
+    @State private var isSubmitting = false
     @FocusState private var isTextFieldFocused: Bool
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
@@ -62,6 +63,7 @@ struct AIImageUploadFlowView: View {
                         }
                         .foregroundStyle(.white.opacity(0.7))
                     }
+                    .disabled(isSubmitting)
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -78,6 +80,7 @@ struct AIImageUploadFlowView: View {
                                     .fill(.white.opacity(0.1))
                             )
                     }
+                    .disabled(isSubmitting)
                 }
             }
             .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
@@ -204,7 +207,7 @@ ZStack(alignment: .topLeading) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 16, weight: .semibold))
 
-                Text("Analyze with AI")
+                Text(isSubmitting ? "Analyzing..." : "Analyze with AI")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
             }
             .frame(maxWidth: .infinity)
@@ -216,6 +219,7 @@ ZStack(alignment: .topLeading) {
             )
         }
         .buttonStyle(.plain)
+        .disabled(isSubmitting)
     }
 
     // MARK: - Helpers
@@ -226,9 +230,11 @@ ZStack(alignment: .topLeading) {
     }
 
     private func beginBackgroundUpload() {
+        guard !isSubmitting else { return }
         guard let imageData = MealPhotoUploadPreparer.jpegData(for: capturedPhoto.image) else {
             return
         }
+        isSubmitting = true
 
         let request = AIImageUploadRequest(
             imageData: imageData,

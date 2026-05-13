@@ -199,6 +199,31 @@ struct DBMealInsert: Codable {
     }
 }
 
+// For updating existing meals. Keep this intentionally limited to mutable columns.
+struct DBMealUpdate: Codable {
+    var title: String
+    var summary: String?
+    var calories: Int
+    var proteinGrams: Double
+    var carbGrams: Double
+    var fatGrams: Double
+    var detectedItems: [String]
+    var thumbnailUrl: String?
+    var date: String
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case summary
+        case calories
+        case proteinGrams = "protein_grams"
+        case carbGrams = "carb_grams"
+        case fatGrams = "fat_grams"
+        case detectedItems = "detected_items"
+        case thumbnailUrl = "thumbnail_url"
+        case date
+    }
+}
+
 // MARK: - Meal Chat
 
 struct DBMealChat: Codable, Identifiable {

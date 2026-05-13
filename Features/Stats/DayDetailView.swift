@@ -48,10 +48,7 @@ struct DayDetailView: View {
                 if let index = meals.firstIndex(where: { $0.id == updatedMeal.id }) {
                     meals[index] = updatedMeal
                 }
-                // Also update in the nutrition store if it's today
-                if Calendar.current.isDateInToday(dayStats.date) {
-                    nutritionStore.updateMeal(updatedMeal, userId: authManager.currentUserId)
-                }
+                nutritionStore.updateMeal(updatedMeal, userId: authManager.currentUserId)
             }, mealEditor: mealEditor)
         }
     }
