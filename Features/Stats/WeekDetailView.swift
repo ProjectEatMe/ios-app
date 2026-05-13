@@ -31,7 +31,6 @@ struct WeekDetailView: View {
         }
         .onAppear {
             let calendar = Calendar.current
-            let currentWeekStart = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date()))
             let weeksAgo = calendar.dateComponents([.weekOfYear], from: weekStats.startDate, to: Date()).weekOfYear ?? 0
 
             PostHogSDK.shared.capture("stats_week_detail_viewed", properties: [
@@ -172,7 +171,11 @@ struct WeekDetailView: View {
     // MARK: - Daily Breakdown Section
 
     private var dailyBreakdownSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let stats = visibleDailyStats
+        let todayStats = stats.first { Calendar.current.isDateInToday($0.date) }
+        let earlierStats = stats.filter { !Calendar.current.isDateInToday($0.date) }
+
+        return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary)
@@ -180,16 +183,59 @@ struct WeekDetailView: View {
             if isLoading {
                 loadingCard
             } else {
-                VStack(spacing: 12) {
-                    ForEach(dailyStats.reversed()) { day in
-                        NavigationLink(value: day) {
-                            dayCard(day)
+                if let todayStats {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Today")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+
+                        NavigationLink(value: todayStats) {
+                            dayCard(todayStats)
                         }
                         .buttonStyle(.plain)
                     }
                 }
+
+                if !earlierStats.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(weekStats.isCurrentWeek ? "Earlier This Week" : "Days")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+
+                        VStack(spacing: 12) {
+                            ForEach(earlierStats) { day in
+                                NavigationLink(value: day) {
+                                    dayCard(day)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                } else if todayStats == nil {
+                    VStack(spacing: 12) {
+                        ForEach(stats) { day in
+                            NavigationLink(value: day) {
+                                dayCard(day)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private var visibleDailyStats: [DayStats] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        if weekStats.isCurrentWeek {
+            return dailyStats
+                .filter { calendar.startOfDay(for: $0.date) <= today }
+                .sorted { $0.date > $1.date }
+        }
+
+        return dailyStats.sorted { $0.date > $1.date }
     }
 
     private var loadingCard: some View {
@@ -378,42 +424,35 @@ struct WeekDetailView: View {
         }
 
         let calendar = Calendar.current
-        var stats: [DayStats] = []
 
-        // Generate stats for each day from Sunday to Saturday
-        for dayOffset in 0..<7 {
-            guard let date = calendar.date(byAdding: .day, value: dayOffset, to: weekStats.startDate) else {
-                continue
-            }
+        do {
+            let dbMeals = try await DatabaseService.shared.fetchMeals(
+                userId: userId,
+                startDate: weekStats.startDate,
+                endDate: weekStats.endDate
+            )
+            let persistedMeals = dbMeals.map { Meal(from: $0) }
+            let meals = DayStats.mergedMealHistory(
+                persistedMeals: persistedMeals,
+                localMeals: nutritionStore.meals
+            )
 
-            do {
-                let dbMeals = try await DatabaseService.shared.fetchMeals(userId: userId, date: date)
-
-                let totals = dbMeals.reduce(into: NutritionTotals.zero) { result, dbMeal in
-                    result = result + NutritionTotals(
-                        calories: dbMeal.calories,
-                        proteinGrams: dbMeal.proteinGrams,
-                        carbGrams: dbMeal.carbGrams,
-                        fatGrams: dbMeal.fatGrams
-                    )
-                }
-
-                stats.append(DayStats(
-                    date: date,
-                    totals: totals,
-                    mealCount: dbMeals.count
-                ))
-            } catch {
-                // If fetch fails, add empty stats for this day
-                stats.append(DayStats(
-                    date: date,
-                    totals: .zero,
-                    mealCount: 0
-                ))
-            }
+            dailyStats = DayStats.dailySeries(
+                from: meals,
+                startDate: weekStats.startDate,
+                dayCount: 7,
+                calendar: calendar
+            )
+        } catch {
+            dailyStats = DayStats.dailySeries(
+                from: [],
+                startDate: weekStats.startDate,
+                dayCount: 7,
+                calendar: calendar
+            )
+            print("Failed to load week stats: \(error)")
         }
 
-        dailyStats = stats
         isLoading = false
     }
 

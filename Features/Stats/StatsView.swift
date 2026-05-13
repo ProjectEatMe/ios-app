@@ -2,10 +2,13 @@ import SwiftUI
 import PostHog
 
 struct DayStats: Identifiable, Hashable {
-    let id = UUID()
     let date: Date
     let totals: NutritionTotals
     let mealCount: Int
+
+    var id: String {
+        DatabaseDateCoding.string(from: date)
+    }
 
     var dayName: String {
         let formatter = DateFormatter()
@@ -39,13 +42,73 @@ struct DayStats: Identifiable, Hashable {
         return formatter.string(from: date)
     }
 
+    static func dailySeries(from meals: [Meal], startDate: Date, dayCount: Int, calendar: Calendar = .current) -> [DayStats] {
+        let startOfRange = calendar.startOfDay(for: startDate)
+
+        return (0..<dayCount).map { dayOffset in
+            let date = calendar.date(byAdding: .day, value: dayOffset, to: startOfRange) ?? startOfRange
+            return stats(for: date, meals: meals, calendar: calendar)
+        }
+    }
+
+    static func stats(for date: Date, meals: [Meal], calendar: Calendar = .current) -> DayStats {
+        let startOfDay = calendar.startOfDay(for: date)
+        let dayMeals = meals.filter { meal in
+            !meal.isAnalyzing && !meal.isFailed &&
+            calendar.isDate(meal.createdAt, inSameDayAs: startOfDay)
+        }
+
+        let totals = dayMeals.reduce(NutritionTotals.zero) { $0 + $1.totals }
+
+        return DayStats(
+            date: startOfDay,
+            totals: totals,
+            mealCount: dayMeals.count
+        )
+    }
+
+    static func mergedMealHistory(persistedMeals: [Meal], localMeals: [Meal]) -> [Meal] {
+        var mealsByID: [UUID: Meal] = [:]
+
+        for meal in persistedMeals where mealsByID[meal.id] == nil {
+            mealsByID[meal.id] = meal
+        }
+
+        for localMeal in localMeals {
+            guard let persistedMeal = mealsByID[localMeal.id] else {
+                mealsByID[localMeal.id] = localMeal
+                continue
+            }
+
+            if localMeal.isAnalyzing || localMeal.isFailed {
+                mealsByID[localMeal.id] = localMeal.mergedWithPersistedMeal(persistedMeal)
+            } else {
+                var mergedMeal = localMeal
+                if mergedMeal.thumbnailData == nil {
+                    mergedMeal.thumbnailData = persistedMeal.thumbnailData
+                }
+                if mergedMeal.thumbnailUrl == nil {
+                    mergedMeal.thumbnailUrl = persistedMeal.thumbnailUrl
+                }
+                mergedMeal.isPersisted = localMeal.isPersisted || persistedMeal.isPersisted
+                mealsByID[localMeal.id] = mergedMeal
+            }
+        }
+
+        return mealsByID.values.sorted { lhs, rhs in
+            if lhs.createdAt == rhs.createdAt {
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+            return lhs.createdAt > rhs.createdAt
+        }
+    }
+
     // Hashable
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
     static func == (lhs: DayStats, rhs: DayStats) -> Bool { lhs.id == rhs.id }
 }
 
 struct WeekStats: Identifiable, Hashable {
-    let id = UUID()
     let weekNumber: Int
     let startDate: Date
     let endDate: Date
@@ -55,6 +118,10 @@ struct WeekStats: Identifiable, Hashable {
     let totalFat: Double
     let daysWithData: Int
     let totalMeals: Int
+
+    var id: String {
+        "\(DatabaseDateCoding.string(from: startDate))-\(DatabaseDateCoding.string(from: endDate))"
+    }
 
     var avgCalories: Int {
         daysWithData > 0 ? totalCalories / daysWithData : 0
@@ -93,7 +160,9 @@ struct StatsView: View {
     let mealEditor: any AIMealEditing
 
     @EnvironmentObject private var nutritionStore: NutritionStore
+    @EnvironmentObject private var authManager: AuthManager
     @State private var selectedTab: StatsPeriod = .week
+    @State private var persistedStatsMeals: [Meal] = []
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
 
@@ -128,9 +197,15 @@ struct StatsView: View {
         }
         .onAppear {
             trackStatsViewed()
+            Task {
+                await refreshStatsMeals(for: selectedTab)
+            }
         }
         .onChange(of: selectedTab) { oldValue, newValue in
             trackPeriodChanged(from: oldValue, to: newValue)
+            Task {
+                await refreshStatsMeals(for: newValue)
+            }
         }
     }
 
@@ -142,7 +217,7 @@ struct StatsView: View {
                 headerSection(title: "This Week", subtitle: weekRangeText, showRightArrow: true)
                 weeklyChartCard
                 weightGraphSection(period: .week)
-                dailyBreakdownSection(stats: weeklyStats.reversed())
+                dailyBreakdownSection(stats: weeklyStats)
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
@@ -150,6 +225,9 @@ struct StatsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
+        .refreshable {
+            await refreshStatsMeals(for: .week)
+        }
     }
 
     // MARK: - Month View
@@ -168,6 +246,9 @@ struct StatsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
+        .refreshable {
+            await refreshStatsMeals(for: .month)
+        }
     }
 
     // MARK: - Header
@@ -658,17 +739,55 @@ struct StatsView: View {
     // MARK: - Daily Breakdown
 
     private func dailyBreakdownSection(stats: [DayStats]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let visibleStats = stats
+            .filter { calendar.startOfDay(for: $0.date) <= today }
+            .sorted { $0.date > $1.date }
+        let todayStats = visibleStats.first { calendar.isDateInToday($0.date) }
+        let earlierStats = visibleStats.filter { !calendar.isDateInToday($0.date) }
+
+        return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary)
 
-            VStack(spacing: 12) {
-                ForEach(stats) { day in
-                    NavigationLink(value: day) {
-                        dayCard(day)
+            if let todayStats {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Today")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    NavigationLink(value: todayStats) {
+                        dayCard(todayStats)
                     }
                     .buttonStyle(.plain)
+                }
+            }
+
+            if !earlierStats.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Earlier This Week")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    VStack(spacing: 12) {
+                        ForEach(earlierStats) { day in
+                            NavigationLink(value: day) {
+                                dayCard(day)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else if todayStats == nil {
+                VStack(spacing: 12) {
+                    ForEach(visibleStats) { day in
+                        NavigationLink(value: day) {
+                            dayCard(day)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -852,41 +971,75 @@ struct StatsView: View {
         let daysFromSunday = weekday - 1  // Sunday = 0 days back
         let sunday = calendar.date(byAdding: .day, value: -daysFromSunday, to: today)!
 
-        return (0..<7).map { dayOffset in
-            let date = calendar.date(byAdding: .day, value: dayOffset, to: sunday)!
-            let dayMeals = nutritionStore.meals.filter { meal in
-                !meal.isAnalyzing && !meal.isFailed &&
-                calendar.isDate(meal.createdAt, inSameDayAs: date)
-            }
-
-            let totals = dayMeals.reduce(NutritionTotals.zero) { $0 + $1.totals }
-
-            return DayStats(
-                date: date,
-                totals: totals,
-                mealCount: dayMeals.count
-            )
-        }
+        return DayStats.dailySeries(
+            from: statsMeals,
+            startDate: sunday,
+            dayCount: 7,
+            calendar: calendar
+        )
     }
 
     private var monthlyStats: [DayStats] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
+        let monthStart = calendar.date(byAdding: .day, value: -29, to: today) ?? today
 
-        return (0..<30).reversed().map { daysAgo in
-            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
-            let dayMeals = nutritionStore.meals.filter { meal in
-                !meal.isAnalyzing && !meal.isFailed &&
-                calendar.isDate(meal.createdAt, inSameDayAs: date)
+        return DayStats.dailySeries(
+            from: statsMeals,
+            startDate: monthStart,
+            dayCount: 30,
+            calendar: calendar
+        )
+    }
+
+    private var statsMeals: [Meal] {
+        DayStats.mergedMealHistory(
+            persistedMeals: persistedStatsMeals,
+            localMeals: nutritionStore.meals
+        )
+    }
+
+    @MainActor
+    private func refreshStatsMeals(for period: StatsPeriod) async {
+        guard let userId = authManager.currentUserId else {
+            persistedStatsMeals = []
+            return
+        }
+
+        let range = statsDateRange(for: period)
+
+        do {
+            let dbMeals = try await DatabaseService.shared.fetchMeals(
+                userId: userId,
+                startDate: range.start,
+                endDate: range.end
+            )
+            let loadedMeals = dbMeals.map { Meal(from: $0) }
+
+            guard selectedTab == period else {
+                return
             }
 
-            let totals = dayMeals.reduce(NutritionTotals.zero) { $0 + $1.totals }
+            persistedStatsMeals = loadedMeals
+        } catch {
+            print("Failed to refresh stats meals: \(error)")
+        }
+    }
 
-            return DayStats(
-                date: date,
-                totals: totals,
-                mealCount: dayMeals.count
-            )
+    private func statsDateRange(for period: StatsPeriod) -> (start: Date, end: Date) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        switch period {
+        case .week:
+            let weekday = calendar.component(.weekday, from: today)
+            let daysFromSunday = weekday - 1
+            let start = calendar.date(byAdding: .day, value: -daysFromSunday, to: today) ?? today
+            let end = calendar.date(byAdding: .day, value: 6, to: start) ?? today
+            return (start, end)
+        case .month:
+            let start = calendar.date(byAdding: .day, value: -29, to: today) ?? today
+            return (start, today)
         }
     }
 
@@ -922,6 +1075,7 @@ struct StatsView_Previews: PreviewProvider {
             StatsView(mealEditor: SupabaseMealService())
         }
         .environmentObject(previewStore)
+        .environmentObject(AuthManager.shared)
     }
 
     static var previewStore: NutritionStore {

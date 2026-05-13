@@ -75,6 +75,21 @@ actor DatabaseService {
         try await fetchMeals(userId: userId, date: Date())
     }
 
+    func fetchMeals(userId: UUID, startDate: Date, endDate: Date) async throws -> [DBMeal] {
+        let startDateString = DatabaseDateCoding.string(from: startDate)
+        let endDateString = DatabaseDateCoding.string(from: endDate)
+
+        return try await supabase
+            .from("meals")
+            .select()
+            .eq("user_id", value: userId)
+            .gte("date", value: startDateString)
+            .lte("date", value: endDateString)
+            .order("created_at", ascending: false)
+            .execute()
+            .value
+    }
+
     func insertMeal(_ meal: DBMealInsert) async throws -> DBMeal {
         try await supabase
             .from("meals")
