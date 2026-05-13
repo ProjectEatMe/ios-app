@@ -529,6 +529,146 @@ final class MealPersistenceTests: XCTestCase {
         XCTAssertTrue(mergedMeals[0].isAnalyzing)
         XCTAssertTrue(mergedMeals[1].isPersisted)
     }
+
+    func testDayStatsSeriesAggregatesMealHistoryAndIgnoresPendingOrFailedMeals() {
+        let calendar = testCalendar()
+        let monday = testDate(year: 2026, month: 5, day: 11, hour: 8, calendar: calendar)
+        let mondayDinner = testDate(year: 2026, month: 5, day: 11, hour: 19, calendar: calendar)
+        let tuesday = testDate(year: 2026, month: 5, day: 12, hour: 12, calendar: calendar)
+        let wednesday = testDate(year: 2026, month: 5, day: 13, hour: 9, calendar: calendar)
+
+        let meals = [
+            Meal(
+                title: "Breakfast",
+                summary: "",
+                totals: NutritionTotals(calories: 400, proteinGrams: 24, carbGrams: 32, fatGrams: 14),
+                detectedItems: [],
+                createdAt: monday,
+                isPersisted: true
+            ),
+            Meal(
+                title: "Dinner",
+                summary: "",
+                totals: NutritionTotals(calories: 350, proteinGrams: 18, carbGrams: 30, fatGrams: 12),
+                detectedItems: [],
+                createdAt: mondayDinner,
+                isPersisted: true
+            ),
+            Meal(
+                title: "Analyzing...",
+                summary: "",
+                totals: NutritionTotals(calories: 900, proteinGrams: 50, carbGrams: 60, fatGrams: 20),
+                detectedItems: [],
+                createdAt: monday,
+                status: .analyzing
+            ),
+            Meal(
+                title: "Failed",
+                summary: "",
+                totals: NutritionTotals(calories: 700, proteinGrams: 40, carbGrams: 45, fatGrams: 22),
+                detectedItems: [],
+                createdAt: tuesday,
+                status: .failed("network")
+            ),
+            Meal(
+                title: "Snack",
+                summary: "",
+                totals: NutritionTotals(calories: 500, proteinGrams: 20, carbGrams: 55, fatGrams: 16),
+                detectedItems: [],
+                createdAt: wednesday,
+                isPersisted: true
+            )
+        ]
+
+        let stats = DayStats.dailySeries(
+            from: meals,
+            startDate: monday,
+            dayCount: 3,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(stats.count, 3)
+        XCTAssertTrue(calendar.isDate(stats[0].date, inSameDayAs: monday))
+        XCTAssertEqual(stats[0].totals.calories, 750)
+        XCTAssertEqual(stats[0].totals.proteinGrams, 42, accuracy: 0.001)
+        XCTAssertEqual(stats[0].mealCount, 2)
+        XCTAssertEqual(stats[1].totals.calories, 0)
+        XCTAssertEqual(stats[1].mealCount, 0)
+        XCTAssertTrue(calendar.isDate(stats[2].date, inSameDayAs: wednesday))
+        XCTAssertEqual(stats[2].totals.calories, 500)
+        XCTAssertEqual(stats[2].mealCount, 1)
+    }
+
+    func testMergedMealHistoryKeepsPersistedHistoryAndPrefersLocalReadyUpdates() throws {
+        let calendar = testCalendar()
+        let yesterday = testDate(year: 2026, month: 5, day: 12, hour: 12, calendar: calendar)
+        let today = testDate(year: 2026, month: 5, day: 13, hour: 8, calendar: calendar)
+        let todayMealID = UUID()
+
+        let persistedHistory = Meal(
+            title: "Yesterday meal",
+            summary: "",
+            totals: NutritionTotals(calories: 620, proteinGrams: 35, carbGrams: 60, fatGrams: 18),
+            detectedItems: [],
+            createdAt: yesterday,
+            isPersisted: true
+        )
+        let persistedToday = Meal(
+            id: todayMealID,
+            title: "Original today",
+            summary: "",
+            totals: NutritionTotals(calories: 300, proteinGrams: 20, carbGrams: 25, fatGrams: 9),
+            detectedItems: ["original"],
+            createdAt: today,
+            thumbnailUrl: "https://example.test/today.jpg",
+            isPersisted: true
+        )
+        let localTodayEdit = Meal(
+            id: todayMealID,
+            title: "Edited today",
+            summary: "",
+            totals: NutritionTotals(calories: 450, proteinGrams: 32, carbGrams: 30, fatGrams: 14),
+            detectedItems: ["edited"],
+            createdAt: today,
+            isPersisted: false
+        )
+        let localPending = Meal(
+            title: "Analyzing...",
+            summary: "",
+            totals: .zero,
+            detectedItems: [],
+            createdAt: today,
+            status: .analyzing
+        )
+
+        let mergedMeals = DayStats.mergedMealHistory(
+            persistedMeals: [persistedHistory, persistedToday],
+            localMeals: [localTodayEdit, localPending]
+        )
+
+        XCTAssertEqual(mergedMeals.count, 3)
+        XCTAssertTrue(mergedMeals.contains { $0.id == persistedHistory.id })
+
+        let mergedToday = try XCTUnwrap(mergedMeals.first { $0.id == todayMealID })
+        XCTAssertEqual(mergedToday.title, "Edited today")
+        XCTAssertEqual(mergedToday.totals.calories, 450)
+        XCTAssertEqual(mergedToday.thumbnailUrl, "https://example.test/today.jpg")
+        XCTAssertTrue(mergedToday.isPersisted)
+
+        let todayStats = DayStats.stats(for: today, meals: mergedMeals, calendar: calendar)
+        XCTAssertEqual(todayStats.totals.calories, 450)
+        XCTAssertEqual(todayStats.mealCount, 1)
+    }
+
+    private func testCalendar() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
+    private func testDate(year: Int, month: Int, day: Int, hour: Int, calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+    }
 }
 
 private final class MockURLProtocol: URLProtocol {

@@ -9,10 +9,27 @@ struct DayDetailView: View {
     @EnvironmentObject private var authManager: AuthManager
     @State private var meals: [Meal] = []
     @State private var isLoading = true
+    @State private var hasLoadedMeals = false
     @State private var selectedMeal: Meal?
 
     private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
     private let overColor = Color(red: 0.95, green: 0.45, blue: 0.35)
+
+    private var readyMeals: [Meal] {
+        meals.filter { !$0.isAnalyzing && !$0.isFailed }
+    }
+
+    private var displayedTotals: NutritionTotals {
+        guard hasLoadedMeals else {
+            return dayStats.totals
+        }
+
+        return readyMeals.reduce(NutritionTotals.zero) { $0 + $1.totals }
+    }
+
+    private var displayedMealCount: Int {
+        hasLoadedMeals ? readyMeals.count : dayStats.mealCount
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -47,6 +64,7 @@ struct DayDetailView: View {
                 // Update local meals array
                 if let index = meals.firstIndex(where: { $0.id == updatedMeal.id }) {
                     meals[index] = updatedMeal
+                    hasLoadedMeals = true
                 }
                 nutritionStore.updateMeal(updatedMeal, userId: authManager.currentUserId)
             }, mealEditor: mealEditor)
@@ -94,16 +112,16 @@ struct DayDetailView: View {
     // MARK: - Calorie Card
 
     private var isCaloriesOver: Bool {
-        dayStats.totals.calories > nutritionStore.goals.calories
+        displayedTotals.calories > nutritionStore.goals.calories
     }
 
     private var caloriesOverAmount: Int {
-        max(0, dayStats.totals.calories - nutritionStore.goals.calories)
+        max(0, displayedTotals.calories - nutritionStore.goals.calories)
     }
 
     private var calorieProgress: CGFloat {
         guard nutritionStore.goals.calories > 0 else { return 0 }
-        return CGFloat(min(max(Double(dayStats.totals.calories) / Double(nutritionStore.goals.calories), 0), 1))
+        return CGFloat(min(max(Double(displayedTotals.calories) / Double(nutritionStore.goals.calories), 0), 1))
     }
 
     private var calorieArcGradient: LinearGradient {
@@ -147,7 +165,7 @@ struct DayDetailView: View {
                 }
 
                 VStack(spacing: 2) {
-                    Text("\(dayStats.totals.calories)")
+                    Text("\(displayedTotals.calories)")
                         .font(.system(size: 56, weight: .bold, design: .rounded))
                         .foregroundStyle(isCaloriesOver ? overColor : .primary)
 
@@ -232,23 +250,23 @@ struct DayDetailView: View {
         [
             MacroSummaryData(
                 name: "Protein",
-                value: Int(dayStats.totals.proteinGrams.rounded()),
+                value: Int(displayedTotals.proteinGrams.rounded()),
                 goal: Int(nutritionStore.goals.proteinGrams.rounded()),
-                progress: progress(current: dayStats.totals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
+                progress: progress(current: displayedTotals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
                 color: Color(red: 0.95, green: 0.62, blue: 0.22)
             ),
             MacroSummaryData(
                 name: "Carbs",
-                value: Int(dayStats.totals.carbGrams.rounded()),
+                value: Int(displayedTotals.carbGrams.rounded()),
                 goal: Int(nutritionStore.goals.carbGrams.rounded()),
-                progress: progress(current: dayStats.totals.carbGrams, goal: nutritionStore.goals.carbGrams),
+                progress: progress(current: displayedTotals.carbGrams, goal: nutritionStore.goals.carbGrams),
                 color: Color(red: 0.35, green: 0.55, blue: 0.95)
             ),
             MacroSummaryData(
                 name: "Fat",
-                value: Int(dayStats.totals.fatGrams.rounded()),
+                value: Int(displayedTotals.fatGrams.rounded()),
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
-                progress: progress(current: dayStats.totals.fatGrams, goal: nutritionStore.goals.fatGrams),
+                progress: progress(current: displayedTotals.fatGrams, goal: nutritionStore.goals.fatGrams),
                 color: Color(red: 0.85, green: 0.35, blue: 0.45)
             )
         ]
@@ -270,7 +288,7 @@ struct DayDetailView: View {
 
                 Spacer()
 
-                Text("\(meals.count)")
+                Text("\(displayedMealCount)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
@@ -444,6 +462,7 @@ struct DayDetailView: View {
             }
 
             meals = loadedMeals
+            hasLoadedMeals = true
         } catch {
             print("Failed to load meals: \(error)")
         }
