@@ -162,6 +162,10 @@ struct AppRootView: View {
             guard phase == .active else { return }
             Task {
                 await loadInitialData()
+                // Refresh HealthKit data when app becomes active
+                if nutritionStore.healthKitEnabled {
+                    await nutritionStore.updateActivityAdjustment()
+                }
             }
         }
         .onChange(of: showActionMenu) { _, isOpen in

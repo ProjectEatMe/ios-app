@@ -807,6 +807,57 @@ struct ProfileView: View {
 
     // MARK: - Settings Card
 
+    private var healthKitBinding: Binding<Bool> {
+        Binding(
+            get: { nutritionStore.healthKitEnabled },
+            set: { newValue in
+                Task {
+                    if newValue {
+                        let granted = await HealthKitService.shared.requestAuthorization()
+                        if granted {
+                            nutritionStore.setHealthKitEnabled(true)
+                            PostHogSDK.shared.capture("healthkit_enabled", properties: ["source": "settings"])
+                            await saveHealthKitSettingToDB(enabled: true)
+                        }
+                    } else {
+                        nutritionStore.setHealthKitEnabled(false)
+                        PostHogSDK.shared.capture("healthkit_disabled")
+                        await saveHealthKitSettingToDB(enabled: false)
+                    }
+                }
+            }
+        )
+    }
+
+    private func saveHealthKitSettingToDB(enabled: Bool) async {
+        guard let userId = authManager.currentUserId else { return }
+
+        let profile = DBProfile(
+            id: userId,
+            email: nil,
+            phone: nil,
+            displayName: nil,
+            gender: nil,
+            activityLevel: nil,
+            age: nil,
+            weightLbs: nil,
+            goalWeightLbs: nil,
+            weeklyWeightChangeRate: nil,
+            heightFeet: nil,
+            heightInches: nil,
+            unitsPreference: nil,
+            healthKitEnabled: enabled,
+            createdAt: nil,
+            updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateProfile(profile)
+        } catch {
+            print("Failed to save HealthKit setting: \(error)")
+        }
+    }
+
     private var settingsCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Settings")
@@ -814,6 +865,15 @@ struct ProfileView: View {
                 .foregroundStyle(.primary)
 
             VStack(spacing: 4) {
+                if HealthKitService.shared.isHealthKitAvailable {
+                    settingsToggleRow(
+                        icon: "heart.fill",
+                        iconColor: .red,
+                        title: "Apple Health",
+                        isOn: healthKitBinding
+                    )
+                }
+
                 settingsToggleRow(
                     icon: "bell.fill",
                     iconColor: Color(red: 0.95, green: 0.35, blue: 0.45),

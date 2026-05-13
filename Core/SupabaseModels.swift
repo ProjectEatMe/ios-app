@@ -76,6 +76,7 @@ struct DBProfile: Codable {
     var heightFeet: Int?
     var heightInches: Int?
     var unitsPreference: UnitsPreference?
+    var healthKitEnabled: Bool?
     let createdAt: Date?
     var updatedAt: Date?
 
@@ -93,6 +94,7 @@ struct DBProfile: Codable {
         case heightFeet = "height_feet"
         case heightInches = "height_inches"
         case unitsPreference = "units_preference"
+        case healthKitEnabled = "healthkit_enabled"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }

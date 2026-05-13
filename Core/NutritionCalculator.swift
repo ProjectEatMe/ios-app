@@ -267,6 +267,35 @@ struct NutritionCalculator {
         }
     }
 
+    /// Calculates BMR (Basal Metabolic Rate) using Mifflin-St Jeor equation.
+    /// This is the minimum energy your body needs at rest.
+    /// Public method for use by HealthKitService to calculate activity adjustments.
+    static func calculateBMRPublic(
+        gender: Gender,
+        age: Int,
+        weightLbs: Int,
+        heightFeet: Int,
+        heightInches: Int
+    ) -> Int {
+        let weightKg = Double(weightLbs) * 0.453592
+        let totalInches = Double(heightFeet * 12 + heightInches)
+        let heightCm = totalInches * 2.54
+
+        // Base calculation: (10 × weight_kg) + (6.25 × height_cm) - (5 × age)
+        let base = (10 * weightKg) + (6.25 * heightCm) - (5 * Double(age))
+
+        switch gender {
+        case .male:
+            return Int(base + 5)
+        case .female:
+            return Int(base - 161)
+        case .other:
+            let maleBMR = base + 5
+            let femaleBMR = base - 161
+            return Int((maleBMR + femaleBMR) / 2)
+        }
+    }
+
     // MARK: - Minimum Calorie Floors
 
     /// Returns an absolute minimum safe daily calorie intake for a given gender.

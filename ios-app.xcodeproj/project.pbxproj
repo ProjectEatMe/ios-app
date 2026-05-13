@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AD0FBE702FAE0A0000A61D5F /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6F2FAE0A0000A61D5F /* HealthKitService.swift */; };
+		AD0FBE722FAE0A0000A61D5F /* HealthKitOnboardingStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE732FAE0A0000A61D5F /* HealthKitOnboardingStep.swift */; };
 		A1B2C3D41E00100000000001 /* EatMeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000001 /* EatMeApp.swift */; };
 		A1B2C3D41E00100000000002 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000002 /* HomeView.swift */; };
 		A1B2C3D41E00100000000003 /* AppRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41E00000000000006 /* AppRootView.swift */; };
@@ -111,6 +113,9 @@
 		CC000001FAE10A0000000014 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
 		CC000001FAE10A0000000015 /* ManualMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualMealEntryView.swift; sourceTree = "<group>"; };
 		CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToDeleteWrapper.swift; sourceTree = "<group>"; };
+		AD0FBE6F2FAE0A0000A61D5F /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
+		AD0FBE712FAE0A0000A61D5F /* ios-app.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "ios-app.entitlements"; sourceTree = "<group>"; };
+		AD0FBE732FAE0A0000A61D5F /* HealthKitOnboardingStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitOnboardingStep.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -142,6 +147,7 @@
 				A1B2C3D41E00300000000006 /* Resources */,
 				CC000002FAE20A0000000020 /* Shared */,
 				AD0FBE692FAC0A0000A61D5F /* ios-appTests */,
+				AD0FBE712FAE0A0000A61D5F /* ios-app.entitlements */,
 				A1B2C3D41E00300000000007 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -195,6 +201,7 @@
 				AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */,
 				AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */,
 				AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */,
+				AD0FBE6F2FAE0A0000A61D5F /* HealthKitService.swift */,
 				CC000001FAE10A0000000012 /* MealMemoryService.swift */,
 				CC000001FAE10A0000000011 /* NotificationService.swift */,
 				AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */,
@@ -283,6 +290,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D41E00000000000023 /* AuthenticationView.swift */,
+				AD0FBE732FAE0A0000A61D5F /* HealthKitOnboardingStep.swift */,
 				A1B2C3D41E00000000000024 /* OnboardingGoalsView.swift */,
 			);
 			path = Auth;
@@ -454,6 +462,8 @@
 				CC000001FAE10A0000000004 /* BarcodeScannerView.swift in Sources */,
 				CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */,
 				CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */,
+				AD0FBE702FAE0A0000A61D5F /* HealthKitService.swift in Sources */,
+				AD0FBE722FAE0A0000A61D5F /* HealthKitOnboardingStep.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -574,6 +584,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "ios-app.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
@@ -581,6 +592,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "EatMe uses your activity data to provide personalized calorie adjustments based on how active you are each day.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "EatMe needs microphone access to record your meal description";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "EatMe may use your photo library as a fallback when the camera is unavailable during development.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "EatMe uses speech recognition to transcribe your meal description";
@@ -610,6 +622,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "ios-app.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
@@ -617,6 +630,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "EatMe uses your activity data to provide personalized calorie adjustments based on how active you are each day.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "EatMe needs microphone access to record your meal description";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "EatMe may use your photo library as a fallback when the camera is unavailable during development.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "EatMe uses speech recognition to transcribe your meal description";

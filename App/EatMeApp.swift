@@ -24,6 +24,11 @@ struct EatMeApp: App {
         config.sessionReplayConfig.maskAllTextInputs = true  // Privacy: mask text inputs
         config.sessionReplayConfig.maskAllImages = false
         PostHogSDK.shared.setup(config)
+
+        // Start HealthKit observation if authorized
+        if HealthKitService.shared.isAuthorized {
+            HealthKitService.shared.startObservingChanges()
+        }
     }
 
     var body: some Scene {

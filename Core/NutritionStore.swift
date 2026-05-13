@@ -185,6 +185,10 @@ final class NutritionStore: ObservableObject {
     // Goal contradiction warning (shown when calorie goal conflicts with weight goal)
     @Published var goalContradictionMessage: String?
 
+    // HealthKit integration
+    @Published private(set) var healthKitEnabled: Bool = false
+    @Published private(set) var todayActivityAdjustment: Int = 0
+
     init(
         totals: NutritionTotals = .zero,
         meals: [Meal] = [],
@@ -221,6 +225,7 @@ final class NutritionStore: ObservableObject {
                 gender = profile.gender?.rawValue ?? ""
                 activityLevel = profile.activityLevel?.displayName ?? ""
                 weeklyWeightChangeRate = profile.weeklyWeightChangeRate ?? 1.0
+                healthKitEnabled = profile.healthKitEnabled ?? false
 
                 if let createdAt = profile.createdAt {
                     let formatter = DateFormatter()
@@ -229,6 +234,11 @@ final class NutritionStore: ObservableObject {
                 }
 
                 isProfileLoaded = true
+
+                // Update activity adjustment if HealthKit is enabled
+                if healthKitEnabled {
+                    await updateActivityAdjustment()
+                }
             }
         } catch {
             print("Failed to load profile: \(error)")
@@ -258,6 +268,63 @@ final class NutritionStore: ObservableObject {
 
     func updateWeeklyWeightChangeRate(_ rate: Double) {
         self.weeklyWeightChangeRate = rate
+    }
+
+    // MARK: - HealthKit Integration
+
+    /// Computed property for remaining calories with activity adjustment
+    var adjustedRemainingCalories: Int {
+        let baseRemaining = goals.calories - totals.calories
+        return baseRemaining + todayActivityAdjustment
+    }
+
+    /// Updates the activity adjustment based on HealthKit data
+    func updateActivityAdjustment() async {
+        guard healthKitEnabled else {
+            todayActivityAdjustment = 0
+            return
+        }
+
+        // Fetch latest HealthKit data
+        await HealthKitService.shared.fetchTodayData()
+
+        // Get current activity level enum
+        guard let activityLevelEnum = ActivityLevel.allCases.first(where: { $0.displayName == activityLevel }),
+              let genderEnum = Gender(rawValue: gender),
+              age > 0,
+              weightLbs > 0,
+              (heightFeet > 0 || heightInches > 0) else {
+            todayActivityAdjustment = 0
+            return
+        }
+
+        // Calculate BMR for activity adjustment
+        let bmr = NutritionCalculator.calculateBMRPublic(
+            gender: genderEnum,
+            age: age,
+            weightLbs: weightLbs,
+            heightFeet: heightFeet,
+            heightInches: heightInches
+        )
+
+        // Calculate adjustment based on actual vs expected activity
+        todayActivityAdjustment = HealthKitService.shared.calculateActivityAdjustment(
+            activityLevel: activityLevelEnum,
+            bmr: bmr
+        )
+    }
+
+    /// Enables or disables HealthKit integration
+    func setHealthKitEnabled(_ enabled: Bool) {
+        healthKitEnabled = enabled
+
+        if enabled {
+            Task {
+                await updateActivityAdjustment()
+            }
+        } else {
+            todayActivityAdjustment = 0
+        }
     }
 
     // MARK: - Weight Entries

@@ -574,14 +574,32 @@ struct HomeView: View {
     }
 
     private var insightMessage: String {
-        let remaining = nutritionStore.goals.calories - nutritionStore.totals.calories
+        let baseRemaining = nutritionStore.goals.calories - nutritionStore.totals.calories
+        let activityAdjustment = nutritionStore.todayActivityAdjustment
         let readyMeals = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }
+
         if readyMeals.isEmpty {
             return "Snap a photo to log your first meal"
-        } else if remaining > 0 {
-            return "\(remaining) kcal remaining today"
-        } else if remaining < 0 {
-            return "\(-remaining) kcal over today"
+        }
+
+        // Show activity adjustment if HealthKit is enabled and there's an adjustment
+        if nutritionStore.healthKitEnabled && activityAdjustment != 0 {
+            let adjustedRemaining = baseRemaining + activityAdjustment
+            if adjustedRemaining > 0 {
+                let adjustmentText = activityAdjustment > 0 ? "+\(activityAdjustment) activity" : "\(activityAdjustment) less active"
+                return "\(adjustedRemaining) kcal remaining (\(adjustmentText))"
+            } else if adjustedRemaining < 0 {
+                return "\(-adjustedRemaining) kcal over today"
+            } else {
+                return "Daily goal reached!"
+            }
+        }
+
+        // Standard message without HealthKit
+        if baseRemaining > 0 {
+            return "\(baseRemaining) kcal remaining today"
+        } else if baseRemaining < 0 {
+            return "\(-baseRemaining) kcal over today"
         } else {
             return "Daily goal reached!"
         }

@@ -14,6 +14,7 @@ struct OnboardingGoalsView: View {
     @State private var weeklyWeightChangeRate: Double = 1.0
     @State private var heightFeet: Int = 5
     @State private var heightInches: Int = 8
+    @State private var isHealthKitEnabled: Bool = false
 
     private var minimumHealthyWeight: Int {
         NutritionCalculator.HealthyWeightValidator.minimumHealthyWeight(
@@ -28,7 +29,7 @@ struct OnboardingGoalsView: View {
     @State private var calculatedNutrition: NutritionCalculator.CalculatedNutrition?
 
     private var totalSteps: Int {
-        goalWeight == weight ? 7 : 8  // +1 for results step
+        goalWeight == weight ? 8 : 9  // +1 for results step, +1 for HealthKit step
     }
 
     private func stepName(for step: Int) -> String {
@@ -37,9 +38,10 @@ struct OnboardingGoalsView: View {
         case 1: return "birthday"
         case 2: return "gender"
         case 3: return "activity_level"
-        case 4: return "body_measurements"
-        case 5: return "goal_weight"
-        case 6: return goalWeight != weight ? "weight_change_rate" : "nutrition_results"
+        case 4: return "healthkit"
+        case 5: return "body_measurements"
+        case 6: return "goal_weight"
+        case 7: return goalWeight != weight ? "weight_change_rate" : "nutrition_results"
         default: return "nutrition_results"
         }
     }
@@ -55,10 +57,19 @@ struct OnboardingGoalsView: View {
                     birthdayStep.tag(1)
                     genderStep.tag(2)
                     activityLevelStep.tag(3)
-                    bodyMeasurementsStep.tag(4)
-                    goalWeightStep.tag(5)
+                    HealthKitOnboardingStep(
+                        isHealthKitEnabled: $isHealthKitEnabled,
+                        onAlreadyConnected: {
+                            // Auto-advance to next step if already connected
+                            withAnimation {
+                                currentStep = 5
+                            }
+                        }
+                    ).tag(4)
+                    bodyMeasurementsStep.tag(5)
+                    goalWeightStep.tag(6)
                     if goalWeight != weight {
-                        weightChangeRateStep.tag(6)
+                        weightChangeRateStep.tag(7)
                     }
                     nutritionResultsStep.tag(totalSteps - 1)
                 }
@@ -640,6 +651,8 @@ struct OnboardingGoalsView: View {
             return gender != nil
         case 3:
             return activityLevel != nil
+        case 4:
+            return true  // HealthKit step - can always proceed (optional)
         default:
             return true
         }
@@ -676,7 +689,7 @@ struct OnboardingGoalsView: View {
                 }
 
                 // Sync goal weight with current weight when entering goal weight step
-                if currentStep == 4 {
+                if currentStep == 5 {
                     goalWeight = weight
                 }
 
@@ -741,6 +754,8 @@ struct OnboardingGoalsView: View {
                 weeklyWeightChangeRate: goalWeight != weight ? weeklyWeightChangeRate : nil,
                 heightFeet: heightFeet,
                 heightInches: heightInches,
+                unitsPreference: nil,
+                healthKitEnabled: isHealthKitEnabled,
                 createdAt: nil,
                 updatedAt: nil
             )
@@ -771,6 +786,7 @@ struct OnboardingGoalsView: View {
             PostHogSDK.shared.capture("onboarding_completed", properties: [
                 "goal_type": calculatedNutrition?.goalType.displayName ?? "unknown",
                 "daily_calories": calculatedNutrition?.calories ?? 0,
+                "healthkit_enabled": isHealthKitEnabled
             ])
 
             // PostHog: Set user properties for segmentation
@@ -779,7 +795,8 @@ struct OnboardingGoalsView: View {
                     "goal_type": calculatedNutrition?.goalType.displayName ?? "unknown",
                     "calorie_goal": calculatedNutrition?.calories ?? 0,
                     "activity_level": activityLevel?.displayName ?? "unknown",
-                    "has_weight_goal": goalWeight != weight
+                    "has_weight_goal": goalWeight != weight,
+                    "healthkit_enabled": isHealthKitEnabled
                 ]
             ])
 
