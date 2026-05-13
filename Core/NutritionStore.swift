@@ -162,7 +162,7 @@ final class NutritionStore: ObservableObject {
     private static let goalsStorageKey = "nutritionStore.goals"
 
     @Published private(set) var totals: NutritionTotals
-    @Published private(set) var meals: [Meal]
+    @Published var meals: [Meal]
     @Published private(set) var goals: NutritionGoals
 
     // Cached profile data
@@ -906,7 +906,7 @@ final class NutritionStore: ObservableObject {
         return "Meal"
     }
 
-    private func recalculateTotals() {
+    func recalculateTotals() {
         totals = meals.filter { !$0.isAnalyzing && !$0.isFailed }.reduce(.zero) { partialResult, meal in
             partialResult + meal.totals
         }

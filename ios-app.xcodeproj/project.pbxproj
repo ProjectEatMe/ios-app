@@ -46,6 +46,12 @@
 		AD0FBE6C2FAD0A0000A61D5F /* SupabaseMealService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FBE6D2FAD0A0000A61D5F /* SupabaseMealService.swift */; };
 		ADF767262FA182C700A6D5FE /* TextMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */; };
 		ADFE00012FA1DE1A00A61D5F /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = ADFE00012FA1E00000A61D5F /* PostHog */; };
+		CC000001FAE10A0000000001 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000011 /* NotificationService.swift */; };
+		CC000001FAE10A0000000002 /* MealMemoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000012 /* MealMemoryService.swift */; };
+		CC000001FAE10A0000000003 /* OpenFoodFactsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000013 /* OpenFoodFactsService.swift */; };
+		CC000001FAE10A0000000004 /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000014 /* BarcodeScannerView.swift */; };
+		CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000015 /* ManualMealEntryView.swift */; };
+		CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -99,6 +105,12 @@
 		AD0FBE6A2FAC0A0000A61D5F /* KimiClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KimiClientTests.swift; sourceTree = "<group>"; };
 		AD0FBE6D2FAD0A0000A61D5F /* SupabaseMealService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseMealService.swift; sourceTree = "<group>"; };
 		ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealEntryView.swift; sourceTree = "<group>"; };
+		CC000001FAE10A0000000011 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		CC000001FAE10A0000000012 /* MealMemoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealMemoryService.swift; sourceTree = "<group>"; };
+		CC000001FAE10A0000000013 /* OpenFoodFactsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenFoodFactsService.swift; sourceTree = "<group>"; };
+		CC000001FAE10A0000000014 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
+		CC000001FAE10A0000000015 /* ManualMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualMealEntryView.swift; sourceTree = "<group>"; };
+		CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToDeleteWrapper.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,9 +140,26 @@
 				A1B2C3D41E00300000000003 /* Features */,
 				A1B2C3D41E00300000000004 /* Core */,
 				A1B2C3D41E00300000000006 /* Resources */,
+				CC000002FAE20A0000000020 /* Shared */,
 				AD0FBE692FAC0A0000A61D5F /* ios-appTests */,
 				A1B2C3D41E00300000000007 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CC000002FAE20A0000000020 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				CC000002FAE20A0000000021 /* Components */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		CC000002FAE20A0000000021 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */,
+			);
+			path = Components;
 			sourceTree = "<group>";
 		};
 		A1B2C3D41E00300000000002 /* App */ = {
@@ -166,6 +195,8 @@
 				AD0FBE5F2FA60B0000A61D5F /* AnalyticsService.swift */,
 				AD0FBE492FA1DB3600A61D5F /* AuthManager.swift */,
 				AD0FBE4A2FA1DB3600A61D5F /* DatabaseService.swift */,
+				CC000001FAE10A0000000012 /* MealMemoryService.swift */,
+				CC000001FAE10A0000000011 /* NotificationService.swift */,
 				AD0FBE572FA40A0000A61D5F /* NutritionCalculator.swift */,
 				A1B2C3D41E00000000000021 /* NutritionStore.swift */,
 				AD0FBE4B2FA1DB3600A61D5F /* SupabaseClient.swift */,
@@ -227,6 +258,9 @@
 			children = (
 				AD0FBE592FA50A0000A61D5F /* AICoachService.swift */,
 				AD0FBE542FA30C0900A61D5F /* AudioMealEntryView.swift */,
+				CC000001FAE10A0000000014 /* BarcodeScannerView.swift */,
+				CC000001FAE10A0000000015 /* ManualMealEntryView.swift */,
+				CC000001FAE10A0000000013 /* OpenFoodFactsService.swift */,
 				ADF767252FA182C700A6D5FE /* TextMealEntryView.swift */,
 				A1B2C3D41E00000000000013 /* AssistantView.swift */,
 				A1B2C3D41E00000000000018 /* AIImageUploadService.swift */,
@@ -414,6 +448,12 @@
 				AD0FBE622FAB0A0000A61D5F /* WeightEntryView.swift in Sources */,
 				AD0FBE632FAB0A0000A61D5F /* WeightLoggedCard.swift in Sources */,
 				AD0FBE642FAB0A0000A61D5F /* WeightGraphView.swift in Sources */,
+				CC000001FAE10A0000000001 /* NotificationService.swift in Sources */,
+				CC000001FAE10A0000000002 /* MealMemoryService.swift in Sources */,
+				CC000001FAE10A0000000003 /* OpenFoodFactsService.swift in Sources */,
+				CC000001FAE10A0000000004 /* BarcodeScannerView.swift in Sources */,
+				CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */,
+				CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

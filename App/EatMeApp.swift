@@ -30,6 +30,9 @@ struct EatMeApp: App {
         WindowGroup {
             RootContentView()
                 .environmentObject(authManager)
+                .task {
+                    await NotificationService.shared.setupRemindersIfAuthorized()
+                }
         }
     }
 }
