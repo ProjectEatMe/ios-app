@@ -1,7 +1,13 @@
 import XCTest
+import UIKit
 @testable import EatMe
 
 final class KimiClientTests: XCTestCase {
+    override func tearDown() {
+        MockURLProtocol.reset()
+        super.tearDown()
+    }
+
     func testPhotoRequestEncodesImageAndTextParts() throws {
         let imageURL = "data:image/jpeg;base64,abc123"
         let request = KimiChatRequest(
@@ -60,6 +66,82 @@ final class KimiClientTests: XCTestCase {
 
         XCTAssertEqual(thinking["type"] as? String, "disabled")
         XCTAssertEqual(object["max_completion_tokens"] as? Int, 2048)
+    }
+
+    func testPhotoUploadPreparerDownsamplesLargeImages() throws {
+        let sourceImage = testImage(size: CGSize(width: 3_000, height: 2_000))
+
+        let data = try XCTUnwrap(MealPhotoUploadPreparer.jpegData(for: sourceImage))
+        let preparedImage = try XCTUnwrap(UIImage(data: data))
+
+        XCTAssertLessThanOrEqual(max(preparedImage.pixelWidth, preparedImage.pixelHeight), 1_280)
+        XCTAssertLessThanOrEqual(data.count, MealPhotoUploadPreparer.maxUploadByteCount)
+    }
+
+    func testRetryPolicyRetriesTransientNetworkFailures() {
+        let retryPolicy = KimiRetryPolicy.default
+
+        XCTAssertTrue(retryPolicy.shouldRetry(urlError: URLError(.networkConnectionLost), attempt: 1))
+        XCTAssertTrue(retryPolicy.shouldRetry(urlError: URLError(.timedOut), attempt: 1))
+        XCTAssertFalse(retryPolicy.shouldRetry(urlError: URLError(.badURL), attempt: 1))
+        XCTAssertFalse(retryPolicy.shouldRetry(urlError: URLError(.networkConnectionLost), attempt: retryPolicy.maxAttempts))
+    }
+
+    func testKimiClientRetriesTransientNetworkFailureAndSucceeds() async throws {
+        MockURLProtocol.handlers = [
+            { _ in
+                throw URLError(.networkConnectionLost)
+            },
+            { request in
+                XCTAssertEqual(request.timeoutInterval, 12)
+                return (Self.httpResponse(statusCode: 200), Self.successfulChatResponseData())
+            }
+        ]
+
+        let client = makeMockClient(requestTimeout: 12)
+        let response = try await client.send(makeTextRequest())
+
+        XCTAssertEqual(response.id, "cmpl-ok")
+        XCTAssertEqual(response.messageText, "{\"summary\":\"ok\"}")
+        XCTAssertEqual(MockURLProtocol.receivedRequests.count, 2)
+        XCTAssertEqual(MockURLProtocol.receivedRequests.last?.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
+    }
+
+    func testKimiClientRetriesRetryableHTTPStatusAndSucceeds() async throws {
+        MockURLProtocol.handlers = [
+            { _ in
+                (Self.httpResponse(statusCode: 500), Self.errorResponseData(message: "temporary upstream failure"))
+            },
+            { _ in
+                (Self.httpResponse(statusCode: 200), Self.successfulChatResponseData())
+            }
+        ]
+
+        let client = makeMockClient()
+        let response = try await client.send(makeTextRequest())
+
+        XCTAssertEqual(response.id, "cmpl-ok")
+        XCTAssertEqual(MockURLProtocol.receivedRequests.count, 2)
+    }
+
+    func testKimiClientDoesNotRetryNonTransientNetworkFailure() async throws {
+        MockURLProtocol.handlers = [
+            { _ in
+                throw URLError(.badURL)
+            }
+        ]
+
+        let client = makeMockClient()
+
+        do {
+            _ = try await client.send(makeTextRequest())
+            XCTFail("Expected badURL to be thrown.")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .badURL)
+            XCTAssertEqual(MockURLProtocol.receivedRequests.count, 1)
+        } catch {
+            XCTFail("Expected URLError.badURL, got \(error)")
+        }
     }
 
     func testChatResponseDecodesFirstChoiceContent() throws {
@@ -208,5 +290,127 @@ final class KimiClientTests: XCTestCase {
     private func encodedJSONObject(from request: KimiChatRequest) throws -> [String: Any] {
         let data = try JSONEncoder().encode(request)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func makeMockClient(requestTimeout: TimeInterval = 180) -> KimiClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let config = KimiClientConfig(
+            apiKey: "test-key",
+            endpoint: URL(string: "https://example.test/v1/chat/completions")!,
+            requestTimeout: requestTimeout
+        )
+        let retryPolicy = KimiRetryPolicy(maxAttempts: 3, baseDelayNanoseconds: 1)
+        return KimiClient(config: config, session: session, retryPolicy: retryPolicy)
+    }
+
+    private func makeTextRequest() -> KimiChatRequest {
+        KimiChatRequest(
+            model: "kimi-k2.6",
+            messages: [
+                KimiChatMessage(role: "user", content: .text("Return JSON."))
+            ],
+            responseFormat: .jsonObject
+        )
+    }
+
+    private static func httpResponse(statusCode: Int) -> HTTPURLResponse {
+        HTTPURLResponse(
+            url: URL(string: "https://example.test/v1/chat/completions")!,
+            statusCode: statusCode,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
+    }
+
+    private static func successfulChatResponseData() -> Data {
+        """
+        {
+          "id": "cmpl-ok",
+          "model": "kimi-k2.6",
+          "choices": [
+            {
+              "message": {
+                "role": "assistant",
+                "content": "{\\"summary\\":\\"ok\\"}"
+              },
+              "finish_reason": "stop"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+    }
+
+    private static func errorResponseData(message: String) -> Data {
+        """
+        {
+          "error": {
+            "message": "\(message)"
+          }
+        }
+        """.data(using: .utf8)!
+    }
+
+    private func testImage(size: CGSize) -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+    }
+}
+
+private extension UIImage {
+    var pixelWidth: Int {
+        cgImage?.width ?? Int(size.width * scale)
+    }
+
+    var pixelHeight: Int {
+        cgImage?.height ?? Int(size.height * scale)
+    }
+}
+
+private final class MockURLProtocol: URLProtocol {
+    typealias Handler = (URLRequest) throws -> (HTTPURLResponse, Data)
+
+    nonisolated(unsafe) static var handlers: [Handler] = []
+    nonisolated(unsafe) static var receivedRequests: [URLRequest] = []
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        Self.receivedRequests.append(request)
+
+        guard Self.handlers.isEmpty == false else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+
+        let handler = Self.handlers.removeFirst()
+
+        do {
+            let (response, data) = try handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+
+    static func reset() {
+        handlers = []
+        receivedRequests = []
     }
 }

@@ -3,15 +3,23 @@ import Foundation
 struct KimiClientConfig: Sendable {
     static let defaultModel = "kimi-k2.6"
     static let defaultEndpoint = URL(string: "https://api.moonshot.ai/v1/chat/completions")!
+    static let defaultRequestTimeout: TimeInterval = 180
 
     let apiKey: String
     let model: String
     let endpoint: URL
+    let requestTimeout: TimeInterval
 
-    init(apiKey: String, model: String = Self.defaultModel, endpoint: URL = Self.defaultEndpoint) {
+    init(
+        apiKey: String,
+        model: String = Self.defaultModel,
+        endpoint: URL = Self.defaultEndpoint,
+        requestTimeout: TimeInterval = Self.defaultRequestTimeout
+    ) {
         self.apiKey = apiKey
         self.model = model
         self.endpoint = endpoint
+        self.requestTimeout = requestTimeout
     }
 }
 
@@ -35,6 +43,11 @@ struct KimiClient: Sendable {
                 return try await sendEncodedRequest(body: requestBody)
             } catch let KimiClientError.apiRequestFailed(statusCode, _) where retryPolicy.shouldRetry(statusCode: statusCode, attempt: attempt) {
                 try await Task.sleep(nanoseconds: retryPolicy.delayNanoseconds(forAttempt: attempt))
+            } catch let error {
+                guard let urlError = error as? URLError, retryPolicy.shouldRetry(urlError: urlError, attempt: attempt) else {
+                    throw error
+                }
+                try await Task.sleep(nanoseconds: retryPolicy.delayNanoseconds(forAttempt: attempt))
             }
         }
 
@@ -44,6 +57,7 @@ struct KimiClient: Sendable {
     private func sendEncodedRequest(body: Data) async throws -> KimiChatResponse {
         var urlRequest = URLRequest(url: config.endpoint)
         urlRequest.httpMethod = "POST"
+        urlRequest.timeoutInterval = config.requestTimeout
         urlRequest.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = body
@@ -89,6 +103,19 @@ struct KimiRetryPolicy: Sendable {
 
     func shouldRetry(statusCode: Int, attempt: Int) -> Bool {
         attempt < maxAttempts && (statusCode == 429 || statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504)
+    }
+
+    func shouldRetry(urlError: URLError, attempt: Int) -> Bool {
+        guard attempt < maxAttempts else {
+            return false
+        }
+
+        switch urlError.code {
+        case .timedOut, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
+            return true
+        default:
+            return false
+        }
     }
 
     func delayNanoseconds(forAttempt attempt: Int) -> UInt64 {

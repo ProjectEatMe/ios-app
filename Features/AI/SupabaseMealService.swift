@@ -4,13 +4,19 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
     private let session: URLSession
     private let model: String
     private let edgeFunctionURL: URL
+    private let requestTimeout: TimeInterval
+    private let retryPolicy: KimiRetryPolicy
 
     init(
         session: URLSession = .shared,
-        model: String = KimiClientConfig.defaultModel
+        model: String = KimiClientConfig.defaultModel,
+        requestTimeout: TimeInterval = KimiClientConfig.defaultRequestTimeout,
+        retryPolicy: KimiRetryPolicy = .default
     ) {
         self.session = session
         self.model = model
+        self.requestTimeout = requestTimeout
+        self.retryPolicy = retryPolicy
         self.edgeFunctionURL = SupabaseConfig.projectURL
             .appendingPathComponent("functions")
             .appendingPathComponent("v1")
@@ -54,7 +60,8 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
             model: model,
             messages: messages,
             responseFormat: .jsonObject,
-            maxCompletionTokens: 2048
+            maxCompletionTokens: 2048,
+            thinking: .disabled
         )
 
         let decodedResponse = try await sendToEdgeFunction(payload)
@@ -111,7 +118,8 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
                 )
             ],
             responseFormat: .jsonObject,
-            maxCompletionTokens: 2048
+            maxCompletionTokens: 2048,
+            thinking: .disabled
         )
 
         let decodedResponse = try await sendToEdgeFunction(payload)
@@ -148,7 +156,8 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
                 )
             ],
             responseFormat: .jsonObject,
-            maxCompletionTokens: 2048
+            maxCompletionTokens: 2048,
+            thinking: .disabled
         )
 
         let decodedResponse = try await sendToEdgeFunction(payload)
@@ -203,12 +212,33 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
             throw AIImageUploadError.missingAPIKey
         }
 
+        let requestBody = try JSONEncoder().encode(chatRequest)
+        let maxAttempts = max(1, retryPolicy.maxAttempts)
+
+        for attempt in 1...maxAttempts {
+            do {
+                return try await sendEncodedRequest(body: requestBody, accessToken: accessToken)
+            } catch let AIImageUploadError.apiRequestFailed(statusCode, _) where retryPolicy.shouldRetry(statusCode: statusCode, attempt: attempt) {
+                try await Task.sleep(nanoseconds: retryPolicy.delayNanoseconds(forAttempt: attempt))
+            } catch let error {
+                guard let urlError = error as? URLError, retryPolicy.shouldRetry(urlError: urlError, attempt: attempt) else {
+                    throw error
+                }
+                try await Task.sleep(nanoseconds: retryPolicy.delayNanoseconds(forAttempt: attempt))
+            }
+        }
+
+        return try await sendEncodedRequest(body: requestBody, accessToken: accessToken)
+    }
+
+    private func sendEncodedRequest(body: Data, accessToken: String) async throws -> KimiChatResponse {
         var urlRequest = URLRequest(url: edgeFunctionURL)
         urlRequest.httpMethod = "POST"
+        urlRequest.timeoutInterval = requestTimeout
         urlRequest.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(chatRequest)
+        urlRequest.httpBody = body
 
         let (data, response) = try await session.data(for: urlRequest)
 
