@@ -373,6 +373,164 @@ private extension UIImage {
     }
 }
 
+final class MealPersistenceTests: XCTestCase {
+    func testEditedMealPreservesPersistenceImageStatusIDAndDate() {
+        let mealID = UUID()
+        let createdAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let thumbnailData = Data([1, 2, 3])
+        let originalChat = ChatMessage(id: UUID(), role: .assistant, content: "Original")
+        let editedChat = ChatMessage(id: UUID(), role: .user, content: "More protein")
+        let meal = Meal(
+            id: mealID,
+            title: "Original",
+            summary: "Original summary",
+            totals: NutritionTotals(calories: 400, proteinGrams: 20, carbGrams: 30, fatGrams: 10),
+            detectedItems: ["eggs"],
+            createdAt: createdAt,
+            status: .failed("retry later"),
+            thumbnailData: thumbnailData,
+            thumbnailUrl: "https://example.test/original.jpg",
+            isPersisted: true,
+            chatHistory: [originalChat]
+        )
+
+        let editedMeal = meal.editedCopy(
+            title: "Edited",
+            totals: NutritionTotals(calories: 500, proteinGrams: 35, carbGrams: 25, fatGrams: 12),
+            chatHistory: [editedChat]
+        )
+
+        XCTAssertEqual(editedMeal.id, mealID)
+        XCTAssertEqual(editedMeal.createdAt, createdAt)
+        XCTAssertEqual(editedMeal.title, "Edited")
+        XCTAssertEqual(editedMeal.summary, "Original summary")
+        XCTAssertEqual(editedMeal.totals.calories, 500)
+        XCTAssertEqual(editedMeal.totals.proteinGrams, 35)
+        XCTAssertEqual(editedMeal.detectedItems, ["eggs"])
+        XCTAssertEqual(editedMeal.thumbnailData, thumbnailData)
+        XCTAssertEqual(editedMeal.thumbnailUrl, "https://example.test/original.jpg")
+        XCTAssertTrue(editedMeal.isPersisted)
+        XCTAssertEqual(editedMeal.chatHistory.map(\.id), [editedChat.id])
+
+        guard case let .failed(message) = editedMeal.status else {
+            XCTFail("Expected edited meal to preserve failed status.")
+            return
+        }
+        XCTAssertEqual(message, "retry later")
+    }
+
+    @MainActor
+    func testUpdateMealMergesExistingPersistenceAndImageMetadata() {
+        let mealID = UUID()
+        let thumbnailData = Data([7, 8, 9])
+        let existingMeal = Meal(
+            id: mealID,
+            title: "Existing",
+            summary: "Existing summary",
+            totals: NutritionTotals(calories: 300, proteinGrams: 15, carbGrams: 20, fatGrams: 8),
+            detectedItems: ["toast"],
+            createdAt: Date(timeIntervalSince1970: 1_800_100_000),
+            status: .ready,
+            thumbnailData: thumbnailData,
+            thumbnailUrl: "https://example.test/thumb.jpg",
+            isPersisted: true
+        )
+        let store = NutritionStore(meals: [existingMeal])
+        let incomingEdit = Meal(
+            id: mealID,
+            title: "Edited",
+            summary: "Edited summary",
+            totals: NutritionTotals(calories: 450, proteinGrams: 30, carbGrams: 25, fatGrams: 11),
+            detectedItems: ["toast"],
+            createdAt: existingMeal.createdAt,
+            isPersisted: false
+        )
+
+        store.updateMeal(incomingEdit)
+
+        let storedMeal = store.meals[0]
+        XCTAssertEqual(storedMeal.title, "Edited")
+        XCTAssertEqual(storedMeal.totals.calories, 450)
+        XCTAssertEqual(storedMeal.thumbnailData, thumbnailData)
+        XCTAssertEqual(storedMeal.thumbnailUrl, "https://example.test/thumb.jpg")
+        XCTAssertTrue(storedMeal.isPersisted)
+        XCTAssertEqual(store.totals.calories, 450)
+    }
+
+    @MainActor
+    func testTodayMealMergeDeduplicatesLocalAndFetchedRowsWithSameID() {
+        let mealID = UUID()
+        let thumbnailData = Data([4, 5, 6])
+        let localMeal = Meal(
+            id: mealID,
+            title: "Local",
+            summary: "Local summary",
+            totals: NutritionTotals(calories: 300, proteinGrams: 15, carbGrams: 35, fatGrams: 9),
+            detectedItems: ["local"],
+            createdAt: Date(timeIntervalSince1970: 1_800_200_000),
+            status: .analyzing,
+            thumbnailData: thumbnailData,
+            isPersisted: false
+        )
+        let fetchedMeal = Meal(
+            id: mealID,
+            title: "Fetched",
+            summary: "Fetched summary",
+            totals: NutritionTotals(calories: 320, proteinGrams: 18, carbGrams: 34, fatGrams: 10),
+            detectedItems: ["fetched"],
+            createdAt: localMeal.createdAt,
+            status: .ready,
+            thumbnailUrl: "https://example.test/fetched.jpg",
+            isPersisted: true
+        )
+
+        let mergedMeals = NutritionStore.mergedTodaysMeals(
+            existingMeals: [localMeal],
+            loadedMeals: [fetchedMeal]
+        )
+
+        XCTAssertEqual(mergedMeals.count, 1)
+        XCTAssertEqual(mergedMeals[0].id, mealID)
+        XCTAssertEqual(mergedMeals[0].title, "Fetched")
+        XCTAssertEqual(mergedMeals[0].thumbnailData, thumbnailData)
+        XCTAssertEqual(mergedMeals[0].thumbnailUrl, "https://example.test/fetched.jpg")
+        XCTAssertTrue(mergedMeals[0].isPersisted)
+    }
+
+    @MainActor
+    func testTodayMealMergeKeepsUnrelatedPendingRows() {
+        let pendingMeal = Meal(
+            id: UUID(),
+            title: "Analyzing...",
+            summary: "",
+            totals: .zero,
+            detectedItems: [],
+            createdAt: Date(timeIntervalSince1970: 1_800_300_000),
+            status: .analyzing,
+            isPersisted: false
+        )
+        let fetchedMeal = Meal(
+            id: UUID(),
+            title: "Fetched",
+            summary: "Fetched summary",
+            totals: NutritionTotals(calories: 600, proteinGrams: 40, carbGrams: 50, fatGrams: 20),
+            detectedItems: ["fetched"],
+            createdAt: pendingMeal.createdAt,
+            isPersisted: true
+        )
+
+        let mergedMeals = NutritionStore.mergedTodaysMeals(
+            existingMeals: [pendingMeal],
+            loadedMeals: [fetchedMeal]
+        )
+
+        XCTAssertEqual(mergedMeals.map(\.id), [pendingMeal.id, fetchedMeal.id])
+        XCTAssertFalse(mergedMeals[0].isPersisted)
+        XCTAssertTrue(mergedMeals[0].isAnalyzing)
+        XCTAssertTrue(mergedMeals[1].isPersisted)
+    }
+}
+
 private final class MockURLProtocol: URLProtocol {
     typealias Handler = (URLRequest) throws -> (HTTPURLResponse, Data)
 

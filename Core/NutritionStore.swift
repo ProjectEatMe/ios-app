@@ -493,13 +493,43 @@ final class NutritionStore: ObservableObject {
                 loadedMeals.append(meal)
             }
 
-            // Merge with any pending (non-persisted) meals
-            let pendingMeals = meals.filter { !$0.isPersisted }
-            meals = pendingMeals + loadedMeals
+            meals = Self.mergedTodaysMeals(existingMeals: meals, loadedMeals: loadedMeals)
             recalculateTotals()
         } catch {
             print("Failed to load today's meals: \(error)")
         }
+    }
+
+    static func mergedTodaysMeals(existingMeals: [Meal], loadedMeals: [Meal]) -> [Meal] {
+        var loadedByID: [UUID: Meal] = [:]
+        for loadedMeal in loadedMeals where loadedByID[loadedMeal.id] == nil {
+            loadedByID[loadedMeal.id] = loadedMeal
+        }
+
+        var seenIDs = Set<UUID>()
+        var mergedMeals: [Meal] = []
+
+        for localMeal in existingMeals where !localMeal.isPersisted {
+            guard seenIDs.insert(localMeal.id).inserted else {
+                continue
+            }
+
+            if let loadedMeal = loadedByID[localMeal.id] {
+                mergedMeals.append(localMeal.mergedWithPersistedMeal(loadedMeal))
+            } else {
+                mergedMeals.append(localMeal)
+            }
+        }
+
+        for loadedMeal in loadedMeals {
+            guard seenIDs.insert(loadedMeal.id).inserted else {
+                continue
+            }
+
+            mergedMeals.append(loadedMeal)
+        }
+
+        return mergedMeals
     }
 
     /// Adds a placeholder meal that shows as "analyzing" while the upload happens in background
@@ -719,25 +749,31 @@ final class NutritionStore: ObservableObject {
     }
 
     func updateMeal(_ updatedMeal: Meal, userId: UUID? = nil) {
-        guard let index = meals.firstIndex(where: { $0.id == updatedMeal.id }) else {
+        let mealToSync: Meal
+
+        if let index = meals.firstIndex(where: { $0.id == updatedMeal.id }) {
+            let mergedMeal = updatedMeal.mergedWithExistingMetadata(from: meals[index])
+            meals[index] = mergedMeal
+            mealToSync = mergedMeal
+            recalculateTotals()
+        } else {
+            mealToSync = updatedMeal
+        }
+
+        // Sync to database if persisted. This also covers persisted meals edited from historical day detail views.
+        guard mealToSync.isPersisted, let userId = userId else {
             return
         }
 
-        meals[index] = updatedMeal
-        recalculateTotals()
-
-        // Sync to database if persisted
-        if updatedMeal.isPersisted, let userId = userId {
-            Task {
-                await syncMealToDatabase(updatedMeal, userId: userId)
-            }
+        Task {
+            await syncMealToDatabase(mealToSync, userId: userId)
         }
     }
 
     private func syncMealToDatabase(_ meal: Meal, userId: UUID) async {
         do {
-            let dbMeal = meal.toDBMeal(userId: userId)
-            try await DatabaseService.shared.updateMeal(dbMeal)
+            let dbMealUpdate = meal.toDBMealUpdate()
+            try await DatabaseService.shared.updateMeal(id: meal.id, update: dbMealUpdate)
 
             // Sync chat history: delete existing and re-insert
             try await DatabaseService.shared.deleteMealChats(mealId: meal.id)
@@ -1012,13 +1048,49 @@ extension Meal {
                 fatGrams: dbMeal.fatGrams
             ),
             detectedItems: dbMeal.detectedItems,
-            createdAt: dbMeal.createdAt ?? dbMeal.dateAsDate,
+            createdAt: dbMeal.dateAsDate,
             status: .ready,
             thumbnailData: nil,
             thumbnailUrl: dbMeal.thumbnailUrl,
             isPersisted: true,
             chatHistory: chatHistory
         )
+    }
+
+    func editedCopy(title: String, totals: NutritionTotals, chatHistory: [ChatMessage]) -> Meal {
+        var editedMeal = self
+        editedMeal.title = title
+        editedMeal.totals = totals
+        editedMeal.chatHistory = chatHistory
+        return editedMeal
+    }
+
+    func mergedWithExistingMetadata(from existingMeal: Meal) -> Meal {
+        var mergedMeal = self
+        mergedMeal.status = existingMeal.status
+        mergedMeal.thumbnailData = existingMeal.thumbnailData
+        mergedMeal.thumbnailUrl = existingMeal.thumbnailUrl
+        mergedMeal.isPersisted = existingMeal.isPersisted
+        return mergedMeal
+    }
+
+    func mergedWithPersistedMeal(_ persistedMeal: Meal) -> Meal {
+        var mergedMeal = persistedMeal
+        mergedMeal.isPersisted = true
+
+        if mergedMeal.thumbnailData == nil {
+            mergedMeal.thumbnailData = thumbnailData
+        }
+
+        if mergedMeal.thumbnailUrl == nil {
+            mergedMeal.thumbnailUrl = thumbnailUrl
+        }
+
+        if mergedMeal.chatHistory.isEmpty {
+            mergedMeal.chatHistory = chatHistory
+        }
+
+        return mergedMeal
     }
 
     func toDBMealInsert(userId: UUID) -> DBMealInsert {
@@ -1051,6 +1123,20 @@ extension Meal {
             date: DatabaseDateCoding.string(from: createdAt),
             createdAt: createdAt,
             updatedAt: nil  // Server will set this via trigger
+        )
+    }
+
+    func toDBMealUpdate() -> DBMealUpdate {
+        DBMealUpdate(
+            title: title,
+            summary: summary,
+            calories: totals.calories,
+            proteinGrams: totals.proteinGrams,
+            carbGrams: totals.carbGrams,
+            fatGrams: totals.fatGrams,
+            detectedItems: detectedItems,
+            thumbnailUrl: thumbnailUrl,
+            date: DatabaseDateCoding.string(from: createdAt)
         )
     }
 }
