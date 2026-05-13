@@ -18,10 +18,10 @@ private enum ProfileField: Hashable {
 struct ProfileView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @ObservedObject private var authManager = AuthManager.shared
+    @ObservedObject private var notificationService = NotificationService.shared
     @State private var showSignOutAlert = false
     @State private var showDeleteAccountAlert = false
     @State private var isDeletingAccount = false
-    @State private var notificationsEnabled = true
     @State private var caloriesInput = ""
     @State private var proteinInput = ""
     @State private var carbsInput = ""
@@ -817,8 +817,22 @@ struct ProfileView: View {
                 settingsToggleRow(
                     icon: "bell.fill",
                     iconColor: Color(red: 0.95, green: 0.35, blue: 0.45),
-                    title: "Notifications",
-                    isOn: $notificationsEnabled
+                    title: "Meal Reminders",
+                    isOn: Binding(
+                        get: { notificationService.remindersEnabled },
+                        set: { newValue in
+                            Task {
+                                if newValue {
+                                    let authorized = await notificationService.requestAuthorization()
+                                    if authorized {
+                                        notificationService.remindersEnabled = true
+                                    }
+                                } else {
+                                    notificationService.remindersEnabled = false
+                                }
+                            }
+                        }
+                    )
                 )
 
                 settingsNavigationRow(

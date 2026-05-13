@@ -277,6 +277,16 @@ ZStack(alignment: .topLeading) {
                         initialChatHistory: initialChatHistory,
                         userId: userId
                     )
+                    // Remember this meal for future lookups
+                    let mealTitle = response.analysis.mealTitle ?? response.analysis.items.map(\.name).joined(separator: ", ")
+                    MealMemoryService.shared.remember(
+                        title: mealTitle,
+                        calories: response.analysis.totals.calories,
+                        proteinGrams: response.analysis.totals.proteinGrams,
+                        carbGrams: response.analysis.totals.carbGrams,
+                        fatGrams: response.analysis.totals.fatGrams
+                    )
+
                     // PostHog: Track successful photo meal analysis
                     PostHogSDK.shared.capture("meal_photo_analyzed", properties: [
                         "calories": response.analysis.totals.calories,

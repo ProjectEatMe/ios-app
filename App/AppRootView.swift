@@ -26,6 +26,8 @@ struct AppRootView: View {
     @State private var showTextMealEntry = false
     @State private var showAudioMealEntry = false
     @State private var showWeightEntry = false
+    @State private var showBarcodeScanner = false
+    @State private var showManualMealEntry = false
     @State private var isLoadingInitialData = false
 
     private let uploader = SupabaseMealService()
@@ -67,6 +69,16 @@ struct AppRootView: View {
                         PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "text"])
                         showActionMenu = false
                         showTextMealEntry = true
+                    },
+                    onBarcodeTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "barcode"])
+                        showActionMenu = false
+                        showBarcodeScanner = true
+                    },
+                    onManualTapped: {
+                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "manual"])
+                        showActionMenu = false
+                        showManualMealEntry = true
                     },
                     onScaleTapped: {
                         PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "weight"])
@@ -118,6 +130,18 @@ struct AppRootView: View {
         .sheet(isPresented: $showAudioMealEntry) {
             AudioMealEntryView(analyzer: uploader) {
                 // onDismiss callback - nothing extra needed
+            }
+            .environmentObject(nutritionStore)
+            .environmentObject(authManager)
+        }
+        .sheet(isPresented: $showBarcodeScanner) {
+            BarcodeScannerView()
+                .environmentObject(nutritionStore)
+                .environmentObject(authManager)
+        }
+        .sheet(isPresented: $showManualMealEntry) {
+            ManualMealEntryView {
+                // onDismiss callback
             }
             .environmentObject(nutritionStore)
             .environmentObject(authManager)

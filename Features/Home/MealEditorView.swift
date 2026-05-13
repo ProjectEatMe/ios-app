@@ -428,6 +428,16 @@ struct MealEditorView: View {
             "calories": updatedMeal.totals.calories,
             "has_ai_chat": !chatHistory.isEmpty,
         ])
+
+        // Remember corrected meal for future use
+        MealMemoryService.shared.remember(
+            title: updatedMeal.title,
+            calories: updatedMeal.totals.calories,
+            proteinGrams: updatedMeal.totals.proteinGrams,
+            carbGrams: updatedMeal.totals.carbGrams,
+            fatGrams: updatedMeal.totals.fatGrams
+        )
+
         onSave(updatedMeal)
         dismiss()
     }
