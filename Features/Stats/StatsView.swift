@@ -217,7 +217,7 @@ struct StatsView: View {
                 headerSection(title: "This Week", subtitle: weekRangeText, showRightArrow: true)
                 weeklyChartCard
                 weightGraphSection(period: .week)
-                dailyBreakdownSection(stats: weeklyStats.reversed())
+                dailyBreakdownSection(stats: weeklyStats)
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
@@ -739,17 +739,55 @@ struct StatsView: View {
     // MARK: - Daily Breakdown
 
     private func dailyBreakdownSection(stats: [DayStats]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let visibleStats = stats
+            .filter { calendar.startOfDay(for: $0.date) <= today }
+            .sorted { $0.date > $1.date }
+        let todayStats = visibleStats.first { calendar.isDateInToday($0.date) }
+        let earlierStats = visibleStats.filter { !calendar.isDateInToday($0.date) }
+
+        return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary)
 
-            VStack(spacing: 12) {
-                ForEach(stats) { day in
-                    NavigationLink(value: day) {
-                        dayCard(day)
+            if let todayStats {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Today")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    NavigationLink(value: todayStats) {
+                        dayCard(todayStats)
                     }
                     .buttonStyle(.plain)
+                }
+            }
+
+            if !earlierStats.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Earlier This Week")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    VStack(spacing: 12) {
+                        ForEach(earlierStats) { day in
+                            NavigationLink(value: day) {
+                                dayCard(day)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else if todayStats == nil {
+                VStack(spacing: 12) {
+                    ForEach(visibleStats) { day in
+                        NavigationLink(value: day) {
+                            dayCard(day)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }

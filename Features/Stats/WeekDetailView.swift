@@ -171,7 +171,11 @@ struct WeekDetailView: View {
     // MARK: - Daily Breakdown Section
 
     private var dailyBreakdownSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let stats = visibleDailyStats
+        let todayStats = stats.first { Calendar.current.isDateInToday($0.date) }
+        let earlierStats = stats.filter { !Calendar.current.isDateInToday($0.date) }
+
+        return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary)
@@ -179,16 +183,59 @@ struct WeekDetailView: View {
             if isLoading {
                 loadingCard
             } else {
-                VStack(spacing: 12) {
-                    ForEach(dailyStats.reversed()) { day in
-                        NavigationLink(value: day) {
-                            dayCard(day)
+                if let todayStats {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Today")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+
+                        NavigationLink(value: todayStats) {
+                            dayCard(todayStats)
                         }
                         .buttonStyle(.plain)
                     }
                 }
+
+                if !earlierStats.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(weekStats.isCurrentWeek ? "Earlier This Week" : "Days")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+
+                        VStack(spacing: 12) {
+                            ForEach(earlierStats) { day in
+                                NavigationLink(value: day) {
+                                    dayCard(day)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                } else if todayStats == nil {
+                    VStack(spacing: 12) {
+                        ForEach(stats) { day in
+                            NavigationLink(value: day) {
+                                dayCard(day)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private var visibleDailyStats: [DayStats] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        if weekStats.isCurrentWeek {
+            return dailyStats
+                .filter { calendar.startOfDay(for: $0.date) <= today }
+                .sorted { $0.date > $1.date }
+        }
+
+        return dailyStats.sorted { $0.date > $1.date }
     }
 
     private var loadingCard: some View {

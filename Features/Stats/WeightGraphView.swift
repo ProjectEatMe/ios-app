@@ -11,9 +11,13 @@ struct WeightGraphView: View {
     }
 
     private let accentColor = Color(red: 0.55, green: 0.35, blue: 0.85)
+    private let lineColor = Color(red: 0.38, green: 0.58, blue: 0.92)
+    private let chartHeight: CGFloat = 156
+    private let horizontalInset: CGFloat = 10
+    private let verticalInset: CGFloat = 12
 
     var body: some View {
-        if weightEntries.isEmpty {
+        if loggedPoints.isEmpty {
             emptyState
         } else {
             chartCard
@@ -44,85 +48,188 @@ struct WeightGraphView: View {
     // MARK: - Chart Card
 
     private var chartCard: some View {
-        VStack(spacing: 20) {
-            // Header
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Weight")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-
-                    if let latestWeight = sortedEntries.last?.weight {
-                        Text("\(latestWeight)")
-                            .font(.system(size: 32, weight: .bold, design: .rounded))
-                            .foregroundStyle(.primary)
-                        + Text(" lbs")
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer()
-
-                if goalWeight > 0, let latestWeight = sortedEntries.last?.weight {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text("Goal")
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                            .foregroundStyle(.tertiary)
-
-                        let diff = latestWeight - goalWeight
-                        HStack(spacing: 4) {
-                            Image(systemName: diff == 0 ? "checkmark.circle.fill" : (diff > 0 ? "arrow.down" : "arrow.up"))
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(diff == 0 ? accentColor : .secondary)
-
-                            Text(diff == 0 ? "At goal" : "\(abs(diff)) lbs")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-
-            // Bar Chart
-            barChart
+        VStack(spacing: 18) {
+            header
+            lineChart
+            xAxis
         }
         .padding(20)
         .background(cardBackground)
     }
 
-    // MARK: - Bar Chart
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Weight Trend")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
 
-    private var barChart: some View {
-        HStack(alignment: .bottom, spacing: period == .week ? 8 : 4) {
-            ForEach(dailyData, id: \.date) { day in
-                let isToday = Calendar.current.isDateInToday(day.date)
-                let hasData = day.weight != nil
+                if let latestWeight = latestPoint?.weight {
+                    Text("\(latestWeight) lbs")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                }
+            }
 
-                VStack(spacing: 8) {
-                    // Bar
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(barColor(hasData: hasData, isToday: isToday))
-                        .frame(height: barHeight(for: day.weight))
-                        .frame(maxWidth: .infinity)
+            Spacer()
 
-                    // Day label
-                    if period == .week {
-                        VStack(spacing: 4) {
-                            Text(dayLetter(for: day.date))
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(isToday ? .primary : .tertiary)
+            VStack(alignment: .trailing, spacing: 6) {
+                if let deltaText {
+                    HStack(spacing: 5) {
+                        Image(systemName: deltaIcon)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(deltaColor)
 
+                        Text(deltaText)
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Text("\(loggedPoints.count) \(loggedPoints.count == 1 ? "log" : "logs")")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private var lineChart: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let points = loggedPoints.map { chartPoint(for: $0, in: size) }
+
+            ZStack(alignment: .topLeading) {
+                gridLines(in: size)
+                goalLine(in: size)
+
+                if points.count > 1 {
+                    Path { path in
+                        guard let firstPoint = points.first else { return }
+                        path.move(to: firstPoint)
+
+                        for point in points.dropFirst() {
+                            path.addLine(to: point)
+                        }
+                    }
+                    .stroke(
+                        LinearGradient(
+                            colors: [lineColor, accentColor],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+                    )
+                }
+
+                ForEach(loggedPoints) { point in
+                    let location = chartPoint(for: point, in: size)
+                    let isLatest = point.id == latestPoint?.id
+
+                    Circle()
+                        .fill(isLatest ? accentColor : lineColor)
+                        .frame(width: isLatest ? 12 : 9, height: isLatest ? 12 : 9)
+                        .overlay(
                             Circle()
-                                .fill(isToday ? accentColor : .clear)
-                                .frame(width: 4, height: 4)
+                                .stroke(Color(uiColor: .secondarySystemGroupedBackground), lineWidth: 3)
+                        )
+                        .position(location)
+
+                    if isLatest {
+                        Text("\(point.weight)")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule()
+                                    .fill(accentColor)
+                            )
+                            .position(
+                                x: min(max(location.x, 22), size.width - 22),
+                                y: max(location.y - 22, 12)
+                            )
+                    }
+                }
+            }
+        }
+        .frame(height: chartHeight)
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private func goalLine(in size: CGSize) -> some View {
+        if goalWeight > 0 {
+            let y = yPosition(for: Double(goalWeight), in: size)
+
+            Path { path in
+                path.move(to: CGPoint(x: horizontalInset, y: y))
+                path.addLine(to: CGPoint(x: max(size.width - horizontalInset, horizontalInset), y: y))
+            }
+            .stroke(
+                Color(uiColor: .tertiaryLabel),
+                style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [4, 5])
+            )
+
+            Text("Goal")
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(
+                    Capsule()
+                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                )
+                .position(x: max(size.width - 22, 22), y: max(y - 12, 10))
+        }
+    }
+
+    private func gridLines(in size: CGSize) -> some View {
+        Path { path in
+            for index in 0...3 {
+                let ratio = CGFloat(index) / 3
+                let y = verticalInset + ratio * max(size.height - (verticalInset * 2), 1)
+                path.move(to: CGPoint(x: horizontalInset, y: y))
+                path.addLine(to: CGPoint(x: max(size.width - horizontalInset, horizontalInset), y: y))
+            }
+        }
+        .stroke(
+            Color(uiColor: .separator).opacity(0.35),
+            style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 6])
+        )
+    }
+
+    private var xAxis: some View {
+        Group {
+            if period == .week {
+                HStack(spacing: 0) {
+                    ForEach(dailyData) { day in
+                        VStack(spacing: 2) {
+                            Text(dayLetter(for: day.date))
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Calendar.current.isDateInToday(day.date) ? .primary : .tertiary)
+
+                            Text(dayNumber(for: day.date))
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            } else {
+                HStack {
+                    ForEach(monthAxisDates, id: \.self) { date in
+                        Text(shortDate(for: date))
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundStyle(Calendar.current.isDateInToday(date) ? .primary : .tertiary)
+
+                        if date != monthAxisDates.last {
+                            Spacer()
                         }
                     }
                 }
             }
         }
-        .frame(height: period == .week ? 140 : 100)
-        .padding(.top, 8)
+        .padding(.horizontal, 2)
     }
 
     // MARK: - Data Processing
@@ -133,86 +240,153 @@ struct WeightGraphView: View {
         var id: Date { date }
     }
 
-    private struct DataPoint {
+    private struct DataPoint: Identifiable {
         let date: Date
         let weight: Int
+
+        var id: String {
+            DatabaseDateCoding.string(from: date)
+        }
     }
 
-    private var sortedEntries: [DataPoint] {
+    private var dayCount: Int {
+        period == .week ? 7 : 30
+    }
+
+    private var startDate: Date {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-
-        let daysBack = period == .week ? 7 : 30
-        guard let startDate = calendar.date(byAdding: .day, value: -(daysBack - 1), to: today) else {
-            return []
-        }
-
-        return weightEntries
-            .filter { $0.date >= startDate && $0.date <= today }
-            .sorted { $0.date < $1.date }
-            .map { DataPoint(date: $0.date, weight: $0.weightLbs) }
+        return calendar.date(byAdding: .day, value: -(dayCount - 1), to: today) ?? today
     }
 
     private var dailyData: [DayData] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let daysBack = period == .week ? 7 : 30
+        var entryByDay: [Date: WeightEntry] = [:]
 
-        // Create a dictionary of weights by day
-        var weightByDay: [Date: Int] = [:]
         for entry in weightEntries {
             let day = calendar.startOfDay(for: entry.date)
-            weightByDay[day] = entry.weightLbs
+            if let existingEntry = entryByDay[day], existingEntry.date > entry.date {
+                continue
+            }
+            entryByDay[day] = entry
         }
 
-        // Generate array for each day
-        return (0..<daysBack).reversed().map { daysAgo in
-            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
+        return (0..<dayCount).reversed().map { daysAgo in
+            let date = calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today
             let dayStart = calendar.startOfDay(for: date)
-            return DayData(date: dayStart, weight: weightByDay[dayStart])
+            return DayData(date: dayStart, weight: entryByDay[dayStart]?.weightLbs)
         }
     }
 
-    private var weightRange: (min: Int, max: Int) {
-        var weights = sortedEntries.map(\.weight)
-        if goalWeight > 0 {
-            weights.append(goalWeight)
+    private var loggedPoints: [DataPoint] {
+        dailyData.compactMap { day in
+            guard let weight = day.weight else { return nil }
+            return DataPoint(date: day.date, weight: weight)
+        }
+    }
+
+    private var latestPoint: DataPoint? {
+        loggedPoints.last
+    }
+
+    private var deltaText: String? {
+        guard let first = loggedPoints.first,
+              let latest = latestPoint,
+              first.id != latest.id else {
+            return nil
         }
 
-        guard !weights.isEmpty else { return (150, 200) }
+        let delta = latest.weight - first.weight
+        if delta == 0 {
+            return "No change"
+        }
+        return "\(abs(delta)) lbs"
+    }
 
-        let minWeight = weights.min() ?? 150
-        let maxWeight = weights.max() ?? 200
+    private var deltaIcon: String {
+        guard let first = loggedPoints.first,
+              let latest = latestPoint else {
+            return "minus"
+        }
 
-        // Add padding to the range (at least 10 lbs range)
-        let range = max(maxWeight - minWeight, 10)
-        let padding = max(5, range / 4)
+        if latest.weight == first.weight { return "minus" }
+        return latest.weight < first.weight ? "arrow.down" : "arrow.up"
+    }
+
+    private var deltaColor: Color {
+        guard let first = loggedPoints.first,
+              let latest = latestPoint else {
+            return .secondary
+        }
+
+        if latest.weight == first.weight { return .secondary }
+        return latest.weight < first.weight ? Color(red: 0.35, green: 0.78, blue: 0.48) : Color(red: 0.95, green: 0.45, blue: 0.35)
+    }
+
+    private var monthAxisDates: [Date] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let offsets = [0, 7, 14, 21, 29]
+
+        return offsets.compactMap { offset in
+            calendar.date(byAdding: .day, value: offset, to: startDate)
+        }
+        .filter { $0 <= today }
+    }
+
+    private var weightRange: (min: Double, max: Double) {
+        var weights = loggedPoints.map { Double($0.weight) }
+        if goalWeight > 0 {
+            weights.append(Double(goalWeight))
+        }
+
+        guard let minWeight = weights.min(), let maxWeight = weights.max() else {
+            return (150, 200)
+        }
+
+        let spread = max(maxWeight - minWeight, 4)
+        let padding = max(spread * 0.25, 2)
         return (minWeight - padding, maxWeight + padding)
     }
 
-    private func barHeight(for weight: Int?) -> CGFloat {
-        guard let weight = weight else { return 4 }
-
-        let range = weightRange
-        let normalizedRange = CGFloat(max(range.max - range.min, 1))
-        let normalizedWeight = CGFloat(weight - range.min)
-        let ratio = normalizedWeight / normalizedRange
-        return max(ratio * 100, 10)
+    private func chartPoint(for point: DataPoint, in size: CGSize) -> CGPoint {
+        CGPoint(
+            x: xPosition(for: point.date, in: size),
+            y: yPosition(for: Double(point.weight), in: size)
+        )
     }
 
-    private func barColor(hasData: Bool, isToday: Bool) -> Color {
-        if !hasData {
-            return Color(uiColor: .systemGray5)
-        } else if isToday {
-            return accentColor
-        } else {
-            return accentColor.opacity(0.6)
-        }
+    private func xPosition(for date: Date, in size: CGSize) -> CGFloat {
+        let calendar = Calendar.current
+        let normalizedDate = calendar.startOfDay(for: date)
+        let dayOffset = calendar.dateComponents([.day], from: startDate, to: normalizedDate).day ?? 0
+        let ratio = CGFloat(max(min(dayOffset, dayCount - 1), 0)) / CGFloat(max(dayCount - 1, 1))
+        return horizontalInset + ratio * max(size.width - (horizontalInset * 2), 1)
+    }
+
+    private func yPosition(for weight: Double, in size: CGSize) -> CGFloat {
+        let range = weightRange
+        let normalizedRange = max(range.max - range.min, 1)
+        let ratio = CGFloat((weight - range.min) / normalizedRange)
+        return verticalInset + (1 - ratio) * max(size.height - (verticalInset * 2), 1)
     }
 
     private func dayLetter(for date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "EEEEE"
+        return formatter.string(from: date)
+    }
+
+    private func dayNumber(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "d"
+        return formatter.string(from: date)
+    }
+
+    private func shortDate(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
         return formatter.string(from: date)
     }
 
