@@ -11,8 +11,16 @@ struct AddMealMenuOverlay: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private let itemSpacing: CGFloat = 56
-    private let actions: [(label: String, icon: String, color: Color, action: () -> Void)]
+    private let itemSpacing: CGFloat = 62  // 52pt item height + 10pt gap
+    private var actions: [(label: String, icon: String, color: Color, action: () -> Void)] {
+        [
+            ("Camera", "camera.fill", Color(red: 0.35, green: 0.78, blue: 0.48), onCameraTapped),
+            ("Voice", "mic.fill", Color(red: 0.95, green: 0.62, blue: 0.22), onMicrophoneTapped),
+            ("Note", "square.and.pencil", Color(red: 0.35, green: 0.55, blue: 0.95), onNoteTapped),
+            ("Manual", "number", Color(red: 0.65, green: 0.55, blue: 0.85), onManualTapped),
+            ("Weight", "scalemass.fill", Color(red: 0.55, green: 0.35, blue: 0.85), onScaleTapped)
+        ]
+    }
 
     init(
         isExpanded: Binding<Bool>,
@@ -30,58 +38,58 @@ struct AddMealMenuOverlay: View {
         self.onNoteTapped = onNoteTapped
         self.onManualTapped = onManualTapped
         self.onScaleTapped = onScaleTapped
-        self.actions = [
-            ("Camera", "camera.fill", Color(red: 0.35, green: 0.78, blue: 0.48), onCameraTapped),
-            ("Voice", "mic.fill", Color(red: 0.95, green: 0.62, blue: 0.22), onMicrophoneTapped),
-            ("Note", "square.and.pencil", Color(red: 0.35, green: 0.55, blue: 0.95), onNoteTapped),
-            ("Manual", "number", Color(red: 0.65, green: 0.55, blue: 0.85), onManualTapped),
-            ("Weight", "scalemass.fill", Color(red: 0.55, green: 0.35, blue: 0.85), onScaleTapped)
-        ]
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                // Tap or drag to dismiss overlay (invisible)
-                Color.clear
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .allowsHitTesting(isExpanded)
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { _ in
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                                    isExpanded = false
-                                }
+        ZStack(alignment: .bottomTrailing) {
+            // Tap or drag to dismiss overlay (invisible)
+            Color.clear
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .allowsHitTesting(isExpanded)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                isExpanded = false
                             }
-                    )
-
-                // Menu items positioned from bottom right
-                VStack(spacing: 12) {
-                    ForEach(Array(actions.reversed().enumerated()), id: \.offset) { index, action in
-                        menuItemButton(
-                            label: action.label,
-                            icon: action.icon,
-                            color: action.color,
-                            action: action.action
-                        )
-                        .scaleEffect(isExpanded ? 1 : 0.5, anchor: .bottom)
-                        .opacity(isExpanded ? 1 : 0)
-                        .allowsHitTesting(isExpanded)
-                        .animation(
-                            .spring(response: 0.35, dampingFraction: 0.75)
-                                .delay(isExpanded ? Double(actions.count - 1 - index) * 0.04 : 0),
-                            value: isExpanded
-                        )
-                    }
-                }
-                .position(
-                    x: geometry.size.width - geometry.safeAreaInsets.trailing - 50,
-                    y: geometry.size.height - geometry.safeAreaInsets.bottom - 230
+                        }
                 )
+
+            // Menu items using offset-based positioning
+            ZStack(alignment: .bottomTrailing) {
+                ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
+                    menuItemButton(
+                        label: action.label,
+                        icon: action.icon,
+                        color: action.color,
+                        action: action.action
+                    )
+                    .offset(y: verticalOffset(for: index))
+                    .scaleEffect(isExpanded ? 1 : 0, anchor: .bottom)
+                    .opacity(isExpanded ? 1 : 0)
+                    .allowsHitTesting(isExpanded)
+                    .zIndex(Double(actions.count - index))
+                    .animation(
+                        .spring(response: isExpanded ? 0.25 : 0.23, dampingFraction: 0.75)
+                            .delay(isExpanded ? Double(index) * 0.03 : Double(actions.count - 1 - index) * 0.02),
+                        value: isExpanded
+                    )
+                }
             }
+            .frame(width: 52, height: 52, alignment: .bottomTrailing)
+            .padding(.trailing, 24)
+            // Align with the + button in tab bar
+            .padding(.bottom, max(bottomInset, 16) + 6)
         }
         .ignoresSafeArea()
+    }
+
+    private func verticalOffset(for index: Int) -> CGFloat {
+        if isExpanded {
+            return -itemSpacing * CGFloat(index + 1)
+        }
+        return 0
     }
 
     private func menuItemButton(
