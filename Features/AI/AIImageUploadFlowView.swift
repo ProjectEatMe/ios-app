@@ -226,7 +226,7 @@ ZStack(alignment: .topLeading) {
     }
 
     private func beginBackgroundUpload() {
-        guard let imageData = capturedPhoto.image.jpegData(compressionQuality: 0.85) else {
+        guard let imageData = MealPhotoUploadPreparer.jpegData(for: capturedPhoto.image) else {
             return
         }
 
@@ -350,5 +350,67 @@ ZStack(alignment: .topLeading) {
             \(response.responseText ?? "<none>")
             """
         )
+    }
+}
+
+enum MealPhotoUploadPreparer {
+    static let maxUploadByteCount = 1_250_000
+
+    private static let maxPixelDimensions: [CGFloat] = [1_280, 1_024, 896]
+    private static let compressionQualities: [CGFloat] = [0.76, 0.68, 0.6, 0.52]
+
+    static func jpegData(for image: UIImage) -> Data? {
+        var smallestData: Data?
+
+        for maxPixelDimension in maxPixelDimensions {
+            let uploadImage = image.resizedToFit(maxPixelDimension: maxPixelDimension)
+
+            for compressionQuality in compressionQualities {
+                guard let data = uploadImage.jpegData(compressionQuality: compressionQuality) else {
+                    continue
+                }
+
+                if data.count <= maxUploadByteCount {
+                    return data
+                }
+
+                if smallestData.map({ data.count < $0.count }) ?? true {
+                    smallestData = data
+                }
+            }
+        }
+
+        return smallestData
+    }
+}
+
+private extension UIImage {
+    func resizedToFit(maxPixelDimension: CGFloat) -> UIImage {
+        let sizeInPixels = pixelSize
+        let longestSide = max(sizeInPixels.width, sizeInPixels.height)
+
+        guard longestSide > maxPixelDimension, longestSide > 0 else {
+            return self
+        }
+
+        let scaleFactor = maxPixelDimension / longestSide
+        let targetSize = CGSize(
+            width: max(1, (sizeInPixels.width * scaleFactor).rounded()),
+            height: max(1, (sizeInPixels.height * scaleFactor).rounded())
+        )
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+
+        return UIGraphicsImageRenderer(size: targetSize, format: format).image { context in
+            let rect = CGRect(origin: .zero, size: targetSize)
+            UIColor.white.setFill()
+            context.fill(rect)
+            draw(in: rect)
+        }
+    }
+
+    private var pixelSize: CGSize {
+        return CGSize(width: size.width * scale, height: size.height * scale)
     }
 }
