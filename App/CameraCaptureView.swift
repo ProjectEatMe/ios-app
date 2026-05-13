@@ -4,10 +4,17 @@ import UIKit
 
 struct CameraCaptureView: UIViewControllerRepresentable {
     let onComplete: (UIImage?) -> Void
+    let onBarcodeTapped: (() -> Void)?
+
+    init(onComplete: @escaping (UIImage?) -> Void, onBarcodeTapped: (() -> Void)? = nil) {
+        self.onComplete = onComplete
+        self.onBarcodeTapped = onBarcodeTapped
+    }
 
     func makeUIViewController(context: Context) -> CameraCaptureViewController {
         let viewController = CameraCaptureViewController()
         viewController.onComplete = onComplete
+        viewController.onBarcodeTapped = onBarcodeTapped
         return viewController
     }
 
@@ -55,6 +62,7 @@ struct PhotoLibraryCaptureView: UIViewControllerRepresentable {
 
 final class CameraCaptureViewController: UIViewController, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
     var onComplete: ((UIImage?) -> Void)?
+    var onBarcodeTapped: (() -> Void)?
 
     private let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
@@ -64,6 +72,7 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
     private let messageLabel = UILabel()
     private let closeButton = UIButton(type: .system)
     private let photoLibraryButton = UIButton(type: .system)
+    private let barcodeButton = UIButton(type: .system)
     private let shutterButton = UIButton(type: .system)
 
     private var activePhotoCaptureProcessor: PhotoCaptureProcessor?
@@ -113,6 +122,16 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
         photoLibraryButton.isHidden = !UIImagePickerController.isSourceTypeAvailable(.photoLibrary)
         view.addSubview(photoLibraryButton)
 
+        barcodeButton.translatesAutoresizingMaskIntoConstraints = false
+        barcodeButton.setImage(UIImage(systemName: "barcode.viewfinder"), for: .normal)
+        barcodeButton.tintColor = .white
+        barcodeButton.backgroundColor = UIColor.black.withAlphaComponent(0.28)
+        barcodeButton.layer.cornerRadius = 28
+        barcodeButton.addTarget(self, action: #selector(barcodeTapped), for: .touchUpInside)
+        barcodeButton.accessibilityLabel = "Scan barcode"
+        barcodeButton.isHidden = onBarcodeTapped == nil
+        view.addSubview(barcodeButton)
+
         shutterButton.translatesAutoresizingMaskIntoConstraints = false
         shutterButton.backgroundColor = .white
         shutterButton.layer.cornerRadius = 34
@@ -145,6 +164,11 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
             photoLibraryButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -30),
             photoLibraryButton.widthAnchor.constraint(equalToConstant: 56),
             photoLibraryButton.heightAnchor.constraint(equalToConstant: 56),
+
+            barcodeButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
+            barcodeButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -30),
+            barcodeButton.widthAnchor.constraint(equalToConstant: 56),
+            barcodeButton.heightAnchor.constraint(equalToConstant: 56),
 
             shutterButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             shutterButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
@@ -308,6 +332,11 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
         picker.allowsEditing = false
         picker.mediaTypes = ["public.image"]
         present(picker, animated: true)
+    }
+
+    @objc
+    private func barcodeTapped() {
+        onBarcodeTapped?()
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
