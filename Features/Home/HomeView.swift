@@ -39,13 +39,18 @@ struct HomeView: View {
             .padding(.top, 20)
             .padding(.bottom, 120)
         }
-        .background(HomeDashboardStyle.Palette.screenBackground(for: colorScheme))
+        .background(homeDashboardBackground)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $selectedMeal) { meal in
             MealEditorView(meal: meal, onSave: { updatedMeal in
                 nutritionStore.updateMeal(updatedMeal, userId: authManager.currentUserId)
             }, mealEditor: mealEditor)
         }
+    }
+
+    private var homeDashboardBackground: some View {
+        HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
+            .ignoresSafeArea()
     }
 
     // MARK: - Header
@@ -55,11 +60,11 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(greeting)
                     .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.72))
 
                 Text("Today")
                     .font(.system(size: 42, weight: .black, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -73,16 +78,16 @@ struct HomeView: View {
                 Text(formattedDate)
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
             }
-            .foregroundStyle(HomeDashboardStyle.Palette.graphite)
+            .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(
                 Capsule(style: .continuous)
-                    .fill(HomeDashboardStyle.Palette.primary.opacity(0.22))
+                    .fill(.white.opacity(colorScheme == .dark ? 0.18 : 0.22))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .stroke(HomeDashboardStyle.Palette.primary.opacity(0.38), lineWidth: 1)
+                    .stroke(.white.opacity(colorScheme == .dark ? 0.18 : 0.34), lineWidth: 1)
             )
             .padding(.top, 4)
         }
@@ -92,10 +97,6 @@ struct HomeView: View {
 
     private var isCaloriesOver: Bool {
         nutritionStore.totals.calories > nutritionStore.goals.calories
-    }
-
-    private var caloriesOverAmount: Int {
-        max(0, nutritionStore.totals.calories - nutritionStore.goals.calories)
     }
 
     private var readyMealsCount: Int {
@@ -116,7 +117,12 @@ struct HomeView: View {
         }
 
         return LinearGradient(
-            colors: [HomeDashboardStyle.Palette.primary, HomeDashboardStyle.Palette.blue],
+            colors: [
+                HomeDashboardStyle.Palette.primary,
+                HomeDashboardStyle.Palette.blue,
+                HomeDashboardStyle.Palette.mint,
+                HomeDashboardStyle.Palette.orange
+            ],
             startPoint: .leading,
             endPoint: .trailing
         )
@@ -126,30 +132,7 @@ struct HomeView: View {
         if isCaloriesOver {
             return HomeDashboardStyle.Palette.red
         }
-        if nutritionStore.totals.calories == nutritionStore.goals.calories {
-            return HomeDashboardStyle.Palette.primaryDeep
-        }
-        return HomeDashboardStyle.Palette.blue
-    }
-
-    private var calorieStatusIcon: String {
-        if isCaloriesOver {
-            return "arrow.up.right.circle.fill"
-        }
-        if nutritionStore.totals.calories == nutritionStore.goals.calories {
-            return "checkmark.circle.fill"
-        }
-        return "bolt.fill"
-    }
-
-    private var calorieStatusText: String {
-        if isCaloriesOver {
-            return "+\(caloriesOverAmount) over"
-        }
-        if nutritionStore.totals.calories == nutritionStore.goals.calories {
-            return "Goal hit"
-        }
-        return "\(nutritionStore.goals.calories - nutritionStore.totals.calories) left"
+        return HomeDashboardStyle.Palette.mint
     }
 
     private var calorieProgressBar: some View {
@@ -164,78 +147,17 @@ struct HomeView: View {
                     .shadow(color: calorieStatusColor.opacity(0.18), radius: 10, x: 0, y: 5)
             }
         }
-        .frame(height: 22)
+        .frame(height: 18)
         .accessibilityLabel("Daily calorie progress")
         .accessibilityValue(calorieProgressLabel)
     }
 
-    private var mealCountPill: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(HomeDashboardStyle.Palette.primary)
-                .frame(width: 7, height: 7)
-
-            Text("\(readyMealsCount) logged")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            Capsule(style: .continuous)
-                .fill(HomeDashboardStyle.Palette.recessed(for: colorScheme))
-        )
-    }
-
-    private var calorieBreakdownStrip: some View {
-        HStack(spacing: 10) {
-            miniStat(
-                title: "Goal",
-                value: "\(nutritionStore.goals.calories)",
-                suffix: "kcal",
-                color: HomeDashboardStyle.Palette.primaryDeep
-            )
-
-            miniStat(
-                title: "Meals",
-                value: "\(readyMealsCount)",
-                suffix: readyMealsCount == 1 ? "meal" : "meals",
-                color: HomeDashboardStyle.Palette.blue
-            )
-        }
-    }
-
-    private func miniStat(title: String, value: String, suffix: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(.secondary)
-
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value)
-                    .font(.system(size: 18, weight: .black, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Text(suffix)
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
-                .fill(color.opacity(colorScheme == .dark ? 0.17 : 0.11))
-        )
-    }
-
     private var calorieHeroHeader: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
                     Circle()
-                        .fill(HomeDashboardStyle.Palette.primary)
+                        .fill(HomeDashboardStyle.Palette.orange)
                         .frame(width: 8, height: 8)
 
                     Text("Daily energy")
@@ -243,84 +165,60 @@ struct HomeView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text("\(nutritionStore.totals.calories)")
-                    .font(.system(size: 62, weight: .black, design: .rounded))
-                    .foregroundStyle(isCaloriesOver ? HomeDashboardStyle.Palette.red : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(nutritionStore.totals.calories)")
+                        .font(.system(size: 52, weight: .black, design: .rounded))
+                        .foregroundStyle(isCaloriesOver ? HomeDashboardStyle.Palette.red : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+
+                    Text("kcal")
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Spacer()
 
-            VStack(alignment: .trailing, spacing: 8) {
-                HomeDashboardStatusPill(
-                    text: calorieStatusText,
-                    systemImage: calorieStatusIcon,
-                    color: calorieStatusColor
-                )
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(calorieProgressLabel)
+                    .font(.system(size: 27, weight: .black, design: .rounded))
+                    .foregroundStyle(calorieStatusColor)
+                    .lineLimit(1)
 
-                Text("kcal eaten")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                Text("of \(nutritionStore.goals.calories)")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .foregroundStyle(.tertiary)
             }
+            .padding(.bottom, 8)
         }
     }
 
     private var calorieHeroFooter: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Text(calorieProgressLabel)
-                    .font(.system(size: 15, weight: .black, design: .rounded))
-                    .foregroundStyle(calorieStatusColor)
-
-                Spacer()
-
-                Text("of \(nutritionStore.goals.calories) kcal")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.secondary)
-            }
-
+        VStack(alignment: .leading, spacing: 12) {
             calorieProgressBar
-
-            HStack(spacing: 10) {
-                insightPill
-
-                Spacer(minLength: 0)
-
-                mealCountPill
-            }
+            insightPill
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
-    }
-
-    private var heroBubbleOverlay: some View {
-        GeometryReader { geometry in
-            Circle()
-                .fill(HomeDashboardStyle.Palette.primary.opacity(colorScheme == .dark ? 0.08 : 0.16))
-                .frame(width: 118, height: 118)
-                .position(x: geometry.size.width - 14, y: 14)
-                .allowsHitTesting(false)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.panel, style: .continuous))
     }
 
     private var heroBottomAccent: some View {
         RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(HomeDashboardStyle.Palette.primary)
-            .frame(width: 70, height: 8)
+            .fill(HomeDashboardStyle.Palette.orange)
+            .frame(width: 54, height: 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .offset(x: 22, y: 4)
             .allowsHitTesting(false)
     }
 
     private var calorieCard: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 13) {
             calorieHeroHeader
             calorieHeroFooter
-            calorieBreakdownStrip
         }
-        .padding(20)
-        .homeDashboardPanel()
-        .overlay(heroBubbleOverlay)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.energyPanel(for: colorScheme))
         .overlay(heroBottomAccent)
     }
 
@@ -329,7 +227,7 @@ struct HomeView: View {
     }
 
     private var insightPillContent: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Image(systemName: insightIcon)
                 .font(.system(size: 13, weight: .heavy))
                 .foregroundStyle(insightColor)
@@ -340,12 +238,7 @@ struct HomeView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            Capsule(style: .continuous)
-                .fill(insightColor.opacity(0.13))
-        )
+        .padding(.top, 1)
     }
 
     @ViewBuilder
@@ -430,7 +323,7 @@ struct HomeView: View {
         .padding(14)
         .homeDashboardPanel(
             cornerRadius: HomeDashboardStyle.Radius.card,
-            fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme)
+            fill: HomeDashboardStyle.Palette.tintedPanel(displayColor, for: colorScheme)
         )
     }
 
@@ -442,11 +335,11 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Today's plate")
                         .font(.system(size: 24, weight: .black, design: .rounded))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.white)
 
                     Text("Meals, scans, and logged weight")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.68))
                 }
 
                 Spacer()
@@ -454,7 +347,7 @@ struct HomeView: View {
                 HomeDashboardStatusPill(
                     text: "\(readyMealsCount)",
                     systemImage: "fork.knife",
-                    color: HomeDashboardStyle.Palette.blue
+                    color: .white
                 )
                 .accessibilityLabel("\(readyMealsCount) meals")
             }
@@ -525,7 +418,9 @@ struct HomeView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
         .padding(.vertical, 34)
-        .homeDashboardPanel()
+        .homeDashboardPanel(
+            fill: HomeDashboardStyle.Palette.tintedPanel(HomeDashboardStyle.Palette.mint, for: colorScheme)
+        )
     }
 
     // MARK: - Meal Thumbnail
@@ -610,7 +505,10 @@ struct HomeView: View {
             )
         }
         .padding(16)
-        .homeDashboardPanel(cornerRadius: HomeDashboardStyle.Radius.card)
+        .homeDashboardPanel(
+            cornerRadius: HomeDashboardStyle.Radius.card,
+            fill: HomeDashboardStyle.Palette.tintedPanel(HomeDashboardStyle.Palette.blue, for: colorScheme)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
                 .stroke(HomeDashboardStyle.Palette.primary.opacity(0.36), lineWidth: 1.5)
@@ -664,7 +562,10 @@ struct HomeView: View {
             }
         }
         .padding(16)
-        .homeDashboardPanel(cornerRadius: HomeDashboardStyle.Radius.card)
+        .homeDashboardPanel(
+            cornerRadius: HomeDashboardStyle.Radius.card,
+            fill: HomeDashboardStyle.Palette.tintedPanel(HomeDashboardStyle.Palette.red, for: colorScheme)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
                 .stroke(HomeDashboardStyle.Palette.red.opacity(0.28), lineWidth: 1.5)
@@ -714,7 +615,10 @@ struct HomeView: View {
                 }
             }
             .padding(16)
-            .homeDashboardPanel(cornerRadius: HomeDashboardStyle.Radius.card)
+            .homeDashboardPanel(
+                cornerRadius: HomeDashboardStyle.Radius.card,
+                fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme)
+            )
             .contentShape(Rectangle())
             .onTapGesture {
                 PostHogSDK.shared.capture("meal_card_tapped", properties: [
@@ -761,7 +665,7 @@ struct HomeView: View {
                 value: Int(nutritionStore.totals.proteinGrams.rounded()),
                 goal: Int(nutritionStore.goals.proteinGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
-                color: HomeDashboardStyle.Palette.orange
+                color: HomeDashboardStyle.Palette.berry
             ),
             MacroSummary(
                 name: "Carbs",
@@ -775,7 +679,7 @@ struct HomeView: View {
                 value: Int(nutritionStore.totals.fatGrams.rounded()),
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.fatGrams, goal: nutritionStore.goals.fatGrams),
-                color: HomeDashboardStyle.Palette.berry
+                color: HomeDashboardStyle.Palette.orange
             )
         ]
     }
@@ -800,7 +704,7 @@ struct HomeView: View {
                 let adjustmentText = activityAdjustment > 0 ? "+\(activityAdjustment) activity" : "\(activityAdjustment) less active"
                 return "\(adjustedRemaining) kcal remaining (\(adjustmentText))"
             } else if adjustedRemaining < 0 {
-                return "\(-adjustedRemaining) kcal over today"
+                return "\(-adjustedRemaining) kcal over"
             } else {
                 return "Daily goal reached!"
             }
@@ -808,9 +712,9 @@ struct HomeView: View {
 
         // Standard message without HealthKit
         if baseRemaining > 0 {
-            return "\(baseRemaining) kcal remaining today"
+            return "\(baseRemaining) kcal remaining"
         } else if baseRemaining < 0 {
-            return "\(-baseRemaining) kcal over today"
+            return "\(-baseRemaining) kcal over"
         } else {
             return "Daily goal reached!"
         }
@@ -833,7 +737,7 @@ struct HomeView: View {
         if nutritionStore.totals.calories > nutritionStore.goals.calories {
             return HomeDashboardStyle.Palette.red
         } else if nutritionStore.totals.calories == nutritionStore.goals.calories {
-            return HomeDashboardStyle.Palette.primaryDeep
+            return HomeDashboardStyle.Palette.mint
         } else {
             return HomeDashboardStyle.Palette.orange
         }
@@ -859,11 +763,11 @@ struct HomeView: View {
         if title.contains("breakfast") || title.contains("egg") || title.contains("toast") {
             return HomeDashboardStyle.Palette.orange
         } else if title.contains("lunch") || title.contains("sandwich") {
-            return HomeDashboardStyle.Palette.primaryDeep
+            return HomeDashboardStyle.Palette.mint
         } else if title.contains("dinner") || title.contains("steak") {
             return HomeDashboardStyle.Palette.blue
         } else if title.contains("snack") || title.contains("fruit") || title.contains("pineapple") {
-            return HomeDashboardStyle.Palette.mint
+            return HomeDashboardStyle.Palette.primary
         } else {
             return Color(red: 0.55, green: 0.60, blue: 0.70)
         }

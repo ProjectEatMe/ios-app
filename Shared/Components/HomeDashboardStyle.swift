@@ -2,43 +2,83 @@ import SwiftUI
 
 enum HomeDashboardStyle {
     enum Palette {
-        static let primary = Color(red: 0.46, green: 0.90, blue: 0.20)
-        static let primaryDeep = Color(red: 0.28, green: 0.68, blue: 0.18)
-        static let blue = Color(red: 0.08, green: 0.36, blue: 0.92)
-        static let orange = Color(red: 0.96, green: 0.58, blue: 0.18)
+        static let primary = Color(red: 0.20, green: 0.34, blue: 1.00)
+        static let primaryDeep = Color(red: 0.10, green: 0.18, blue: 0.70)
+        static let blue = Color(red: 0.44, green: 0.70, blue: 1.00)
+        static let orange = Color(red: 1.00, green: 0.55, blue: 0.18)
         static let red = Color(red: 0.90, green: 0.22, blue: 0.18)
         static let berry = Color(red: 0.80, green: 0.24, blue: 0.42)
-        static let mint = Color(red: 0.15, green: 0.72, blue: 0.58)
+        static let mint = Color(red: 0.12, green: 0.74, blue: 0.50)
         static let graphite = Color(red: 0.07, green: 0.08, blue: 0.07)
 
         static func screenBackground(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? Color(red: 0.055, green: 0.06, blue: 0.055)
-                : Color(red: 0.97, green: 0.955, blue: 0.925)
+                ? Color(red: 0.200, green: 0.122, blue: 1.000)
+                : Color(red: 0.200, green: 0.122, blue: 1.000)
+        }
+
+        static func screenGradient(for colorScheme: ColorScheme) -> LinearGradient {
+            if colorScheme == .dark {
+                return LinearGradient(
+                    colors: [
+                        Color(red: 0.200, green: 0.122, blue: 1.000),
+                        Color(red: 0.235, green: 0.365, blue: 1.000),
+                        Color(red: 0.350, green: 0.690, blue: 1.000)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.200, green: 0.122, blue: 1.000),
+                    Color(red: 0.310, green: 0.560, blue: 1.000),
+                    Color(red: 0.660, green: 0.880, blue: 1.000)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
         }
 
         static func panel(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? Color(red: 0.115, green: 0.12, blue: 0.11)
-                : Color(red: 1.0, green: 0.995, blue: 0.975)
+                ? Color.white.opacity(0.16)
+                : Color.white.opacity(0.20)
         }
 
         static func raisedPanel(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? Color(red: 0.14, green: 0.15, blue: 0.135)
-                : Color.white
+                ? Color.white.opacity(0.18)
+                : Color.white.opacity(0.24)
+        }
+
+        static func energyPanel(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark
+                ? Color.white.opacity(0.17)
+                : Color.white.opacity(0.22)
+        }
+
+        static func tintedPanel(_ color: Color, for colorScheme: ColorScheme) -> Color {
+            color.opacity(colorScheme == .dark ? 0.18 : 0.14)
         }
 
         static func recessed(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? Color.white.opacity(0.07)
-                : Color(red: 0.93, green: 0.91, blue: 0.86)
+                ? Color.white.opacity(0.18)
+                : Color.white.opacity(0.30)
         }
 
         static func softBorder(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? Color.white.opacity(0.09)
-                : Color.black.opacity(0.06)
+                ? Color.white.opacity(0.26)
+                : Color.white.opacity(0.42)
+        }
+
+        static func auraTint(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark
+                ? blue.opacity(0.18)
+                : Color.white.opacity(0.20)
         }
     }
 
@@ -51,7 +91,7 @@ enum HomeDashboardStyle {
 
     enum Shadow {
         static func panel(for colorScheme: ColorScheme) -> Color {
-            colorScheme == .dark ? .clear : .black.opacity(0.07)
+            colorScheme == .dark ? .black.opacity(0.12) : Palette.primaryDeep.opacity(0.10)
         }
     }
 }
@@ -65,14 +105,16 @@ struct HomeDashboardPanelModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(fill ?? HomeDashboardStyle.Palette.panel(for: colorScheme))
-                    .shadow(
-                        color: HomeDashboardStyle.Shadow.panel(for: colorScheme),
-                        radius: 18,
-                        x: 0,
-                        y: 10
-                    )
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(fill ?? HomeDashboardStyle.Palette.panel(for: colorScheme))
+                }
+                .shadow(
+                    color: HomeDashboardStyle.Shadow.panel(for: colorScheme),
+                    radius: 18,
+                    x: 0,
+                    y: 10
+                )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

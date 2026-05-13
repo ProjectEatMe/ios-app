@@ -37,7 +37,7 @@ struct WeightLoggedCard: View {
 
     private var statusColor: Color {
         guard let goalDelta else {
-            return HomeDashboardStyle.Palette.blue
+            return HomeDashboardStyle.Palette.primaryDeep
         }
 
         if goalDelta == 0 {
