@@ -39,9 +39,7 @@ struct AppRootView: View {
             ZStack(alignment: .bottomTrailing) {
                 MainTabView(
                     onAddTapped: {
-                        withAnimation(.spring(response: 0.30, dampingFraction: 0.88, blendDuration: 0.05)) {
-                            showActionMenu.toggle()
-                        }
+                        showActionMenu.toggle()
                     },
                     onCameraTapped: {
                         PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "camera", "source": "log_first_meal_pill"])
