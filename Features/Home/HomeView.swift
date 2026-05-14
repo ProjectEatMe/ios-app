@@ -297,11 +297,12 @@ struct HomeView: View {
 
     private func compactMacroMetric(_ macro: MacroSummary) -> some View {
         let displayColor = macro.color
+        let fillOpacity = colorScheme == .dark ? 0.24 : 0.21
 
         return VStack(alignment: .leading, spacing: 6) {
             Text(macro.name)
                 .font(.system(size: 10, weight: .heavy, design: .rounded))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(displayColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
 
@@ -324,13 +325,13 @@ struct HomeView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(.white.opacity(colorScheme == .dark ? 0.17 : 0.24))
+                        .fill(.white.opacity(colorScheme == .dark ? 0.15 : 0.22))
 
                     if macro.isTracked {
                         Capsule(style: .continuous)
                             .fill(displayColor)
                             .frame(width: max(6, geometry.size.width * macro.progress))
-                            .shadow(color: displayColor.opacity(0.42), radius: 4, x: 0, y: 2)
+                            .shadow(color: displayColor.opacity(0.36), radius: 5, x: 0, y: 2)
 
                         if macro.isOver {
                             Capsule(style: .continuous)
@@ -348,12 +349,9 @@ struct HomeView: View {
         .padding(.vertical, 9)
         .background(
             RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(displayColor.opacity(colorScheme == .dark ? 0.18 : 0.15))
+                .fill(displayColor.opacity(fillOpacity))
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .stroke(displayColor.opacity(0.28), lineWidth: 1)
-        )
+        .shadow(color: displayColor.opacity(colorScheme == .dark ? 0.16 : 0.12), radius: 10, x: 0, y: 5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(macroAccessibilityLabel(for: macro))
     }
@@ -693,28 +691,28 @@ struct HomeView: View {
                 value: Int(nutritionStore.totals.proteinGrams.rounded()),
                 goal: Int(nutritionStore.goals.proteinGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
-                color: HomeDashboardStyle.Palette.berry
+                color: Color(red: 1.00, green: 0.10, blue: 0.36)
             ),
             MacroSummary(
                 name: "Carbs",
                 value: Int(nutritionStore.totals.carbGrams.rounded()),
                 goal: Int(nutritionStore.goals.carbGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.carbGrams, goal: nutritionStore.goals.carbGrams),
-                color: HomeDashboardStyle.Palette.blue
+                color: Color(red: 0.00, green: 0.78, blue: 1.00)
             ),
             MacroSummary(
                 name: "Fat",
                 value: Int(nutritionStore.totals.fatGrams.rounded()),
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.fatGrams, goal: nutritionStore.goals.fatGrams),
-                color: HomeDashboardStyle.Palette.orange
+                color: Color(red: 1.00, green: 0.74, blue: 0.10)
             ),
             MacroSummary(
                 name: "Fiber",
                 value: nil,
                 goal: nil,
                 progress: 0,
-                color: HomeDashboardStyle.Palette.mint
+                color: Color(red: 0.00, green: 0.88, blue: 0.36)
             )
         ]
     }
