@@ -294,8 +294,6 @@ struct DBWeightEntryInsert: Codable {
     init(userId: UUID, weightLbs: Int, date: Date) {
         self.userId = userId
         self.weightLbs = weightLbs
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        self.date = formatter.string(from: date)
+        self.date = DatabaseDateCoding.string(from: date)
     }
 }

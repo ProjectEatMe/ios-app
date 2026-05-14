@@ -62,15 +62,8 @@ struct MealEditorView: View {
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
+                    HomeDashboardCloseButton {
                         dismiss()
-                    } label: {
-                        Text("Cancel")
-                            .font(.system(size: 16, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                 }
 
@@ -81,9 +74,6 @@ struct MealEditorView: View {
                         Text("Save")
                             .font(.system(size: 16, weight: .black, design: .rounded))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.mint))
                     }
                 }
 

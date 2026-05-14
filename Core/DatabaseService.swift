@@ -6,6 +6,15 @@ actor DatabaseService {
 
     private init() {}
 
+    func currentSessionUserId() async -> UUID? {
+        do {
+            let session = try await supabase.auth.session
+            return session.user.id
+        } catch {
+            return nil
+        }
+    }
+
     // MARK: - Profile
 
     func fetchProfile(userId: UUID) async throws -> DBProfile? {

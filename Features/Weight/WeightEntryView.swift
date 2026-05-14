@@ -36,15 +36,9 @@ struct WeightEntryView: View {
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
+                    HomeDashboardCloseButton {
                         dismiss()
                         onDismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                 }
             }
@@ -204,13 +198,15 @@ struct WeightEntryView: View {
             "lbs_from_goal": goalDiff,
         ])
 
+        let userId = authManager.currentUserId
+
         // Dismiss immediately
         dismiss()
         onDismiss()
 
         // Log weight in background
         Task {
-            await nutritionStore.logWeight(weight, userId: authManager.currentUserId)
+            await nutritionStore.logWeight(weight, userId: userId)
         }
     }
 }
