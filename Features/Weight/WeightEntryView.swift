@@ -12,7 +12,7 @@ struct WeightEntryView: View {
     @State private var weightInput = ""
     @FocusState private var isTextFieldFocused: Bool
 
-    private let accentColor = HomeDashboardStyle.Palette.mint
+    private let accentColor = HomeDashboardStyle.Palette.excess
 
     var body: some View {
         NavigationStack {
@@ -120,9 +120,9 @@ struct WeightEntryView: View {
             if nutritionStore.goalWeightLbs > 0, let currentWeight = Int(weightInput), currentWeight > 0 {
                 let diff = currentWeight - nutritionStore.goalWeightLbs
                 HStack(spacing: 6) {
-                    Image(systemName: diff == 0 ? "checkmark.circle.fill" : (diff > 0 ? "arrow.down.circle.fill" : "arrow.up.circle.fill"))
+                    Image(systemName: diff == 0 ? "checkmark.circle.fill" : (diff > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill"))
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(diff == 0 ? accentColor : .white.opacity(0.5))
+                        .foregroundStyle(diff == 0 ? accentColor : accentColor.opacity(0.85))
 
                     Text(diff == 0 ? "At goal weight" : "\(abs(diff)) lbs \(diff > 0 ? "to lose" : "to gain") to reach goal")
                         .font(.system(size: 13, weight: .medium, design: .rounded))

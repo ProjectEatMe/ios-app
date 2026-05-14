@@ -27,8 +27,8 @@ struct AddMealMenuOverlay: View {
             AddMealAction(id: "camera", label: "Photo", icon: "camera.fill", color: HomeDashboardStyle.Palette.blue, action: onCameraTapped),
             AddMealAction(id: "note", label: "Describe", icon: "square.and.pencil", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
             AddMealAction(id: "voice", label: "Voice", icon: "mic.fill", color: HomeDashboardStyle.Palette.orange, action: onMicrophoneTapped),
-            AddMealAction(id: "manual", label: "Manual", icon: "list.bullet.rectangle.portrait.fill", color: HomeDashboardStyle.Palette.berry, action: onManualTapped),
-            AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.mint, action: onScaleTapped)
+            AddMealAction(id: "manual", label: "Manual", icon: "list.bullet.rectangle.portrait.fill", color: HomeDashboardStyle.Palette.mint, action: onManualTapped),
+            AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.excess, action: onScaleTapped)
         ]
     }
 
@@ -101,16 +101,12 @@ struct AddMealMenuOverlay: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(.ultraThinMaterial)
+                    .fill(action.color)
                     .overlay {
                         Circle()
-                            .fill(.white.opacity(colorScheme == .dark ? 0.50 : 0.58))
+                            .stroke(.white.opacity(colorScheme == .dark ? 0.28 : 0.36), lineWidth: 1)
                     }
-                    .overlay {
-                        Circle()
-                            .fill(action.color.opacity(colorScheme == .dark ? 0.30 : 0.26))
-                    }
-                    .shadow(color: HomeDashboardStyle.Palette.blue.opacity(colorScheme == .dark ? 0.18 : 0.20), radius: 12, x: 0, y: 6)
+                    .shadow(color: action.color.opacity(colorScheme == .dark ? 0.30 : 0.34), radius: 12, x: 0, y: 6)
                     .shadow(color: .black.opacity(colorScheme == .dark ? 0.12 : 0.06), radius: 8, x: 0, y: 4)
 
                 Image(systemName: action.icon)

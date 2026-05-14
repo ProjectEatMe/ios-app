@@ -17,12 +17,61 @@ struct MealEditorView: View {
     @State private var chatHistory: [ChatMessage]
     @State private var chatInput: String = ""
     @State private var isAIProcessing: Bool = false
+    @State private var aiEditStatus: AIEditStatus = .idle
+    @State private var saveAfterAIProcessing: Bool = false
     @FocusState private var focusedField: Field?
 
     private let accentColor = HomeDashboardStyle.Palette.blue
 
     private enum Field: Hashable {
         case title, calories, protein, carbs, fat, chatInput
+    }
+
+    private enum AIEditStatus: Equatable {
+        case idle
+        case processing
+        case applied
+        case failed(String)
+
+        var message: String? {
+            switch self {
+            case .idle:
+                return nil
+            case .processing:
+                return "Updating meal..."
+            case .applied:
+                return "Updated. Review the values, then tap Save."
+            case .failed(let message):
+                return message
+            }
+        }
+
+        var systemImage: String {
+            switch self {
+            case .idle, .processing:
+                return "sparkles"
+            case .applied:
+                return "checkmark.circle.fill"
+            case .failed:
+                return "exclamationmark.triangle.fill"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .idle, .processing:
+                return HomeDashboardStyle.Palette.blue
+            case .applied:
+                return HomeDashboardStyle.Palette.success
+            case .failed:
+                return HomeDashboardStyle.Palette.warning
+            }
+        }
+
+        var isProcessing: Bool {
+            if case .processing = self { return true }
+            return false
+        }
     }
 
     init(meal: Meal, onSave: @escaping (Meal) -> Void, mealEditor: (any AIMealEditing)? = nil) {
@@ -44,7 +93,7 @@ struct MealEditorView: View {
                     mealNameCard
                     nutritionCard
                     if mealEditor != nil {
-                        chatHistoryCard
+                        aiEditCard
                     }
                 }
                 .padding(.horizontal, 20)
@@ -223,78 +272,82 @@ struct MealEditorView: View {
         }
     }
 
-    // MARK: - Chat History Card
+    // MARK: - AI Edit Card
 
-    private var chatHistoryCard: some View {
+    private var aiEditCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Image(systemName: "bubble.left.and.bubble.right.fill")
+                Image(systemName: "sparkles")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(accentColor)
 
-                Text("AI Chat")
+                Text("Edit with AI")
                     .font(.system(size: 15, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
             }
 
-            if !chatHistory.isEmpty {
-                VStack(spacing: 12) {
-                    ForEach(chatHistory) { message in
-                        chatBubble(for: message)
-                    }
-                }
-            }
-
-            chatInputBar
+            aiEditStatusRow
+            aiEditInputBar
         }
         .padding(18)
         .background(cardBackground)
     }
 
-    private func chatBubble(for message: ChatMessage) -> some View {
-        HStack {
-            if message.role == .user {
-                Spacer(minLength: 40)
-            }
+    @ViewBuilder
+    private var aiEditStatusRow: some View {
+        if let statusMessage = aiEditStatus.message {
+            HStack(spacing: 10) {
+                if aiEditStatus.isProcessing {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        .frame(width: 16, height: 16)
+                } else {
+                    Image(systemName: aiEditStatus.systemImage)
+                        .font(.system(size: 14, weight: .heavy))
+                        .foregroundStyle(aiEditStatus.tint)
+                        .frame(width: 16, height: 16)
+                }
 
-            VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
-                Text(message.content)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(message.role == .user ? accentColor : HomeDashboardStyle.Palette.field(for: colorScheme))
-                    )
+                Text(statusMessage)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.86))
+                    .fixedSize(horizontal: false, vertical: true)
 
-                Text(message.timestamp, style: .time)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.52))
+                Spacer(minLength: 0)
             }
-
-            if message.role == .assistant {
-                Spacer(minLength: 40)
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(aiEditStatus.tint.opacity(0.14))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(aiEditStatus.tint.opacity(0.34), lineWidth: 1)
+            )
         }
     }
 
-    // MARK: - Chat Input Bar
+    // MARK: - AI Edit Input Bar
 
-    private var chatInputBar: some View {
+    private var aiEditInputBar: some View {
         HStack(spacing: 12) {
-            TextField("Refine your meal...", text: $chatInput)
+            TextField("Add a correction...", text: $chatInput, axis: .vertical)
                 .font(.system(size: 15, weight: .medium, design: .rounded))
                 .foregroundStyle(.white)
                 .focused($focusedField, equals: .chatInput)
+                .lineLimit(1...4)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .homeDashboardField(cornerRadius: 20, isActive: focusedField == .chatInput)
                 .tint(accentColor)
                 .disabled(isAIProcessing)
+                .onSubmit {
+                    sendAIEdit()
+                }
 
             Button {
-                sendChatMessage()
+                sendAIEdit()
             } label: {
                 Group {
                     if isAIProcessing {
@@ -313,6 +366,7 @@ struct MealEditorView: View {
                 )
             }
             .disabled(!canSendMessage)
+            .accessibilityLabel("Send AI edit")
         }
     }
 
@@ -320,37 +374,36 @@ struct MealEditorView: View {
         !chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isAIProcessing
     }
 
-    private func sendChatMessage() {
+    private func sendAIEdit() {
         let messageText = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !messageText.isEmpty, let mealEditor else { return }
 
-        // PostHog: Track AI chat refinement
-        PostHogSDK.shared.capture("meal_ai_chat_sent")
+        PostHogSDK.shared.capture("meal_ai_chat_sent", properties: [
+            "surface": "edit_with_ai"
+        ])
 
         let userMessage = ChatMessage(role: .user, content: messageText)
-        chatHistory.append(userMessage)
+        let previousChatHistory = chatHistory
+        chatHistory = previousChatHistory + [userMessage]
         chatInput = ""
         isAIProcessing = true
+        saveAfterAIProcessing = false
+        aiEditStatus = .processing
 
         // Build current meal state from form values
         let currentMealState = Meal(
             id: meal.id,
             title: sanitizedTitle,
             summary: meal.summary,
-            totals: NutritionTotals(
-                calories: max(Int(calories.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-                proteinGrams: max(Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-                carbGrams: max(Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-                fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
-            ),
+            totals: currentTotals,
             detectedItems: meal.detectedItems,
             createdAt: meal.createdAt,
-            chatHistory: chatHistory
+            chatHistory: previousChatHistory + [userMessage]
         )
 
         let request = AIMealEditRequest(
             currentMeal: currentMealState,
-            chatHistory: chatHistory.dropLast().map { $0 }, // Exclude the message we just added
+            chatHistory: previousChatHistory,
             newUserMessage: messageText
         )
 
@@ -359,23 +412,35 @@ struct MealEditorView: View {
                 let response = try await mealEditor.editMeal(request)
 
                 await MainActor.run {
-                    // Update form fields with new analysis
-                    title = response.updatedAnalysis.mealTitle ?? title
-                    calories = String(response.updatedAnalysis.totals.calories)
-                    protein = MealEditorView.numberString(response.updatedAnalysis.totals.proteinGrams)
-                    carbs = MealEditorView.numberString(response.updatedAnalysis.totals.carbGrams)
-                    fat = MealEditorView.numberString(response.updatedAnalysis.totals.fatGrams)
-
-                    // Add assistant response to chat
                     let assistantMessage = ChatMessage(role: .assistant, content: response.assistantMessage)
-                    chatHistory.append(assistantMessage)
+                    let updatedChatHistory = previousChatHistory + [userMessage, assistantMessage]
+                    let updatedMeal = editedMeal(from: response, chatHistory: updatedChatHistory)
+
+                    applyAIEditResponse(response)
+                    chatHistory = updatedChatHistory
                     isAIProcessing = false
+
+                    if saveAfterAIProcessing {
+                        saveAfterAIProcessing = false
+                        commitMeal(updatedMeal, dismissAfterSave: false)
+                    } else {
+                        aiEditStatus = .applied
+                    }
                 }
             } catch {
                 await MainActor.run {
-                    let errorMessage = ChatMessage(role: .assistant, content: "Sorry, I couldn't process that: \(error.localizedDescription)")
-                    chatHistory.append(errorMessage)
+                    let errorMessage = "Couldn’t update the meal. Try again."
+                    let assistantMessage = ChatMessage(role: .assistant, content: "\(errorMessage) \(error.localizedDescription)")
+                    let updatedChatHistory = previousChatHistory + [userMessage, assistantMessage]
+                    chatHistory = updatedChatHistory
                     isAIProcessing = false
+
+                    if saveAfterAIProcessing {
+                        saveAfterAIProcessing = false
+                        commitMeal(editedMeal(chatHistory: updatedChatHistory), dismissAfterSave: false)
+                    } else {
+                        aiEditStatus = .failed(errorMessage)
+                    }
                 }
             }
         }
@@ -394,21 +459,21 @@ struct MealEditorView: View {
     }
 
     private func saveMeal() {
-        let updatedMeal = meal.editedCopy(
-            title: sanitizedTitle,
-            totals: NutritionTotals(
-                calories: max(Int(calories.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-                proteinGrams: max(Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-                carbGrams: max(Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-                fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
-            ),
-            chatHistory: chatHistory
-        )
+        if isAIProcessing {
+            saveAfterAIProcessing = true
+            dismiss()
+            return
+        }
 
+        commitMeal(editedMeal(chatHistory: chatHistory), dismissAfterSave: true)
+    }
+
+    private func commitMeal(_ updatedMeal: Meal, dismissAfterSave: Bool) {
         // PostHog: Track meal edit save
         PostHogSDK.shared.capture("meal_edited", properties: [
             "calories": updatedMeal.totals.calories,
-            "has_ai_chat": !chatHistory.isEmpty,
+            "has_ai_chat": !updatedMeal.chatHistory.isEmpty,
+            "has_ai_edit_feedback": !updatedMeal.chatHistory.isEmpty,
         ])
 
         // Remember corrected meal for future use
@@ -421,7 +486,48 @@ struct MealEditorView: View {
         )
 
         onSave(updatedMeal)
-        dismiss()
+
+        if dismissAfterSave {
+            dismiss()
+        }
+    }
+
+    private func editedMeal(chatHistory: [ChatMessage]) -> Meal {
+        meal.editedCopy(
+            title: sanitizedTitle,
+            totals: currentTotals,
+            chatHistory: chatHistory
+        )
+    }
+
+    private func editedMeal(from response: AIMealEditResponse, chatHistory: [ChatMessage]) -> Meal {
+        meal.editedCopy(
+            title: response.updatedAnalysis.mealTitle ?? sanitizedTitle,
+            totals: NutritionTotals(
+                calories: response.updatedAnalysis.totals.calories,
+                proteinGrams: response.updatedAnalysis.totals.proteinGrams,
+                carbGrams: response.updatedAnalysis.totals.carbGrams,
+                fatGrams: response.updatedAnalysis.totals.fatGrams
+            ),
+            chatHistory: chatHistory
+        )
+    }
+
+    private func applyAIEditResponse(_ response: AIMealEditResponse) {
+        title = response.updatedAnalysis.mealTitle ?? title
+        calories = String(response.updatedAnalysis.totals.calories)
+        protein = MealEditorView.numberString(response.updatedAnalysis.totals.proteinGrams)
+        carbs = MealEditorView.numberString(response.updatedAnalysis.totals.carbGrams)
+        fat = MealEditorView.numberString(response.updatedAnalysis.totals.fatGrams)
+    }
+
+    private var currentTotals: NutritionTotals {
+        NutritionTotals(
+            calories: max(Int(calories.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
+            proteinGrams: max(Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
+            carbGrams: max(Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
+            fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
+        )
     }
 
     private var sanitizedTitle: String {

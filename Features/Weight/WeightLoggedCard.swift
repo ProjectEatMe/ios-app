@@ -5,6 +5,7 @@ struct WeightLoggedCard: View {
     let goalWeight: Int?
 
     @Environment(\.colorScheme) private var colorScheme
+    private let accentColor = HomeDashboardStyle.Palette.excess
 
     private var goalDelta: Int? {
         guard let goalWeight, goalWeight > 0 else { return nil }
@@ -32,39 +33,44 @@ struct WeightLoggedCard: View {
             return "checkmark.circle.fill"
         }
 
-        return goalDelta > 0 ? "arrow.down.circle.fill" : "arrow.up.circle.fill"
+        return goalDelta > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill"
     }
 
     private var statusColor: Color {
-        guard let goalDelta else {
-            return HomeDashboardStyle.Palette.primaryDeep
-        }
-
-        if goalDelta == 0 {
-            return HomeDashboardStyle.Palette.primaryDeep
-        }
-
-        return goalDelta > 0 ? HomeDashboardStyle.Palette.orange : HomeDashboardStyle.Palette.blue
+        accentColor
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            HomeDashboardIconBadge(
-                systemName: "scalemass.fill",
-                color: statusColor,
-                size: 46,
-                symbolSize: 18
-            )
+            Circle()
+                .fill(statusColor)
+                .frame(width: 46, height: 46)
+                .overlay(
+                    Image(systemName: "scalemass.fill")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundStyle(.white)
+                )
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("Weight logged")
                     .font(.system(size: 17, weight: .black, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
 
-                HomeDashboardStatusPill(
-                    text: statusText,
-                    systemImage: statusIcon,
-                    color: statusColor
+                HStack(spacing: 7) {
+                    Image(systemName: statusIcon)
+                        .font(.system(size: 12, weight: .heavy))
+
+                    Text(statusText)
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(statusColor)
                 )
             }
 
