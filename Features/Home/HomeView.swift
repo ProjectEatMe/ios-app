@@ -37,6 +37,7 @@ struct HomeView: View {
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedMeal: Meal?
+    @State private var isEditingTodayWeight = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -55,6 +56,13 @@ struct HomeView: View {
             MealEditorView(meal: meal, onSave: { updatedMeal in
                 nutritionStore.updateMeal(updatedMeal, userId: authManager.currentUserId)
             }, mealEditor: mealEditor)
+        }
+        .sheet(isPresented: $isEditingTodayWeight) {
+            WeightEntryView(initialWeightEntry: nutritionStore.todayWeightEntry) {
+                // onDismiss callback - nothing extra needed
+            }
+            .environmentObject(nutritionStore)
+            .environmentObject(authManager)
         }
     }
 
@@ -115,12 +123,6 @@ struct HomeView: View {
 
     private var calorieProgressLabel: String {
         "\(Int((calorieProgressRatio * 100).rounded()))%"
-    }
-
-    private var calorieOveragePercentLabel: String? {
-        guard calorieProgressRatio > 1 else { return nil }
-        let overPercent = Int(((calorieProgressRatio - 1) * 100).rounded())
-        return "+\(max(overPercent, 1))%"
     }
 
     private var calorieProgressFill: LinearGradient {
@@ -212,23 +214,9 @@ struct HomeView: View {
                     .foregroundStyle(isCaloriesOver ? .primary : calorieStatusColor)
                     .lineLimit(1)
 
-                HStack(spacing: 5) {
-                    Text("of \(nutritionStore.goals.calories)")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
-
-                    if let calorieOveragePercentLabel {
-                        Text(calorieOveragePercentLabel)
-                            .font(.system(size: 11, weight: .black, design: .rounded))
-                            .foregroundStyle(HomeDashboardStyle.Palette.excess)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(HomeDashboardStyle.Palette.excess.opacity(colorScheme == .dark ? 0.18 : 0.13))
-                            )
-                    }
-                }
+                Text("of \(nutritionStore.goals.calories)")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.tertiary)
 
                 insightPill
                     .padding(.top, 4)
@@ -362,7 +350,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Today's plate")
+                    Text("Today's logs")
                         .font(.system(size: 24, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
 
@@ -399,7 +387,10 @@ struct HomeView: View {
                 if let todayWeight = nutritionStore.todayWeightEntry {
                     WeightLoggedCard(
                         weightEntry: todayWeight,
-                        goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil
+                        goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil,
+                        onEdit: {
+                            isEditingTodayWeight = true
+                        }
                     )
                 }
             }

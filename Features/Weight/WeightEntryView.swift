@@ -2,6 +2,7 @@ import SwiftUI
 import PostHog
 
 struct WeightEntryView: View {
+    let initialWeightEntry: WeightEntry?
     let onDismiss: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +14,19 @@ struct WeightEntryView: View {
     @FocusState private var isTextFieldFocused: Bool
 
     private let accentColor = HomeDashboardStyle.Palette.excess
+
+    init(initialWeightEntry: WeightEntry? = nil, onDismiss: @escaping () -> Void) {
+        self.initialWeightEntry = initialWeightEntry
+        self.onDismiss = onDismiss
+    }
+
+    private var isEditing: Bool {
+        initialWeightEntry != nil
+    }
+
+    private var weightDate: Date {
+        initialWeightEntry?.date ?? Date()
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,7 +44,7 @@ struct WeightEntryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Log Weight")
+                    Text(isEditing ? "Edit Weight" : "Log Weight")
                         .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
@@ -47,8 +61,9 @@ struct WeightEntryView: View {
                 stickyLogBar
             }
             .onAppear {
-                // Pre-fill with current weight if available
-                if nutritionStore.weightLbs > 0 {
+                if let initialWeightEntry {
+                    weightInput = String(initialWeightEntry.weightLbs)
+                } else if nutritionStore.weightLbs > 0 {
                     weightInput = String(nutritionStore.weightLbs)
                 }
                 isTextFieldFocused = true
@@ -68,13 +83,13 @@ struct WeightEntryView: View {
             )
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Log your weight")
+                Text(isEditing ? "Edit weight" : "Log your weight")
                     .font(.system(size: 26, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
 
-                Text("Track progress")
+                Text(isEditing ? "Update weight log" : "Track progress")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.72))
             }
@@ -95,7 +110,7 @@ struct WeightEntryView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(accentColor)
 
-                Text("Current weight")
+                Text(isEditing ? "Logged weight" : "Current weight")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.9))
             }
@@ -144,7 +159,7 @@ struct WeightEntryView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 16, weight: .heavy))
 
-                Text("Log Weight")
+                Text(isEditing ? "Save Weight" : "Log Weight")
                     .font(.system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
@@ -191,11 +206,11 @@ struct WeightEntryView: View {
         guard let weight = Int(weightInput.trimmingCharacters(in: .whitespacesAndNewlines)),
               weight > 0 else { return }
 
-        // PostHog: Track weight logging
         let goalDiff = nutritionStore.goalWeightLbs > 0 ? weight - nutritionStore.goalWeightLbs : 0
         PostHogSDK.shared.capture("weight_logged", properties: [
             "weight_lbs": weight,
             "lbs_from_goal": goalDiff,
+            "action": isEditing ? "edit" : "create",
         ])
 
         let userId = authManager.currentUserId
@@ -206,7 +221,7 @@ struct WeightEntryView: View {
 
         // Log weight in background
         Task {
-            await nutritionStore.logWeight(weight, userId: userId)
+            await nutritionStore.logWeight(weight, date: weightDate, userId: userId)
         }
     }
 }

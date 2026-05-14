@@ -3,6 +3,7 @@ import SwiftUI
 struct WeightLoggedCard: View {
     let weightEntry: WeightEntry
     let goalWeight: Int?
+    var onEdit: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     private let accentColor = HomeDashboardStyle.Palette.excess
@@ -41,6 +42,21 @@ struct WeightLoggedCard: View {
     }
 
     var body: some View {
+        Group {
+            if let onEdit {
+                Button(action: onEdit) {
+                    cardContent
+                }
+                .buttonStyle(HomeDashboardPressButtonStyle())
+                .accessibilityLabel("Weight logged, \(weightEntry.weightLbs) pounds")
+                .accessibilityHint("Edit today's weight")
+            } else {
+                cardContent
+            }
+        }
+    }
+
+    private var cardContent: some View {
         HStack(spacing: 14) {
             Circle()
                 .fill(statusColor)
