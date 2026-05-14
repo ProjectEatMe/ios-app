@@ -221,6 +221,29 @@ final class KimiClientTests: XCTestCase {
         XCTAssertTrue(response.diagnosticSummary.contains("reasoningContentLength=26"))
     }
 
+    func testChatResponseUsesRefusalAsVisibleMessage() throws {
+        let data = """
+        {
+          "id": "cmpl-refusal",
+          "model": "kimi-k2.6",
+          "choices": [
+            {
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": "I cannot help with that request."
+              },
+              "finish_reason": "stop"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let response = try JSONDecoder().decode(KimiChatResponse.self, from: data)
+
+        XCTAssertEqual(response.messageText, "I cannot help with that request.")
+    }
+
     func testProviderErrorBodyMapsToKimiClientError() throws {
         let data = """
         {

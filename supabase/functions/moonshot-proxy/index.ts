@@ -68,7 +68,16 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify(requestBody),
     });
 
-    const responseData = await moonshotResponse.json();
+    const responseText = await moonshotResponse.text();
+    let responseData: unknown;
+
+    try {
+      responseData = JSON.parse(responseText);
+    } catch {
+      responseData = {
+        error: responseText || "Moonshot returned a non-JSON response",
+      };
+    }
 
     return new Response(JSON.stringify(responseData), {
       status: moonshotResponse.status,
