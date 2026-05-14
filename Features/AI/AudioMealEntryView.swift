@@ -61,16 +61,10 @@ struct AudioMealEntryView: View {
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
+                    HomeDashboardCloseButton {
                         stopRecordingIfNeeded()
                         dismiss()
                         onDismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                     .disabled(isSubmitting)
                 }

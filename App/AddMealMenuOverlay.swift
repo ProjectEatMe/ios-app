@@ -25,9 +25,9 @@ struct AddMealMenuOverlay: View {
     private var actions: [AddMealAction] {
         [
             AddMealAction(id: "camera", label: "Photo", icon: "camera.fill", color: HomeDashboardStyle.Palette.blue, action: onCameraTapped),
-            AddMealAction(id: "note", label: "Describe", icon: "text.alignleft", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
-            AddMealAction(id: "voice", label: "Voice", icon: "waveform", color: HomeDashboardStyle.Palette.orange, action: onMicrophoneTapped),
-            AddMealAction(id: "manual", label: "Manual", icon: "number", color: HomeDashboardStyle.Palette.berry, action: onManualTapped),
+            AddMealAction(id: "note", label: "Describe", icon: "square.and.pencil", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
+            AddMealAction(id: "voice", label: "Voice", icon: "mic.fill", color: HomeDashboardStyle.Palette.orange, action: onMicrophoneTapped),
+            AddMealAction(id: "manual", label: "Manual", icon: "list.bullet.rectangle.portrait.fill", color: HomeDashboardStyle.Palette.berry, action: onManualTapped),
             AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.mint, action: onScaleTapped)
         ]
     }
@@ -102,47 +102,21 @@ struct AddMealMenuOverlay: View {
             ZStack {
                 Circle()
                     .fill(.ultraThinMaterial)
-                    .background {
+                    .overlay {
                         Circle()
-                            .fill(action.color.opacity(0.30))
-                            .blur(radius: 8)
+                            .fill(.white.opacity(colorScheme == .dark ? 0.50 : 0.58))
                     }
                     .overlay {
                         Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        .white.opacity(colorScheme == .dark ? 0.18 : 0.34),
-                                        action.color.opacity(colorScheme == .dark ? 0.26 : 0.20)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .fill(action.color.opacity(colorScheme == .dark ? 0.30 : 0.26))
                     }
-                    .overlay {
-                        Circle()
-                            .stroke(
-                                LinearGradient(
-                                    colors: [
-                                        .white.opacity(colorScheme == .dark ? 0.58 : 0.78),
-                                        action.color.opacity(0.58),
-                                        .white.opacity(colorScheme == .dark ? 0.24 : 0.42)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1.35
-                            )
-                    }
-                    .shadow(color: action.color.opacity(0.38), radius: 14, x: 0, y: 7)
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.14 : 0.08), radius: 8, x: 0, y: 4)
+                    .shadow(color: HomeDashboardStyle.Palette.blue.opacity(colorScheme == .dark ? 0.18 : 0.20), radius: 12, x: 0, y: 6)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.12 : 0.06), radius: 8, x: 0, y: 4)
 
                 Image(systemName: action.icon)
-                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .font(.system(size: 21, weight: .heavy, design: .rounded))
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.white)
-                    .shadow(color: action.color.opacity(0.42), radius: 4, x: 0, y: 2)
             }
             .frame(width: itemSize, height: itemSize)
             .contentShape(Circle())

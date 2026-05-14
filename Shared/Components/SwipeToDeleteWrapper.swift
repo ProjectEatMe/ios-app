@@ -9,10 +9,13 @@ struct SwipeToDeleteWrapper<Content: View>: View {
     @State private var offset: CGFloat = 0
     @State private var isDeleting = false
     @State private var hasTriggeredHaptic = false
+    @State private var measuredHeight: CGFloat = 0
+    @State private var measuredWidth: CGFloat = 0
+    @State private var dragStartOffset: CGFloat?
 
-    private let deleteButtonWidth: CGFloat = 80
-    private let deleteThreshold: CGFloat = -100
-    private let cornerRadius: CGFloat = 20
+    private let revealWidth: CGFloat = 88
+    private let commitThreshold: CGFloat = -132
+    private let cornerRadius: CGFloat = HomeDashboardStyle.Radius.card
 
     init(@ViewBuilder content: () -> Content, onDelete: @escaping () -> Void) {
         self.content = content()
@@ -21,97 +24,148 @@ struct SwipeToDeleteWrapper<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            // Delete button background
+            deleteAction
+                .opacity(deleteProgress)
+                .scaleEffect(0.94 + deleteProgress * 0.06, anchor: .trailing)
+
+            content
+                .offset(x: offset)
+                .opacity(isDeleting ? 0 : 1)
+                .scaleEffect(isDeleting ? 0.98 : 1)
+                .background(sizeReader)
+                .simultaneousGesture(swipeGesture)
+        }
+        .frame(height: isDeleting ? 0 : (measuredHeight > 0 ? measuredHeight : nil))
+        .opacity(isDeleting ? 0 : 1)
+        .clipped()
+        .animation(.spring(response: 0.34, dampingFraction: 0.88), value: isDeleting)
+    }
+
+    private var swipeGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard !isDeleting else { return }
+                let horizontalAmount = abs(value.translation.width)
+                let verticalAmount = abs(value.translation.height)
+                guard horizontalAmount > verticalAmount * 1.25 else { return }
+
+                let startOffset = dragStartOffset ?? offset
+                dragStartOffset = startOffset
+                let proposedOffset = startOffset + value.translation.width
+                if proposedOffset < -revealWidth {
+                    let excess = proposedOffset + revealWidth
+                    offset = -revealWidth + excess * 0.28
+                } else {
+                    offset = min(0, proposedOffset)
+                }
+
+                if offset <= commitThreshold, !hasTriggeredHaptic {
+                    hasTriggeredHaptic = true
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                } else if offset > commitThreshold {
+                    hasTriggeredHaptic = false
+                }
+            }
+            .onEnded { value in
+                guard !isDeleting else { return }
+                let startOffset = dragStartOffset ?? offset
+                dragStartOffset = nil
+                hasTriggeredHaptic = false
+
+                if offset <= commitThreshold || startOffset + value.predictedEndTranslation.width <= commitThreshold {
+                    deleteWithAnimation()
+                } else if offset < -revealWidth * 0.42 {
+                    snap(to: -revealWidth)
+                } else {
+                    snap(to: 0)
+                }
+            }
+    }
+
+    private var deleteAction: some View {
+        Button {
+            deleteWithAnimation()
+        } label: {
             HStack {
                 Spacer()
 
-                Button {
-                    deleteWithAnimation()
-                } label: {
+                VStack(spacing: 5) {
                     Image(systemName: "trash.fill")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: deleteButtonWidth)
-                        .frame(maxHeight: .infinity)
+                        .font(.system(size: 18, weight: .heavy))
+
+                    Text("Delete")
+                        .font(.system(size: 11, weight: .black, design: .rounded))
                 }
+                .foregroundStyle(.white)
+                .frame(width: revealWidth)
+                .frame(maxHeight: .infinity)
             }
-            .background(Color(red: 0.95, green: 0.35, blue: 0.35))
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                HomeDashboardStyle.Palette.red.opacity(0.88),
+                                HomeDashboardStyle.Palette.excess.opacity(0.82)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .overlay(alignment: .topTrailing) {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(.white.opacity(0.18))
+                    .frame(width: revealWidth, height: 1)
+                    .padding(.trailing, 2)
+            }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .opacity(offset < 0 ? 1 : 0)
-
-            // Main content
-            content
-                .offset(x: offset)
-                .gesture(
-                    DragGesture(minimumDistance: 20)
-                        .onChanged { value in
-                            // Only allow left swipe (negative translation)
-                            // Ignore if primarily vertical (for scrolling)
-                            let horizontalAmount = abs(value.translation.width)
-                            let verticalAmount = abs(value.translation.height)
-
-                            guard horizontalAmount > verticalAmount else { return }
-
-                            if value.translation.width < 0 {
-                                // Left swipe - allow with resistance past threshold
-                                let raw = value.translation.width
-                                if raw < deleteThreshold {
-                                    // Apply resistance past threshold
-                                    let excess = raw - deleteThreshold
-                                    offset = deleteThreshold + excess * 0.3
-
-                                    // Haptic at threshold (only once)
-                                    if !hasTriggeredHaptic {
-                                        hasTriggeredHaptic = true
-                                        let generator = UIImpactFeedbackGenerator(style: .medium)
-                                        generator.impactOccurred()
-                                    }
-                                } else {
-                                    offset = raw
-                                    hasTriggeredHaptic = false
-                                }
-                            } else if offset < 0 {
-                                // Right swipe while swiped - allow to return
-                                offset = min(0, offset + value.translation.width)
-                            }
-                        }
-                        .onEnded { _ in
-                            hasTriggeredHaptic = false
-
-                            if offset < deleteThreshold {
-                                // Past threshold - stay open for tap
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    offset = -deleteButtonWidth
-                                }
-                            } else if offset < -deleteButtonWidth / 2 {
-                                // More than half revealed - snap open
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    offset = -deleteButtonWidth
-                                }
-                            } else {
-                                // Snap back
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    offset = 0
-                                }
-                            }
-                        }
-                )
         }
-        .frame(height: isDeleting ? 0 : nil)
-        .opacity(isDeleting ? 0 : 1)
-        .clipped()
+        .buttonStyle(.plain)
+        .accessibilityLabel("Delete")
+    }
+
+    private var deleteProgress: CGFloat {
+        min(max(abs(offset) / revealWidth, 0), 1)
+    }
+
+    private var sizeReader: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear {
+                    measuredHeight = proxy.size.height
+                    measuredWidth = proxy.size.width
+                }
+                .onChange(of: proxy.size.height) { _, newHeight in
+                    guard newHeight > 0 else { return }
+                    measuredHeight = newHeight
+                }
+                .onChange(of: proxy.size.width) { _, newWidth in
+                    guard newWidth > 0 else { return }
+                    measuredWidth = newWidth
+                }
+        }
+    }
+
+    private func snap(to targetOffset: CGFloat) {
+        withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.86)) {
+            offset = targetOffset
+        }
     }
 
     private func deleteWithAnimation() {
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
+        guard !isDeleting else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
 
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            offset = -(measuredWidth > 0 ? measuredWidth : 420)
+        }
+
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.92).delay(0.08)) {
             isDeleting = true
         }
 
-        // Give animation time to complete before calling delete
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             onDelete()
         }
     }

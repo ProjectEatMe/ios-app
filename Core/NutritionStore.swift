@@ -376,11 +376,27 @@ final class NutritionStore: ObservableObject {
         }
 
         // Persist to database
-        guard let userId = userId else { return }
+        let resolvedUserId: UUID?
+        if let userId {
+            resolvedUserId = userId
+        } else {
+            resolvedUserId = await DatabaseService.shared.currentSessionUserId()
+        }
+        guard let resolvedUserId else {
+            print(
+                """
+                [WeightPersistence] Skipped save
+                weight: \(weight)
+                date: \(DatabaseDateCoding.string(from: date))
+                reason: missing authenticated user id
+                """
+            )
+            return
+        }
 
         do {
-            let dbEntry = DBWeightEntryInsert(userId: userId, weightLbs: weight, date: date)
-            let savedEntry = try await DatabaseService.shared.upsertWeightEntry(dbEntry)
+            let dbEntry = DBWeightEntryInsert(userId: resolvedUserId, weightLbs: weight, date: date)
+            let savedEntry = try await persistWeightEntryWithRetry(dbEntry)
 
             // Update local entry with persisted data
             let persistedEntry = WeightEntry(from: savedEntry)
@@ -391,19 +407,86 @@ final class NutritionStore: ObservableObject {
                 todayWeightEntry = persistedEntry
             }
 
-            // Also update profile weight in database if logging today
-            if calendar.isDateInToday(date) {
-                let profile = DBProfile(
-                    id: userId,
-                    email: nil, phone: nil, displayName: nil, gender: nil, activityLevel: nil,
-                    age: nil, weightLbs: weight, goalWeightLbs: nil, weeklyWeightChangeRate: nil,
-                    heightFeet: nil, heightInches: nil, unitsPreference: nil,
-                    createdAt: nil, updatedAt: Date()
-                )
-                try await DatabaseService.shared.updateProfile(profile)
-            }
+            print(
+                """
+                [WeightPersistence] Saved weight entry
+                id: \(savedEntry.id)
+                userId: \(resolvedUserId)
+                weight: \(weight)
+                date: \(savedEntry.date)
+                """
+            )
         } catch {
-            print("Failed to persist weight entry: \(error)")
+            print(
+                """
+                [WeightPersistence] Failed to save weight entry
+                weight: \(weight)
+                userId: \(resolvedUserId)
+                date: \(DatabaseDateCoding.string(from: date))
+                error: \(error)
+                """
+            )
+            AnalyticsService.trackError(category: .database, error: error, context: [
+                "operation": "upsert_weight_entry",
+                "date": DatabaseDateCoding.string(from: date)
+            ])
+        }
+
+        // Also update profile weight in database if logging today. This should still run
+        // if the history table is unavailable, so the user's current weight is not lost.
+        if calendar.isDateInToday(date) {
+            await saveCurrentWeightToProfile(weight, userId: resolvedUserId)
+        }
+    }
+
+    private func persistWeightEntryWithRetry(_ entry: DBWeightEntryInsert) async throws -> DBWeightEntry {
+        let maxAttempts = 3
+
+        for attempt in 1...maxAttempts {
+            do {
+                return try await DatabaseService.shared.upsertWeightEntry(entry)
+            } catch {
+                guard attempt < maxAttempts, isTransientPersistenceError(error) else {
+                    throw error
+                }
+
+                print(
+                    """
+                    [WeightPersistence] Retry scheduled
+                    attempt: \(attempt + 1)
+                    previousError: \(error.localizedDescription)
+                    """
+                )
+                try await Task.sleep(nanoseconds: UInt64(attempt) * 1_500_000_000)
+            }
+        }
+
+        throw CancellationError()
+    }
+
+    private func saveCurrentWeightToProfile(_ weight: Int, userId: UUID) async {
+        let profile = DBProfile(
+            id: userId,
+            email: nil, phone: nil, displayName: nil, gender: nil, activityLevel: nil,
+            age: nil, weightLbs: weight, goalWeightLbs: nil, weeklyWeightChangeRate: nil,
+            heightFeet: nil, heightInches: nil, unitsPreference: nil,
+            createdAt: nil, updatedAt: Date()
+        )
+
+        do {
+            try await DatabaseService.shared.updateProfile(profile)
+        } catch {
+            print(
+                """
+                [WeightPersistence] Failed to update profile weight
+                userId: \(userId)
+                weight: \(weight)
+                error: \(error)
+                """
+            )
+            AnalyticsService.trackError(category: .database, error: error, context: [
+                "operation": "update_profile_weight"
+            ])
         }
     }
 

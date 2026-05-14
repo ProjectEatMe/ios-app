@@ -114,7 +114,13 @@ struct HomeView: View {
     }
 
     private var calorieProgressLabel: String {
-        "\(Int((calorieProgress * 100).rounded()))%"
+        "\(Int((calorieProgressRatio * 100).rounded()))%"
+    }
+
+    private var calorieOveragePercentLabel: String? {
+        guard calorieProgressRatio > 1 else { return nil }
+        let overPercent = Int(((calorieProgressRatio - 1) * 100).rounded())
+        return "+\(max(overPercent, 1))%"
     }
 
     private var calorieProgressFill: LinearGradient {
@@ -203,12 +209,26 @@ struct HomeView: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(calorieProgressLabel)
                     .font(.system(size: 27, weight: .black, design: .rounded))
-                    .foregroundStyle(calorieStatusColor)
+                    .foregroundStyle(isCaloriesOver ? .primary : calorieStatusColor)
                     .lineLimit(1)
 
-                Text("of \(nutritionStore.goals.calories)")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.tertiary)
+                HStack(spacing: 5) {
+                    Text("of \(nutritionStore.goals.calories)")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.tertiary)
+
+                    if let calorieOveragePercentLabel {
+                        Text(calorieOveragePercentLabel)
+                            .font(.system(size: 11, weight: .black, design: .rounded))
+                            .foregroundStyle(HomeDashboardStyle.Palette.excess)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(HomeDashboardStyle.Palette.excess.opacity(colorScheme == .dark ? 0.18 : 0.13))
+                            )
+                    }
+                }
 
                 insightPill
                     .padding(.top, 4)
@@ -700,7 +720,13 @@ struct HomeView: View {
     }
 
     private var calorieProgress: CGFloat {
-        progress(current: Double(nutritionStore.totals.calories), goal: Double(nutritionStore.goals.calories))
+        CGFloat(min(calorieProgressRatio, 1))
+    }
+
+    private var calorieProgressRatio: Double {
+        let goal = Double(nutritionStore.goals.calories)
+        guard goal > 0 else { return 0 }
+        return max(Double(nutritionStore.totals.calories) / goal, 0)
     }
 
     private var insightMessage: String {

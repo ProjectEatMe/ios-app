@@ -232,6 +232,22 @@ struct HomeDashboardIconBadge: View {
     }
 }
 
+struct HomeDashboardCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(.white.opacity(0.92))
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
+    }
+}
+
 struct HomeDashboardStatusPill: View {
     let text: String
     let systemImage: String

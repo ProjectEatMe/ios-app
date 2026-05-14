@@ -63,12 +63,13 @@ struct BarcodeScannerView: View {
                             .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         } else {
                             Image(systemName: "xmark")
-                                .font(.system(size: 14, weight: .heavy))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 15, weight: .heavy))
+                                .foregroundStyle(.white.opacity(0.92))
                                 .frame(width: 34, height: 34)
-                                .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
+                                .contentShape(Rectangle())
                         }
                     }
+                    .buttonStyle(.plain)
                 }
 
                 ToolbarItemGroup(placement: .keyboard) {
