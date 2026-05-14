@@ -35,7 +35,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         case .profile:
             return "person.crop.circle"
         case .add:
-            return "plus"
+            return "bolt.fill"
         }
     }
 }

@@ -54,7 +54,7 @@ struct MainTabView: View {
                 // Empty view - tabSelection intercepts this before selection changes
                 Color.clear
             } label: {
-                tabIcon(.add, size: 29)
+                tabIcon(.add, size: 30, weight: .black)
             }
         }
         .tint(.white)
@@ -86,9 +86,9 @@ struct MainTabView: View {
         }
     }
 
-    private func tabIcon(_ tab: MainTab, size: CGFloat = 25) -> some View {
+    private func tabIcon(_ tab: MainTab, size: CGFloat = 25, weight: Font.Weight = .heavy) -> some View {
         Image(systemName: tab.systemImage)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .font(.system(size: size, weight: weight, design: .rounded))
             .symbolRenderingMode(.hierarchical)
             .accessibilityLabel(tab.title)
     }
