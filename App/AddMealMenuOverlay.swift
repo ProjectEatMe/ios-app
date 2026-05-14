@@ -79,7 +79,6 @@ struct AddMealMenuOverlay: View {
             .padding(.trailing, 25)
             .padding(.bottom, max(bottomInset, 16) + 6)
         }
-        .ignoresSafeArea()
         .animation(.easeOut(duration: 0.16), value: isExpanded)
     }
 
@@ -122,8 +121,6 @@ struct AddMealMenuOverlay: View {
     }
 
     private func collapseMenu() {
-        withAnimation(menuAnimation) {
-            isExpanded = false
-        }
+        isExpanded = false
     }
 }
