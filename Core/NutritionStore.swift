@@ -344,10 +344,7 @@ final class NutritionStore: ObservableObject {
 
             weightEntries = dbEntries.map { WeightEntry(from: $0) }
 
-            // Check for today's entry
-            if let todayEntry = weightEntries.first(where: { calendar.isDateInToday($0.date) }) {
-                todayWeightEntry = todayEntry
-            }
+            todayWeightEntry = weightEntries.first { calendar.isDateInToday($0.date) }
         } catch {
             print("Failed to load weight entries: \(error)")
         }
