@@ -186,6 +186,7 @@ final class AuthManager: ObservableObject {
             proteinGrams: 150,
             carbGrams: 200,
             fatGrams: 65,
+            fiberGrams: Double(NutritionCalculator.recommendedFiberGrams(forCalories: 2000)),
             updatedAt: nil
         )
         try await supabase

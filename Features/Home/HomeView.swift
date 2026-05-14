@@ -682,28 +682,28 @@ struct HomeView: View {
                 value: Int(nutritionStore.totals.proteinGrams.rounded()),
                 goal: Int(nutritionStore.goals.proteinGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
-                color: Color(red: 1.00, green: 0.10, blue: 0.36)
+                color: HomeDashboardStyle.Palette.protein
             ),
             MacroSummary(
                 name: "Carbs",
                 value: Int(nutritionStore.totals.carbGrams.rounded()),
                 goal: Int(nutritionStore.goals.carbGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.carbGrams, goal: nutritionStore.goals.carbGrams),
-                color: Color(red: 0.00, green: 0.78, blue: 1.00)
+                color: HomeDashboardStyle.Palette.carbs
             ),
             MacroSummary(
                 name: "Fat",
                 value: Int(nutritionStore.totals.fatGrams.rounded()),
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.fatGrams, goal: nutritionStore.goals.fatGrams),
-                color: Color(red: 1.00, green: 0.74, blue: 0.10)
+                color: HomeDashboardStyle.Palette.fat
             ),
             MacroSummary(
                 name: "Fiber",
-                value: nil,
-                goal: nil,
-                progress: 0,
-                color: Color(red: 0.00, green: 0.88, blue: 0.36)
+                value: Int(nutritionStore.totals.fiberGrams.rounded()),
+                goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                progress: progress(current: nutritionStore.totals.fiberGrams, goal: nutritionStore.goals.fiberGrams),
+                color: HomeDashboardStyle.Palette.fiber
             )
         ]
     }

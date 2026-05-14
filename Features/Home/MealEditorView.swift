@@ -14,6 +14,7 @@ struct MealEditorView: View {
     @State private var protein: String
     @State private var carbs: String
     @State private var fat: String
+    @State private var fiber: String
     @State private var chatHistory: [ChatMessage]
     @State private var chatInput: String = ""
     @State private var isAIProcessing: Bool = false
@@ -24,7 +25,7 @@ struct MealEditorView: View {
     private let accentColor = HomeDashboardStyle.Palette.blue
 
     private enum Field: Hashable {
-        case title, calories, protein, carbs, fat, chatInput
+        case title, calories, protein, carbs, fat, fiber, chatInput
     }
 
     private enum AIEditStatus: Equatable {
@@ -83,6 +84,7 @@ struct MealEditorView: View {
         _protein = State(initialValue: MealEditorView.numberString(meal.totals.proteinGrams))
         _carbs = State(initialValue: MealEditorView.numberString(meal.totals.carbGrams))
         _fat = State(initialValue: MealEditorView.numberString(meal.totals.fatGrams))
+        _fiber = State(initialValue: MealEditorView.numberString(meal.totals.fiberGrams))
         _chatHistory = State(initialValue: meal.chatHistory)
     }
 
@@ -218,6 +220,16 @@ struct MealEditorView: View {
                     value: $fat,
                     unit: "g",
                     field: .fat,
+                    keyboardType: .decimalPad
+                )
+
+                nutritionRow(
+                    icon: "leaf.fill",
+                    iconColor: HomeDashboardStyle.Palette.fiber,
+                    title: "Fiber",
+                    value: $fiber,
+                    unit: "g",
+                    field: .fiber,
                     keyboardType: .decimalPad
                 )
             }
@@ -472,6 +484,7 @@ struct MealEditorView: View {
         // PostHog: Track meal edit save
         PostHogSDK.shared.capture("meal_edited", properties: [
             "calories": updatedMeal.totals.calories,
+            "fiber_grams": Int(updatedMeal.totals.fiberGrams),
             "has_ai_chat": !updatedMeal.chatHistory.isEmpty,
             "has_ai_edit_feedback": !updatedMeal.chatHistory.isEmpty,
         ])
@@ -482,7 +495,8 @@ struct MealEditorView: View {
             calories: updatedMeal.totals.calories,
             proteinGrams: updatedMeal.totals.proteinGrams,
             carbGrams: updatedMeal.totals.carbGrams,
-            fatGrams: updatedMeal.totals.fatGrams
+            fatGrams: updatedMeal.totals.fatGrams,
+            fiberGrams: updatedMeal.totals.fiberGrams
         )
 
         onSave(updatedMeal)
@@ -507,7 +521,8 @@ struct MealEditorView: View {
                 calories: response.updatedAnalysis.totals.calories,
                 proteinGrams: response.updatedAnalysis.totals.proteinGrams,
                 carbGrams: response.updatedAnalysis.totals.carbGrams,
-                fatGrams: response.updatedAnalysis.totals.fatGrams
+                fatGrams: response.updatedAnalysis.totals.fatGrams,
+                fiberGrams: response.updatedAnalysis.totals.fiberGrams
             ),
             chatHistory: chatHistory
         )
@@ -519,6 +534,7 @@ struct MealEditorView: View {
         protein = MealEditorView.numberString(response.updatedAnalysis.totals.proteinGrams)
         carbs = MealEditorView.numberString(response.updatedAnalysis.totals.carbGrams)
         fat = MealEditorView.numberString(response.updatedAnalysis.totals.fatGrams)
+        fiber = MealEditorView.numberString(response.updatedAnalysis.totals.fiberGrams)
     }
 
     private var currentTotals: NutritionTotals {
@@ -526,7 +542,8 @@ struct MealEditorView: View {
             calories: max(Int(calories.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
             proteinGrams: max(Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
             carbGrams: max(Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-            fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
+            fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
+            fiberGrams: max(Double(fiber.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
         )
     }
 
@@ -551,7 +568,7 @@ struct MealEditorView_Previews: PreviewProvider {
             meal: Meal(
                 title: "Eggs & Toast",
                 summary: "Eggs with toast",
-                totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18),
+                totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18, fiberGrams: 4),
                 detectedItems: ["Eggs", "Toast"],
                 createdAt: .now
             )

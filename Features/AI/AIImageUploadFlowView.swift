@@ -308,7 +308,8 @@ struct AIImageUploadFlowView: View {
                         calories: response.analysis.totals.calories,
                         proteinGrams: response.analysis.totals.proteinGrams,
                         carbGrams: response.analysis.totals.carbGrams,
-                        fatGrams: response.analysis.totals.fatGrams
+                        fatGrams: response.analysis.totals.fatGrams,
+                        fiberGrams: response.analysis.totals.fiberGrams
                     )
 
                     // PostHog: Track successful photo meal analysis
@@ -317,6 +318,7 @@ struct AIImageUploadFlowView: View {
                         "protein_grams": Int(response.analysis.totals.proteinGrams),
                         "carb_grams": Int(response.analysis.totals.carbGrams),
                         "fat_grams": Int(response.analysis.totals.fatGrams),
+                        "fiber_grams": Int(response.analysis.totals.fiberGrams),
                         "has_user_prompt": userPrompt != nil,
                         "items_detected": response.analysis.items.count,
                     ])
@@ -354,7 +356,7 @@ struct AIImageUploadFlowView: View {
     private func buildAssistantSummary(from analysis: MealAnalysis) -> String {
         let itemsList = analysis.items.map { "\($0.name) (\($0.calories) kcal)" }
         let itemsDescription = itemsList.isEmpty ? "your meal" : itemsList.joined(separator: ", ")
-        return "I detected \(itemsDescription). Total: \(analysis.totals.calories) kcal, \(Int(analysis.totals.proteinGrams))g protein, \(Int(analysis.totals.carbGrams))g carbs, \(Int(analysis.totals.fatGrams))g fat."
+        return "I detected \(itemsDescription). Total: \(analysis.totals.calories) kcal, \(Int(analysis.totals.proteinGrams))g protein, \(Int(analysis.totals.carbGrams))g carbs, \(Int(analysis.totals.fatGrams))g fat, \(Int(analysis.totals.fiberGrams))g fiber."
     }
 
     private func logUploadResponse(_ response: AIImageUploadResponse, for request: AIImageUploadRequest) {
@@ -369,7 +371,7 @@ struct AIImageUploadFlowView: View {
             prompt: \(request.prompt ?? "<none>")
             createdAt: \(response.createdAt)
             mealTitle: \(response.analysis.mealTitle ?? "<none>")
-            totals: kcal=\(response.analysis.totals.calories), protein=\(response.analysis.totals.proteinGrams), carbs=\(response.analysis.totals.carbGrams), fat=\(response.analysis.totals.fatGrams)
+            totals: kcal=\(response.analysis.totals.calories), protein=\(response.analysis.totals.proteinGrams), carbs=\(response.analysis.totals.carbGrams), fat=\(response.analysis.totals.fatGrams), fiber=\(response.analysis.totals.fiberGrams)
             responseText:
             \(response.responseText ?? "<none>")
             """

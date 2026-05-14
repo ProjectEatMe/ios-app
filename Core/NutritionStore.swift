@@ -7,14 +7,24 @@ struct NutritionTotals: Sendable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
 
-    static let zero = NutritionTotals(calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0)
+    init(calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0) {
+        self.calories = calories
+        self.proteinGrams = proteinGrams
+        self.carbGrams = carbGrams
+        self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams
+    }
+
+    static let zero = NutritionTotals(calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0, fiberGrams: 0)
 
     mutating func add(_ other: NutritionTotals) {
         calories += other.calories
         proteinGrams += other.proteinGrams
         carbGrams += other.carbGrams
         fatGrams += other.fatGrams
+        fiberGrams += other.fiberGrams
     }
 
     static func +(lhs: NutritionTotals, rhs: NutritionTotals) -> NutritionTotals {
@@ -22,7 +32,8 @@ struct NutritionTotals: Sendable {
             calories: lhs.calories + rhs.calories,
             proteinGrams: lhs.proteinGrams + rhs.proteinGrams,
             carbGrams: lhs.carbGrams + rhs.carbGrams,
-            fatGrams: lhs.fatGrams + rhs.fatGrams
+            fatGrams: lhs.fatGrams + rhs.fatGrams,
+            fiberGrams: lhs.fiberGrams + rhs.fiberGrams
         )
     }
 }
@@ -32,6 +43,7 @@ struct NutritionGoals: Codable, Equatable, Sendable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
 
     static let `default` = NutritionGoals(
         calories: 1700,
@@ -39,6 +51,38 @@ struct NutritionGoals: Codable, Equatable, Sendable {
         carbGrams: 125,
         fatGrams: 85
     )
+
+    init(
+        calories: Int,
+        proteinGrams: Double,
+        carbGrams: Double,
+        fatGrams: Double,
+        fiberGrams: Double? = nil
+    ) {
+        self.calories = calories
+        self.proteinGrams = proteinGrams
+        self.carbGrams = carbGrams
+        self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams ?? Double(NutritionCalculator.recommendedFiberGrams(forCalories: calories))
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case calories
+        case proteinGrams
+        case carbGrams
+        case fatGrams
+        case fiberGrams
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        calories = try container.decode(Int.self, forKey: .calories)
+        proteinGrams = try container.decode(Double.self, forKey: .proteinGrams)
+        carbGrams = try container.decode(Double.self, forKey: .carbGrams)
+        fatGrams = try container.decode(Double.self, forKey: .fatGrams)
+        fiberGrams = try container.decodeIfPresent(Double.self, forKey: .fiberGrams)
+            ?? Double(NutritionCalculator.recommendedFiberGrams(forCalories: calories))
+    }
 }
 
 enum MealStatus: Sendable {
@@ -526,7 +570,8 @@ final class NutritionStore: ObservableObject {
             calories: calculated.calories,
             proteinGrams: Double(calculated.proteinGrams),
             carbGrams: Double(calculated.carbGrams),
-            fatGrams: Double(calculated.fatGrams)
+            fatGrams: Double(calculated.fatGrams),
+            fiberGrams: Double(calculated.fiberGrams)
         )
         updateGoals(newGoals)
 
@@ -542,7 +587,8 @@ final class NutritionStore: ObservableObject {
                     calories: dbGoals.calories,
                     proteinGrams: dbGoals.proteinGrams,
                     carbGrams: dbGoals.carbGrams,
-                    fatGrams: dbGoals.fatGrams
+                    fatGrams: dbGoals.fatGrams,
+                    fiberGrams: dbGoals.fiberGrams
                 )
                 updateGoals(goals)
             }
@@ -645,7 +691,8 @@ final class NutritionStore: ObservableObject {
             calories: analysis.totals.calories,
             proteinGrams: analysis.totals.proteinGrams,
             carbGrams: analysis.totals.carbGrams,
-            fatGrams: analysis.totals.fatGrams
+            fatGrams: analysis.totals.fatGrams,
+            fiberGrams: analysis.totals.fiberGrams
         )
         meal.detectedItems = analysis.items.map(\.name)
         meal.status = .ready
@@ -733,6 +780,7 @@ final class NutritionStore: ObservableObject {
             proteinGrams: meal.totals.proteinGrams,
             carbGrams: meal.totals.carbGrams,
             fatGrams: meal.totals.fatGrams,
+            fiberGrams: meal.totals.fiberGrams,
             detectedItems: meal.detectedItems,
             thumbnailUrl: thumbnailUrl,
             date: meal.createdAt
@@ -755,7 +803,7 @@ final class NutritionStore: ObservableObject {
             userId: \(userId)
             title: \(meal.title)
             date: \(meal.createdAt)
-            totals: kcal=\(meal.totals.calories), protein=\(meal.totals.proteinGrams), carbs=\(meal.totals.carbGrams), fat=\(meal.totals.fatGrams)
+            totals: kcal=\(meal.totals.calories), protein=\(meal.totals.proteinGrams), carbs=\(meal.totals.carbGrams), fat=\(meal.totals.fatGrams), fiber=\(meal.totals.fiberGrams)
             detectedItems: \(meal.detectedItems.joined(separator: ", "))
             thumbnailUploaded: \(thumbnailUrl != nil)
             chatMessages: \(initialChatHistory.count)
@@ -818,7 +866,8 @@ final class NutritionStore: ObservableObject {
                 calories: analysis.totals.calories,
                 proteinGrams: analysis.totals.proteinGrams,
                 carbGrams: analysis.totals.carbGrams,
-                fatGrams: analysis.totals.fatGrams
+                fatGrams: analysis.totals.fatGrams,
+                fiberGrams: analysis.totals.fiberGrams
             ),
             detectedItems: analysis.items.map(\.name),
             createdAt: createdAt
@@ -965,7 +1014,8 @@ final class NutritionStore: ObservableObject {
                 calories: newCalories,
                 proteinGrams: Double(macros.protein),
                 carbGrams: Double(macros.carbs),
-                fatGrams: Double(macros.fat)
+                fatGrams: Double(macros.fat),
+                fiberGrams: Double(NutritionCalculator.recommendedFiberGrams(forCalories: newCalories))
             ))
             return true
         }
@@ -1015,7 +1065,8 @@ final class NutritionStore: ObservableObject {
             calories: newCalories,
             proteinGrams: Double(macros.protein),
             carbGrams: Double(macros.carbs),
-            fatGrams: Double(macros.fat)
+            fatGrams: Double(macros.fat),
+            fiberGrams: Double(NutritionCalculator.recommendedFiberGrams(forCalories: newCalories))
         ))
 
         return true
@@ -1034,7 +1085,8 @@ final class NutritionStore: ObservableObject {
             calories: goals.calories,
             proteinGrams: Double(newProtein),
             carbGrams: Double(redistribution.carbs),
-            fatGrams: Double(redistribution.fat)
+            fatGrams: Double(redistribution.fat),
+            fiberGrams: goals.fiberGrams
         ))
     }
 
@@ -1050,7 +1102,8 @@ final class NutritionStore: ObservableObject {
             calories: goals.calories,
             proteinGrams: goals.proteinGrams,
             carbGrams: Double(newCarbs),
-            fatGrams: Double(newFat)
+            fatGrams: Double(newFat),
+            fiberGrams: goals.fiberGrams
         ))
     }
 
@@ -1066,7 +1119,18 @@ final class NutritionStore: ObservableObject {
             calories: goals.calories,
             proteinGrams: goals.proteinGrams,
             carbGrams: Double(newCarbs),
-            fatGrams: Double(newFat)
+            fatGrams: Double(newFat),
+            fiberGrams: goals.fiberGrams
+        ))
+    }
+
+    func updateFiberGoal(_ newFiber: Int) {
+        updateGoals(NutritionGoals(
+            calories: goals.calories,
+            proteinGrams: goals.proteinGrams,
+            carbGrams: goals.carbGrams,
+            fatGrams: goals.fatGrams,
+            fiberGrams: Double(max(newFiber, 0))
         ))
     }
 
@@ -1125,7 +1189,8 @@ extension Meal {
                 calories: dbMeal.calories,
                 proteinGrams: dbMeal.proteinGrams,
                 carbGrams: dbMeal.carbGrams,
-                fatGrams: dbMeal.fatGrams
+                fatGrams: dbMeal.fatGrams,
+                fiberGrams: dbMeal.fiberGrams
             ),
             detectedItems: dbMeal.detectedItems,
             createdAt: dbMeal.dateAsDate,
@@ -1182,6 +1247,7 @@ extension Meal {
             proteinGrams: totals.proteinGrams,
             carbGrams: totals.carbGrams,
             fatGrams: totals.fatGrams,
+            fiberGrams: totals.fiberGrams,
             detectedItems: detectedItems,
             thumbnailUrl: thumbnailUrl,
             date: createdAt
@@ -1198,6 +1264,7 @@ extension Meal {
             proteinGrams: totals.proteinGrams,
             carbGrams: totals.carbGrams,
             fatGrams: totals.fatGrams,
+            fiberGrams: totals.fiberGrams,
             detectedItems: detectedItems,
             thumbnailUrl: thumbnailUrl,
             date: DatabaseDateCoding.string(from: createdAt),
@@ -1214,6 +1281,7 @@ extension Meal {
             proteinGrams: totals.proteinGrams,
             carbGrams: totals.carbGrams,
             fatGrams: totals.fatGrams,
+            fiberGrams: totals.fiberGrams,
             detectedItems: detectedItems,
             thumbnailUrl: thumbnailUrl,
             date: DatabaseDateCoding.string(from: createdAt)
@@ -1244,26 +1312,26 @@ extension ChatMessage {
 extension NutritionStore {
     static var preview: NutritionStore {
         NutritionStore(
-            totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62),
+            totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62, fiberGrams: 18),
             meals: [
                 Meal(
                     title: "Eggs & Toast",
                     summary: "Eggs with toast",
-                    totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18),
+                    totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18, fiberGrams: 4),
                     detectedItems: ["Eggs", "Toast"],
                     createdAt: .now
                 ),
                 Meal(
                     title: "Spicy Tuna Roll",
                     summary: "Spicy tuna roll",
-                    totals: NutritionTotals(calories: 932, proteinGrams: 42, carbGrams: 89, fatGrams: 40),
+                    totals: NutritionTotals(calories: 932, proteinGrams: 42, carbGrams: 89, fatGrams: 40, fiberGrams: 6),
                     detectedItems: ["Spicy Tuna Roll"],
                     createdAt: .now
                 ),
                 Meal(
                     title: "Pineapple Slices",
                     summary: "Pineapple slices",
-                    totals: NutritionTotals(calories: 232, proteinGrams: 20, carbGrams: 18, fatGrams: 4),
+                    totals: NutritionTotals(calories: 232, proteinGrams: 20, carbGrams: 18, fatGrams: 4, fiberGrams: 8),
                     detectedItems: ["Pineapple"],
                     createdAt: .now
                 )

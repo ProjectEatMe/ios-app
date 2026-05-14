@@ -108,6 +108,7 @@ struct DBNutritionGoals: Codable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
@@ -116,7 +117,38 @@ struct DBNutritionGoals: Codable {
         case proteinGrams = "protein_grams"
         case carbGrams = "carb_grams"
         case fatGrams = "fat_grams"
+        case fiberGrams = "fiber_grams"
         case updatedAt = "updated_at"
+    }
+
+    init(
+        userId: UUID,
+        calories: Int,
+        proteinGrams: Double,
+        carbGrams: Double,
+        fatGrams: Double,
+        fiberGrams: Double? = nil,
+        updatedAt: Date?
+    ) {
+        self.userId = userId
+        self.calories = calories
+        self.proteinGrams = proteinGrams
+        self.carbGrams = carbGrams
+        self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams ?? Double(NutritionCalculator.recommendedFiberGrams(forCalories: calories))
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try container.decode(UUID.self, forKey: .userId)
+        calories = try container.decode(Int.self, forKey: .calories)
+        proteinGrams = try container.decode(Double.self, forKey: .proteinGrams)
+        carbGrams = try container.decode(Double.self, forKey: .carbGrams)
+        fatGrams = try container.decode(Double.self, forKey: .fatGrams)
+        fiberGrams = try container.decodeIfPresent(Double.self, forKey: .fiberGrams)
+            ?? Double(NutritionCalculator.recommendedFiberGrams(forCalories: calories))
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 }
 
@@ -131,6 +163,7 @@ struct DBMeal: Codable, Identifiable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
     var detectedItems: [String]
     var thumbnailUrl: String?
     var date: String  // DATE type returns "YYYY-MM-DD"
@@ -146,11 +179,62 @@ struct DBMeal: Codable, Identifiable {
         case proteinGrams = "protein_grams"
         case carbGrams = "carb_grams"
         case fatGrams = "fat_grams"
+        case fiberGrams = "fiber_grams"
         case detectedItems = "detected_items"
         case thumbnailUrl = "thumbnail_url"
         case date
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+    }
+
+    init(
+        id: UUID,
+        userId: UUID,
+        title: String,
+        summary: String?,
+        calories: Int,
+        proteinGrams: Double,
+        carbGrams: Double,
+        fatGrams: Double,
+        fiberGrams: Double = 0,
+        detectedItems: [String],
+        thumbnailUrl: String?,
+        date: String,
+        createdAt: Date?,
+        updatedAt: Date?
+    ) {
+        self.id = id
+        self.userId = userId
+        self.title = title
+        self.summary = summary
+        self.calories = calories
+        self.proteinGrams = proteinGrams
+        self.carbGrams = carbGrams
+        self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams
+        self.detectedItems = detectedItems
+        self.thumbnailUrl = thumbnailUrl
+        self.date = date
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        userId = try container.decode(UUID.self, forKey: .userId)
+        title = try container.decode(String.self, forKey: .title)
+        summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        calories = try container.decode(Int.self, forKey: .calories)
+        proteinGrams = try container.decode(Double.self, forKey: .proteinGrams)
+        carbGrams = try container.decode(Double.self, forKey: .carbGrams)
+        fatGrams = try container.decode(Double.self, forKey: .fatGrams)
+        fiberGrams = try container.decodeIfPresent(Double.self, forKey: .fiberGrams) ?? 0
+        detectedItems = try container.decodeIfPresent([String].self, forKey: .detectedItems) ?? []
+        thumbnailUrl = try container.decodeIfPresent(String.self, forKey: .thumbnailUrl)
+        date = try container.decode(String.self, forKey: .date)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
     var dateAsDate: Date {
@@ -167,6 +251,7 @@ struct DBMealInsert: Codable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
     var detectedItems: [String]
     var thumbnailUrl: String?
     var date: String  // DATE type expects "YYYY-MM-DD"
@@ -179,12 +264,13 @@ struct DBMealInsert: Codable {
         case proteinGrams = "protein_grams"
         case carbGrams = "carb_grams"
         case fatGrams = "fat_grams"
+        case fiberGrams = "fiber_grams"
         case detectedItems = "detected_items"
         case thumbnailUrl = "thumbnail_url"
         case date
     }
 
-    init(userId: UUID, title: String, summary: String?, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, detectedItems: [String], thumbnailUrl: String?, date: Date) {
+    init(userId: UUID, title: String, summary: String?, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0, detectedItems: [String], thumbnailUrl: String?, date: Date) {
         self.userId = userId
         self.title = title
         self.summary = summary
@@ -192,6 +278,7 @@ struct DBMealInsert: Codable {
         self.proteinGrams = proteinGrams
         self.carbGrams = carbGrams
         self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams
         self.detectedItems = detectedItems
         self.thumbnailUrl = thumbnailUrl
 
@@ -207,6 +294,7 @@ struct DBMealUpdate: Codable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
     var detectedItems: [String]
     var thumbnailUrl: String?
     var date: String
@@ -218,6 +306,7 @@ struct DBMealUpdate: Codable {
         case proteinGrams = "protein_grams"
         case carbGrams = "carb_grams"
         case fatGrams = "fat_grams"
+        case fiberGrams = "fiber_grams"
         case detectedItems = "detected_items"
         case thumbnailUrl = "thumbnail_url"
         case date
