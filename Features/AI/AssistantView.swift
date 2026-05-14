@@ -32,20 +32,19 @@ struct AssistantView: View {
             HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                Group {
-                    if messages.isEmpty && pendingChange == nil {
-                        welcomeView
-                    } else {
-                        chatView
-                    }
+            Group {
+                if messages.isEmpty && pendingChange == nil {
+                    welcomeView
+                } else {
+                    chatView
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                inputBar
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            inputBar
+        }
         .alert("Error", isPresented: $showError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -463,7 +462,6 @@ struct AssistantView: View {
                     .padding(.vertical, 12)
                     .homeDashboardField(cornerRadius: 22, isActive: isInputFocused)
                     .tint(accentColor)
-                    .disabled(isProcessing)
                     .onSubmit {
                         sendMessage()
                     }
@@ -512,13 +510,13 @@ struct AssistantView: View {
     private func prepareCoachScreenAfterAppear() {
         if didWarmCoachScreen == false {
             didWarmCoachScreen = true
-            Task(priority: .utility) {
+            Task.detached(priority: .utility) {
                 await SupabaseCoachService.prewarmPromptTemplate()
             }
         }
 
         let hasExistingConversation = !messages.isEmpty
-        Task {
+        Task.detached(priority: .utility) {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             PostHogSDK.shared.capture("coach_viewed", properties: [
                 "has_existing_conversation": hasExistingConversation
@@ -654,13 +652,13 @@ struct AssistantView: View {
 
     private func sendMessage() {
         let messageText = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !messageText.isEmpty else { return }
+        guard !messageText.isEmpty, !isProcessing else { return }
 
+        let conversationHistory = messages
         let userMessage = ChatMessage(role: .user, content: messageText)
         messages.append(userMessage)
         inputText = ""
         isProcessing = true
-        isInputFocused = false
 
         // Track message sent
         PostHogSDK.shared.capture("coach_message_sent", properties: [
@@ -668,15 +666,15 @@ struct AssistantView: View {
             "conversation_length": messages.count
         ])
 
-        Task {
-            do {
-                let context = buildUserContext()
-                let request = CoachMessageRequest(
-                    userMessage: messageText,
-                    conversationHistory: Array(messages.dropLast()),
-                    userContext: context
-                )
+        let request = CoachMessageRequest(
+            userMessage: messageText,
+            conversationHistory: conversationHistory,
+            userContext: buildUserContext()
+        )
+        let coachService = coachService
 
+        Task.detached(priority: .userInitiated) {
+            do {
                 let response = try await coachService.sendMessage(request)
 
                 await MainActor.run {
