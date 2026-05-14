@@ -1,5 +1,18 @@
 import SwiftUI
 
+enum AddMealMenuLayout {
+    static let buttonSize: CGFloat = 52
+    static let buttonGap: CGFloat = 10
+    static let centerSpacing: CGFloat = buttonSize + buttonGap
+    static let tabBarContentHeight: CGFloat = 49
+    static let trailingInset: CGFloat = 25
+    static let tabBarIconAlignmentOffset: CGFloat = 16
+
+    static func bottomPadding(for bottomInset: CGFloat) -> CGFloat {
+        max(bottomInset + ((tabBarContentHeight - buttonSize) / 2) - tabBarIconAlignmentOffset, 0)
+    }
+}
+
 private struct AddMealAction: Identifiable {
     let id: String
     let label: String
@@ -19,8 +32,8 @@ struct AddMealMenuOverlay: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private let itemSpacing: CGFloat = 61
-    private let itemSize: CGFloat = 54
+    private let itemSpacing = AddMealMenuLayout.centerSpacing
+    private let itemSize = AddMealMenuLayout.buttonSize
 
     private var actions: [AddMealAction] {
         [
@@ -76,8 +89,8 @@ struct AddMealMenuOverlay: View {
                 }
             }
             .frame(width: itemSize, height: itemSize, alignment: .bottomTrailing)
-            .padding(.trailing, 25)
-            .padding(.bottom, max(bottomInset, 16) + 6)
+            .padding(.trailing, AddMealMenuLayout.trailingInset)
+            .padding(.bottom, AddMealMenuLayout.bottomPadding(for: bottomInset))
         }
         .animation(.easeOut(duration: 0.16), value: isExpanded)
     }
