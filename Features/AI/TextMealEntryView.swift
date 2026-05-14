@@ -6,6 +6,7 @@ struct TextMealEntryView: View {
     let onDismiss: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
@@ -13,30 +14,25 @@ struct TextMealEntryView: View {
     @State private var isSubmitting = false
     @FocusState private var isTextFieldFocused: Bool
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
+    private let accentColor = HomeDashboardStyle.Palette.blue
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.08, green: 0.08, blue: 0.09)
-                    .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        headerCard
-                        mealInputCard
-                        analyzeButton
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 40)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    mealInputSection
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+                .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Log Meal")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text("Describe")
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
 
@@ -46,19 +42,24 @@ struct TextMealEntryView: View {
                         onDismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .padding(8)
-                            .background(
-                                Circle()
-                                    .fill(.white.opacity(0.1))
-                            )
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                     .disabled(isSubmitting)
                 }
+
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isTextFieldFocused = false
+                    }
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(accentColor)
+                }
             }
-            .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .onAppear {
                 PostHogSDK.shared.capture("meal_text_entry_opened")
                 isTextFieldFocused = true
@@ -66,77 +67,33 @@ struct TextMealEntryView: View {
         }
     }
 
-    // MARK: - Header Card
+    // MARK: - Meal Input
 
-    private var headerCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "text.bubble.fill")
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(accentColor)
-
-            Text("Describe your meal")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
-            Text("AI will estimate the nutrition based on your description")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .padding(.horizontal, 20)
-        .background(cardBackground)
-    }
-
-    // MARK: - Meal Input Card
-
-    private var mealInputCard: some View {
+    private var mealInputSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "fork.knife")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(accentColor)
-
-                Text("What did you eat?")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
-            }
-
             ZStack(alignment: .topLeading) {
                 if mealDescription.isEmpty {
-                    Text("e.g., Grilled chicken breast with rice and steamed broccoli, about 6oz of chicken...")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.35))
+                    Text("What did you eat? Add foods and portions...")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.52))
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
+                        .padding(.vertical, 16)
                 }
 
                 TextEditor(text: $mealDescription)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .scrollContentBackground(.hidden)
                     .focused($isTextFieldFocused)
-                    .frame(minHeight: 120, maxHeight: 200)
+                    .frame(minHeight: 165, maxHeight: 210)
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .tint(accentColor)
             }
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.white.opacity(0.06))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(.white.opacity(isTextFieldFocused ? 0.2 : 0.08), lineWidth: 1)
-                    )
-            )
+            .homeDashboardField(cornerRadius: 18, isActive: isTextFieldFocused)
 
-            Text("Include portion sizes for more accurate estimates")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.35))
+            analyzeButton
         }
-        .padding(18)
-        .background(cardBackground)
     }
 
     // MARK: - Analyze Button
@@ -146,30 +103,30 @@ struct TextMealEntryView: View {
             beginAnalysis()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 16, weight: .semibold))
+                if isSubmitting {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                } else {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .heavy))
+                }
 
                 Text(isSubmitting ? "Analyzing..." : "Analyze with AI")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .foregroundStyle(canAnalyze ? .white : .white.opacity(0.4))
+            .foregroundStyle(canAnalyze ? .white : .white.opacity(0.55))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(canAnalyze ? accentColor : accentColor.opacity(0.3))
+                    .fill(canAnalyze ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
         .disabled(!canAnalyze)
     }
 
     // MARK: - Helpers
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
-    }
 
     private var canAnalyze: Bool {
         !isSubmitting && !mealDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

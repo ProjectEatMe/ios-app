@@ -1,6 +1,6 @@
 import SwiftUI
 import Speech
-import AVFoundation
+@preconcurrency import AVFoundation
 import PostHog
 
 private enum VoiceInputPermissionState: Equatable {
@@ -14,15 +14,18 @@ struct AudioMealEntryView: View {
     let onDismiss: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
     @StateObject private var speechRecognizer = SpeechRecognizer()
     @State private var transcribedText = ""
+    @State private var transcriptPrefix = ""
     @State private var permissionState: VoiceInputPermissionState = .checking
     @State private var showPermissionAlert = false
     @State private var recordingStartTime: Date?
     @State private var isSubmitting = false
+    @FocusState private var isTranscriptFocused: Bool
 
     /// Computed property that reflects the actual recording state
     private var isRecording: Bool {
@@ -34,33 +37,26 @@ struct AudioMealEntryView: View {
         speechRecognizer.recordingState.isTransitioning
     }
 
-    private let accentColor = Color(red: 0.95, green: 0.62, blue: 0.22) // Orange accent for mic
+    private let accentColor = HomeDashboardStyle.Palette.orange
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.08, green: 0.08, blue: 0.09)
-                    .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        headerCard
-                        recordingCard
-                        if !transcribedText.isEmpty {
-                            transcriptionCard
-                        }
-                        analyzeButton
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 40)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    recordingCard
+                    transcriptionCard
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 100)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Voice Log")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
 
@@ -71,19 +67,27 @@ struct AudioMealEntryView: View {
                         onDismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .padding(8)
-                            .background(
-                                Circle()
-                                    .fill(.white.opacity(0.1))
-                            )
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                     .disabled(isSubmitting)
                 }
+
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isTranscriptFocused = false
+                    }
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(accentColor)
+                }
             }
-            .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                stickyAnalyzeBar
+            }
             .onAppear {
                 PostHogSDK.shared.capture("meal_voice_entry_opened")
                 checkPermissions()
@@ -93,7 +97,7 @@ struct AudioMealEntryView: View {
                 speechRecognizer.removeInterruptionObserver()
             }
             .onChange(of: speechRecognizer.transcribedText) { _, newValue in
-                transcribedText = newValue
+                mergeSpeechTranscript(newValue)
             }
             .alert("Voice Access Required", isPresented: $showPermissionAlert) {
                 Button("Open Settings") {
@@ -111,45 +115,43 @@ struct AudioMealEntryView: View {
         }
     }
 
-    // MARK: - Header Card
-
-    private var headerCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "mic.fill")
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(accentColor)
-
-            Text("Describe your meal")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-
-            Text("Tap the microphone and speak naturally")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .padding(.horizontal, 20)
-        .background(cardBackground)
-    }
-
     // MARK: - Recording Card
 
     private var recordingCard: some View {
-        VStack(spacing: 20) {
-            // Microphone button with animation
+        VStack(spacing: 18) {
+            HStack(spacing: 12) {
+                HomeDashboardIconBadge(
+                    systemName: "mic.fill",
+                    color: accentColor,
+                    size: 46,
+                    symbolSize: 18
+                )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Speak your meal")
+                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+
+                    Text(statusText)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+
+                Spacer(minLength: 0)
+            }
+
             Button {
                 Task {
                     await toggleRecording()
                 }
             } label: {
                 ZStack {
-                    // Outer pulsing ring when recording
                     if isRecording {
                         Circle()
-                            .stroke(accentColor.opacity(0.3), lineWidth: 3)
-                            .frame(width: 100, height: 100)
+                            .stroke(HomeDashboardStyle.Palette.red.opacity(0.32), lineWidth: 3)
+                            .frame(width: 94, height: 94)
                             .scaleEffect(isRecording ? 1.3 : 1.0)
                             .opacity(isRecording ? 0 : 1)
                             .animation(
@@ -158,119 +160,139 @@ struct AudioMealEntryView: View {
                             )
                     }
 
-                    // Main button
                     Circle()
-                        .fill(isRecording ? Color.red : accentColor)
-                        .frame(width: 80, height: 80)
-                        .shadow(color: (isRecording ? Color.red : accentColor).opacity(0.4), radius: 12, x: 0, y: 4)
+                        .fill(isRecording ? HomeDashboardStyle.Palette.red : accentColor)
+                        .frame(width: 78, height: 78)
+                        .shadow(color: (isRecording ? HomeDashboardStyle.Palette.red : accentColor).opacity(0.42), radius: 16, x: 0, y: 8)
 
                     Image(systemName: isRecording ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 32, weight: .semibold))
+                        .font(.system(size: 30, weight: .heavy))
                         .foregroundStyle(.white)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(HomeDashboardPressButtonStyle())
             .disabled(isRecording ? isTransitioning : permissionState != .authorized || isTransitioning)
 
-            // Status text
-            Text(statusText)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.6))
-
-            // Audio level indicator when recording
             if isRecording {
                 AudioLevelView(level: speechRecognizer.audioLevel)
                     .frame(height: 40)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 8)
+            } else {
+                HomeDashboardStatusPill(
+                    text: permissionState == .authorized ? "Tap mic to record" : "Voice access needed",
+                    systemImage: permissionState == .authorized ? "waveform" : "lock.fill",
+                    color: permissionState == .authorized ? accentColor : HomeDashboardStyle.Palette.red
+                )
             }
 
-            // Error message
             if let errorMessage = speechRecognizer.errorMessage {
                 Text(errorMessage)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.red.opacity(0.8))
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(HomeDashboardStyle.Palette.red)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 20)
-        .background(cardBackground)
+        .padding(20)
+        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
     }
 
     // MARK: - Transcription Card
 
     private var transcriptionCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Image(systemName: "text.quote")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14, weight: .heavy))
                     .foregroundStyle(accentColor)
 
                 Text("Transcription")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
 
                 Spacer()
 
-                Button {
-                    transcribedText = ""
-                    speechRecognizer.resetTranscription()
-                } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .padding(6)
-                        .background(Circle().fill(.white.opacity(0.1)))
+                if !transcribedText.isEmpty {
+                    Button {
+                        resetTranscript()
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
+                    }
+                    .buttonStyle(HomeDashboardPressButtonStyle())
                 }
             }
 
-            Text(transcribedText)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(.white.opacity(0.06))
-                )
+            ZStack(alignment: .topLeading) {
+                if transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("Your transcript will appear here. You can edit it before analysis.")
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.52))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 16)
+                }
+
+                TextEditor(text: $transcribedText)
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .scrollContentBackground(.hidden)
+                    .focused($isTranscriptFocused)
+                    .frame(minHeight: 150)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .tint(accentColor)
+                    .disabled(isRecording || isSubmitting)
+            }
+            .homeDashboardField(cornerRadius: 18, isActive: isTranscriptFocused)
         }
-        .padding(18)
-        .background(cardBackground)
+        .padding(20)
+        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
     }
 
     // MARK: - Analyze Button
+
+    private var stickyAnalyzeBar: some View {
+        VStack(spacing: 0) {
+            analyzeButton
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+        }
+    }
 
     private var analyzeButton: some View {
         Button {
             beginAnalysis()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 16, weight: .semibold))
+                if isSubmitting {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                } else {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .heavy))
+                }
 
                 Text(isSubmitting ? "Analyzing..." : "Analyze with AI")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .foregroundStyle(canAnalyze ? .white : .white.opacity(0.4))
+            .foregroundStyle(canAnalyze ? .white : .white.opacity(0.55))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(canAnalyze ? accentColor : accentColor.opacity(0.3))
+                    .fill(canAnalyze ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
         .disabled(!canAnalyze)
     }
 
     // MARK: - Helpers
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
-    }
 
     private var statusText: String {
         if permissionState == .checking {
@@ -290,6 +312,28 @@ struct AudioMealEntryView: View {
         !isSubmitting
         && !transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         && !speechRecognizer.recordingState.isActive
+    }
+
+    private func mergeSpeechTranscript(_ newValue: String) {
+        let spokenText = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = transcriptPrefix.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if spokenText.isEmpty {
+            guard !prefix.isEmpty else {
+                return
+            }
+            transcribedText = prefix
+        } else if prefix.isEmpty {
+            transcribedText = newValue
+        } else {
+            transcribedText = "\(prefix) \(spokenText)"
+        }
+    }
+
+    private func resetTranscript() {
+        transcribedText = ""
+        transcriptPrefix = ""
+        speechRecognizer.resetTranscription()
     }
 
     private func checkPermissions() {
@@ -370,6 +414,8 @@ struct AudioMealEntryView: View {
 
     private func startRecording() async {
         speechRecognizer.errorMessage = nil
+        transcriptPrefix = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        speechRecognizer.resetTranscription()
         do {
             try await speechRecognizer.startRecording()
             recordingStartTime = Date()

@@ -1,9 +1,10 @@
 import SwiftUI
-import AVFoundation
+@preconcurrency import AVFoundation
 import PostHog
 
 struct BarcodeScannerView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
@@ -17,14 +18,11 @@ struct BarcodeScannerView: View {
     @FocusState private var servingsFieldFocused: Bool
     @FocusState private var weightFieldFocused: Bool
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
+    private let accentColor = HomeDashboardStyle.Palette.carbs
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 0.08, green: 0.08, blue: 0.09)
-                    .ignoresSafeArea()
-
                 if let product {
                     productResultView(product)
                 } else {
@@ -35,7 +33,7 @@ struct BarcodeScannerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text(product != nil ? "Scanned Product" : "Scan Barcode")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
 
@@ -55,43 +53,85 @@ struct BarcodeScannerView: View {
                         if product != nil {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.left")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(.system(size: 14, weight: .heavy))
                                 Text("Rescan")
-                                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                                    .font(.system(size: 15, weight: .black, design: .rounded))
                             }
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         } else {
                             Image(systemName: "xmark")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.5))
-                                .padding(8)
-                                .background(Circle().fill(.white.opacity(0.1)))
+                                .font(.system(size: 14, weight: .heavy))
+                                .foregroundStyle(.white)
+                                .frame(width: 34, height: 34)
+                                .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         }
                     }
                 }
+
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        servingsFieldFocused = false
+                        weightFieldFocused = false
+                    }
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(accentColor)
+                }
             }
-            .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .homeDashboardScreenBackground()
+            .safeAreaInset(edge: .bottom) {
+                if let product {
+                    stickyLogBar(product)
+                }
+            }
         }
     }
 
     // MARK: - Scanner View
 
     private var scannerView: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        VStack(spacing: 18) {
+            HStack(spacing: 12) {
+                HomeDashboardIconBadge(
+                    systemName: "barcode.viewfinder",
+                    color: accentColor,
+                    size: 46,
+                    symbolSize: 18
+                )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Scan barcode")
+                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+
+                    Text("Packaged foods")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.72))
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
 
             BarcodeCameraPreview { barcode in
                 guard scannedBarcode == nil, !isLoading else { return }
                 scannedBarcode = barcode
                 lookupBarcode(barcode)
             }
-            .frame(height: 300)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .frame(height: 340)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(accentColor.opacity(0.5), lineWidth: 2)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1.5)
             )
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
             .padding(.horizontal, 20)
 
             if isLoading {
@@ -99,39 +139,37 @@ struct BarcodeScannerView: View {
                     ProgressView()
                         .tint(accentColor)
                     Text("Looking up product...")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.8))
                 }
             } else if let errorMessage {
                 VStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 32))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(HomeDashboardStyle.Palette.orange)
 
                     Text(errorMessage)
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.78))
                         .multilineTextAlignment(.center)
 
                     Button("Scan Again") {
                         scannedBarcode = nil
                         self.errorMessage = nil
                     }
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(accentColor)
-                    .padding(.top, 4)
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Capsule(style: .continuous).fill(accentColor))
                 }
                 .padding(.horizontal, 40)
             } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 40, weight: .medium))
-                        .foregroundStyle(accentColor)
-
-                    Text("Point your camera at a barcode")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
+                HomeDashboardStatusPill(
+                    text: "Point camera at barcode",
+                    systemImage: "viewfinder",
+                    color: accentColor
+                )
             }
 
             Spacer()
@@ -146,11 +184,10 @@ struct BarcodeScannerView: View {
                 productInfoCard(product)
                 servingsCard(product)
                 nutritionSummaryCard(product)
-                logButton(product)
             }
             .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 40)
+            .padding(.top, 10)
+            .padding(.bottom, 100)
         }
     }
 
@@ -162,7 +199,7 @@ struct BarcodeScannerView: View {
                     case .success(let image):
                         image.resizable().scaledToFit()
                             .frame(maxHeight: 160)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     default:
                         EmptyView()
                     }
@@ -205,10 +242,7 @@ struct BarcodeScannerView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.white.opacity(0.08))
-                    )
+                    .homeDashboardField(cornerRadius: 14, isActive: servingsFieldFocused)
                     .focused($servingsFieldFocused)
                     .onChange(of: servingsText) { _, newValue in
                         guard !weightFieldFocused else { return }
@@ -228,10 +262,7 @@ struct BarcodeScannerView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.white.opacity(0.08))
-                    )
+                    .homeDashboardField(cornerRadius: 14, isActive: weightFieldFocused)
                     .focused($weightFieldFocused)
                     .onChange(of: weightGramsText) { _, newValue in
                         guard !servingsFieldFocused else { return }
@@ -306,10 +337,10 @@ struct BarcodeScannerView: View {
             }
 
             HStack(spacing: 0) {
-                nutrientColumn(value: "\(cal)", label: "kcal", color: Color(red: 0.95, green: 0.45, blue: 0.35))
-                nutrientColumn(value: "\(Int(prot.rounded()))", label: "protein", color: Color(red: 0.95, green: 0.62, blue: 0.22))
-                nutrientColumn(value: "\(Int(carb.rounded()))", label: "carbs", color: Color(red: 0.35, green: 0.55, blue: 0.95))
-                nutrientColumn(value: "\(Int(f.rounded()))", label: "fat", color: Color(red: 0.85, green: 0.35, blue: 0.45))
+                nutrientColumn(value: "\(cal)", label: "kcal", color: HomeDashboardStyle.Palette.orange)
+                nutrientColumn(value: "\(Int(prot.rounded()))", label: "protein", color: HomeDashboardStyle.Palette.protein)
+                nutrientColumn(value: "\(Int(carb.rounded()))", label: "carbs", color: HomeDashboardStyle.Palette.carbs)
+                nutrientColumn(value: "\(Int(f.rounded()))", label: "fat", color: HomeDashboardStyle.Palette.fat)
             }
         }
         .padding(18)
@@ -348,12 +379,26 @@ struct BarcodeScannerView: View {
                     .fill(accentColor)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
+    }
+
+    private func stickyLogBar(_ product: OpenFoodFactsProduct) -> some View {
+        VStack(spacing: 0) {
+            logButton(product)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+        }
     }
 
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 
     // MARK: - Actions
@@ -486,6 +531,10 @@ struct BarcodeCameraPreview: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: BarcodeCameraUIView, context: Context) {}
+
+    static func dismantleUIView(_ uiView: BarcodeCameraUIView, coordinator: ()) {
+        uiView.stopCamera()
+    }
 }
 
 class BarcodeCameraUIView: UIView {
@@ -532,6 +581,15 @@ class BarcodeCameraUIView: UIView {
 
         DispatchQueue.global(qos: .userInitiated).async {
             session.startRunning()
+        }
+    }
+
+    func stopCamera() {
+        guard let captureSession else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            if captureSession.isRunning {
+                captureSession.stopRunning()
+            }
         }
     }
 }

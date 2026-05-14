@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -77,7 +77,9 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
 
     private var activePhotoCaptureProcessor: PhotoCaptureProcessor?
     private var hasConfiguredSession = false
+    private var isConfiguringSession = false
     private var isCapturingPhoto = false
+    private var isViewVisible = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -87,11 +89,13 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        isViewVisible = true
         startSessionIfNeeded()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        isViewVisible = false
         stopSession()
     }
 
@@ -207,52 +211,69 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
     }
 
     private func configureSessionIfNeeded() {
-        guard !hasConfiguredSession else {
+        if hasConfiguredSession {
             startSessionIfNeeded()
             return
         }
 
-        hasConfiguredSession = true
+        guard !isConfiguringSession else {
+            return
+        }
+
+        isConfiguringSession = true
         shutterButton.isEnabled = false
 
-        sessionQueue.async { [weak self] in
+        let captureSession = session
+        let photoOutput = photoOutput
+
+        sessionQueue.async { [weak self, captureSession, photoOutput] in
             guard let self else {
                 return
             }
 
-            self.session.beginConfiguration()
-            self.session.sessionPreset = .photo
-
-            guard
-                let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-                let input = try? AVCaptureDeviceInput(device: device),
-                self.session.canAddInput(input)
-            else {
-                self.session.commitConfiguration()
-                DispatchQueue.main.async {
-                    self.showMessage("The back camera could not be configured.")
+            let configurationError: String? = {
+                captureSession.beginConfiguration()
+                defer {
+                    captureSession.commitConfiguration()
                 }
-                return
-            }
 
-            self.session.addInput(input)
+                captureSession.sessionPreset = .photo
 
-            guard self.session.canAddOutput(self.photoOutput) else {
-                self.session.commitConfiguration()
-                DispatchQueue.main.async {
-                    self.showMessage("Photo capture output could not be configured.")
+                guard
+                    let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                    let input = try? AVCaptureDeviceInput(device: device),
+                    captureSession.canAddInput(input)
+                else {
+                    return "The back camera could not be configured."
                 }
-                return
-            }
 
-            self.session.addOutput(self.photoOutput)
-            self.photoOutput.isHighResolutionCaptureEnabled = true
-            self.session.commitConfiguration()
+                captureSession.addInput(input)
+
+                guard captureSession.canAddOutput(photoOutput) else {
+                    return "Photo capture output could not be configured."
+                }
+
+                captureSession.addOutput(photoOutput)
+                photoOutput.isHighResolutionCaptureEnabled = true
+                return nil
+            }()
 
             DispatchQueue.main.async {
-                self.previewView.previewLayer.session = self.session
+                self.isConfiguringSession = false
+
+                if let configurationError {
+                    self.hasConfiguredSession = false
+                    self.showMessage(configurationError)
+                    return
+                }
+
+                self.hasConfiguredSession = true
+                self.previewView.previewLayer.session = captureSession
                 self.shutterButton.isEnabled = true
-                self.startSessionIfNeeded()
+
+                if self.isViewVisible {
+                    self.startSessionIfNeeded()
+                }
             }
         }
     }
@@ -262,22 +283,26 @@ final class CameraCaptureViewController: UIViewController, UINavigationControlle
             return
         }
 
-        sessionQueue.async { [weak self] in
-            guard let self, !self.session.isRunning else {
+        let captureSession = session
+
+        sessionQueue.async { [captureSession] in
+            guard !captureSession.isRunning else {
                 return
             }
 
-            self.session.startRunning()
+            captureSession.startRunning()
         }
     }
 
     private func stopSession() {
-        sessionQueue.async { [weak self] in
-            guard let self, self.session.isRunning else {
+        let captureSession = session
+
+        sessionQueue.async { [captureSession] in
+            guard captureSession.isRunning else {
                 return
             }
 
-            self.session.stopRunning()
+            captureSession.stopRunning()
         }
     }
 

@@ -7,6 +7,7 @@ struct MealEditorView: View {
     let mealEditor: (any AIMealEditing)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var title: String
     @State private var calories: String
@@ -18,7 +19,7 @@ struct MealEditorView: View {
     @State private var isAIProcessing: Bool = false
     @FocusState private var focusedField: Field?
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
+    private let accentColor = HomeDashboardStyle.Palette.blue
 
     private enum Field: Hashable {
         case title, calories, protein, carbs, fat, chatInput
@@ -38,31 +39,38 @@ struct MealEditorView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        mealNameCard
-                        nutritionCard
-                        if mealEditor != nil {
-                            chatHistoryCard
-                        }
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    mealNameCard
+                    nutritionCard
+                    if mealEditor != nil {
+                        chatHistoryCard
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 20)
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 24)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Edit Meal")
+            .scrollDismissesKeyboard(.interactively)
+            .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Edit Meal")
+                        .font(.system(size: 17, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         dismiss()
                     } label: {
                         Text("Cancel")
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 16, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                 }
 
@@ -71,8 +79,11 @@ struct MealEditorView: View {
                         saveMeal()
                     } label: {
                         Text("Save")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .foregroundStyle(accentColor)
+                            .font(.system(size: 16, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.mint))
                     }
                 }
 
@@ -85,6 +96,7 @@ struct MealEditorView: View {
                     .foregroundStyle(accentColor)
                 }
             }
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 
@@ -98,24 +110,17 @@ struct MealEditorView: View {
                     .foregroundStyle(accentColor)
 
                 Text("Meal Name")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
             }
 
             TextField("Enter meal name", text: $title)
                 .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .focused($focusedField, equals: .title)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(focusedField == .title ? accentColor.opacity(0.5) : Color.clear, lineWidth: 1.5)
-                        )
-                )
+                .homeDashboardField(cornerRadius: 14, isActive: focusedField == .title)
                 .tint(accentColor)
         }
         .padding(18)
@@ -132,14 +137,14 @@ struct MealEditorView: View {
                     .foregroundStyle(accentColor)
 
                 Text("Nutrition")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
             }
 
             VStack(spacing: 12) {
                 nutritionRow(
                     icon: "flame.fill",
-                    iconColor: Color(red: 0.95, green: 0.45, blue: 0.35),
+                    iconColor: HomeDashboardStyle.Palette.orange,
                     title: "Calories",
                     value: $calories,
                     unit: "kcal",
@@ -149,7 +154,7 @@ struct MealEditorView: View {
 
                 nutritionRow(
                     icon: "bolt.fill",
-                    iconColor: Color(red: 0.95, green: 0.62, blue: 0.22),
+                    iconColor: HomeDashboardStyle.Palette.protein,
                     title: "Protein",
                     value: $protein,
                     unit: "g",
@@ -159,7 +164,7 @@ struct MealEditorView: View {
 
                 nutritionRow(
                     icon: "leaf.fill",
-                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
+                    iconColor: HomeDashboardStyle.Palette.carbs,
                     title: "Carbs",
                     value: $carbs,
                     unit: "g",
@@ -169,7 +174,7 @@ struct MealEditorView: View {
 
                 nutritionRow(
                     icon: "drop.fill",
-                    iconColor: Color(red: 0.85, green: 0.35, blue: 0.45),
+                    iconColor: HomeDashboardStyle.Palette.fat,
                     title: "Fat",
                     value: $fat,
                     unit: "g",
@@ -203,14 +208,14 @@ struct MealEditorView: View {
 
             Text(title)
                 .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white.opacity(0.86))
 
             Spacer()
 
             HStack(spacing: 6) {
                 TextField("0", text: value)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .keyboardType(keyboardType)
                     .multilineTextAlignment(.trailing)
                     .focused($focusedField, equals: field)
@@ -219,19 +224,12 @@ struct MealEditorView: View {
 
                 Text(unit)
                     .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.white.opacity(0.52))
                     .frame(width: 30, alignment: .leading)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(uiColor: .tertiarySystemGroupedBackground))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(focusedField == field ? accentColor.opacity(0.5) : Color.clear, lineWidth: 1.5)
-                    )
-            )
+            .homeDashboardField(cornerRadius: 12, isActive: focusedField == field)
         }
     }
 
@@ -245,8 +243,8 @@ struct MealEditorView: View {
                     .foregroundStyle(accentColor)
 
                 Text("AI Chat")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
             }
 
             if !chatHistory.isEmpty {
@@ -272,17 +270,17 @@ struct MealEditorView: View {
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
                 Text(message.content)
                     .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(message.role == .user ? .white : .primary)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(message.role == .user ? accentColor : Color(uiColor: .systemBackground))
+                            .fill(message.role == .user ? accentColor : HomeDashboardStyle.Palette.field(for: colorScheme))
                     )
 
                 Text(message.timestamp, style: .time)
                     .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.white.opacity(0.52))
             }
 
             if message.role == .assistant {
@@ -297,18 +295,11 @@ struct MealEditorView: View {
         HStack(spacing: 12) {
             TextField("Refine your meal...", text: $chatInput)
                 .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .focused($focusedField, equals: .chatInput)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .stroke(focusedField == .chatInput ? accentColor.opacity(0.5) : Color.clear, lineWidth: 1.5)
-                        )
-                )
+                .homeDashboardField(cornerRadius: 20, isActive: focusedField == .chatInput)
                 .tint(accentColor)
                 .disabled(isAIProcessing)
 
@@ -404,7 +395,12 @@ struct MealEditorView: View {
 
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 
     private func saveMeal() {

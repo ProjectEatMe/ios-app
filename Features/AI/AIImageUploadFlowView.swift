@@ -15,6 +15,7 @@ struct AIImageUploadFlowView: View {
     let onRetake: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
@@ -23,31 +24,27 @@ struct AIImageUploadFlowView: View {
     @State private var isSubmitting = false
     @FocusState private var isTextFieldFocused: Bool
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
+    private let accentColor = HomeDashboardStyle.Palette.blue
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.08, green: 0.08, blue: 0.09)
-                    .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        imageCard
-                        notesCard
-                        dateCard
-                        uploadButton
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 40)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    imageCard
+                    notesCard
+                    dateCard
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 100)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Review")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text("Review Photo")
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
 
@@ -57,11 +54,14 @@ struct AIImageUploadFlowView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 14, weight: .heavy))
                             Text("Retake")
-                                .font(.system(size: 15, weight: .medium, design: .rounded))
+                                .font(.system(size: 15, weight: .black, design: .rounded))
                         }
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                     .disabled(isSubmitting)
                 }
@@ -72,19 +72,27 @@ struct AIImageUploadFlowView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .padding(8)
-                            .background(
-                                Circle()
-                                    .fill(.white.opacity(0.1))
-                            )
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                     .disabled(isSubmitting)
                 }
+
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isTextFieldFocused = false
+                    }
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(accentColor)
+                }
             }
-            .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                stickyUploadBar
+            }
         }
     }
 
@@ -96,9 +104,14 @@ struct AIImageUploadFlowView: View {
                 .resizable()
                 .scaledToFill()
                 .frame(maxWidth: .infinity)
-                .frame(height: 320)
+                .frame(height: 300)
                 .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+                )
+                .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
 
             if let sourceNote = capturedPhoto.sourceNote {
                 HStack(spacing: 6) {
@@ -134,11 +147,11 @@ struct AIImageUploadFlowView: View {
                     .foregroundStyle(.white.opacity(0.35))
             }
 
-ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
                 if prompt.isEmpty {
                     Text("Add details like portion size, ingredients...")
                         .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(.white.opacity(0.52))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)
                 }
@@ -153,14 +166,7 @@ ZStack(alignment: .topLeading) {
                     .padding(.vertical, 6)
                     .tint(accentColor)
             }
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.white.opacity(0.06))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(.white.opacity(isTextFieldFocused ? 0.2 : 0.08), lineWidth: 1)
-                    )
-            )
+            .homeDashboardField(cornerRadius: 16, isActive: isTextFieldFocused)
         }
         .padding(18)
         .background(cardBackground)
@@ -191,7 +197,6 @@ ZStack(alignment: .topLeading) {
             .datePickerStyle(.compact)
             .labelsHidden()
             .tint(accentColor)
-            .colorScheme(.dark)
         }
         .padding(18)
         .background(cardBackground)
@@ -199,16 +204,30 @@ ZStack(alignment: .topLeading) {
 
     // MARK: - Upload Button
 
+    private var stickyUploadBar: some View {
+        VStack(spacing: 0) {
+            uploadButton
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+        }
+    }
+
     private var uploadButton: some View {
         Button {
             beginBackgroundUpload()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 16, weight: .semibold))
+                if isSubmitting {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                } else {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .heavy))
+                }
 
                 Text(isSubmitting ? "Analyzing..." : "Analyze with AI")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
@@ -218,7 +237,7 @@ ZStack(alignment: .topLeading) {
                     .fill(accentColor)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
         .disabled(isSubmitting)
     }
 
@@ -226,7 +245,12 @@ ZStack(alignment: .topLeading) {
 
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 
     private func beginBackgroundUpload() {

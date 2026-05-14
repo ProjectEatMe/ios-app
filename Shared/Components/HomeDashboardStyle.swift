@@ -10,6 +10,13 @@ enum HomeDashboardStyle {
         static let berry = Color(red: 1.00, green: 0.22, blue: 0.48)
         static let mint = Color(red: 0.00, green: 0.86, blue: 0.48)
         static let graphite = Color(red: 0.07, green: 0.08, blue: 0.07)
+        static let protein = Color(red: 1.00, green: 0.22, blue: 0.48)
+        static let carbs = Color(red: 0.18, green: 0.66, blue: 1.00)
+        static let fat = Color(red: 1.00, green: 0.62, blue: 0.08)
+        static let success = Color(red: 0.00, green: 0.86, blue: 0.48)
+        static let warning = Color(red: 1.00, green: 0.62, blue: 0.08)
+        static let danger = Color(red: 1.00, green: 0.22, blue: 0.18)
+        static let excess = Color(red: 1.00, green: 0.42, blue: 0.32)
 
         static func screenBackground(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
@@ -69,6 +76,24 @@ enum HomeDashboardStyle {
                 : Color.white.opacity(0.30)
         }
 
+        static func field(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark
+                ? Color.white.opacity(0.17)
+                : Color.white.opacity(0.28)
+        }
+
+        static func chrome(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark
+                ? Color.white.opacity(0.20)
+                : Color.white.opacity(0.34)
+        }
+
+        static func chartTrack(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark
+                ? Color.white.opacity(0.18)
+                : Color.white.opacity(0.26)
+        }
+
         static func softBorder(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.26)
@@ -123,12 +148,68 @@ struct HomeDashboardPanelModifier: ViewModifier {
     }
 }
 
+struct HomeDashboardScreenBackgroundModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
+                    .ignoresSafeArea()
+            )
+    }
+}
+
+struct HomeDashboardFieldModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var cornerRadius: CGFloat = HomeDashboardStyle.Radius.control
+    var isActive = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(HomeDashboardStyle.Palette.field(for: colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(
+                        isActive
+                            ? Color.white.opacity(0.72)
+                            : HomeDashboardStyle.Palette.softBorder(for: colorScheme),
+                        lineWidth: 1
+                    )
+            )
+    }
+}
+
+struct HomeDashboardPressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.84 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
+    }
+}
+
 extension View {
+    func homeDashboardScreenBackground() -> some View {
+        modifier(HomeDashboardScreenBackgroundModifier())
+    }
+
     func homeDashboardPanel(
         cornerRadius: CGFloat = HomeDashboardStyle.Radius.panel,
         fill: Color? = nil
     ) -> some View {
         modifier(HomeDashboardPanelModifier(cornerRadius: cornerRadius, fill: fill))
+    }
+
+    func homeDashboardField(
+        cornerRadius: CGFloat = HomeDashboardStyle.Radius.control,
+        isActive: Bool = false
+    ) -> some View {
+        modifier(HomeDashboardFieldModifier(cornerRadius: cornerRadius, isActive: isActive))
     }
 }
 

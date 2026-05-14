@@ -7,13 +7,14 @@ struct DayDetailView: View {
 
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
+    @Environment(\.colorScheme) private var colorScheme
     @State private var meals: [Meal] = []
     @State private var isLoading = true
     @State private var hasLoadedMeals = false
     @State private var selectedMeal: Meal?
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
-    private let overColor = Color(red: 0.95, green: 0.45, blue: 0.35)
+    private let accentColor = HomeDashboardStyle.Palette.mint
+    private let overColor = HomeDashboardStyle.Palette.excess
 
     private var readyMeals: [Meal] {
         meals.filter { !$0.isAnalyzing && !$0.isFailed }
@@ -43,7 +44,7 @@ struct DayDetailView: View {
             .padding(.top, 16)
             .padding(.bottom, 40)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .homeDashboardScreenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadMeals()
@@ -79,18 +80,20 @@ struct DayDetailView: View {
         return HStack {
             HStack(spacing: 12) {
                 Text(dayStats.weekdayName)
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 36, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
 
                 if isToday {
                     Text("Today")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(accentColor)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(
                             Capsule()
-                                .fill(accentColor.opacity(0.15))
+                                .fill(accentColor.opacity(0.32))
                         )
                 }
             }
@@ -99,12 +102,16 @@ struct DayDetailView: View {
 
             Text(dayStats.shortDate)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(
                     Capsule()
-                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                        .fill(HomeDashboardStyle.Palette.chrome(for: colorScheme))
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                 )
         }
     }
@@ -125,19 +132,17 @@ struct DayDetailView: View {
     }
 
     private var calorieArcGradient: LinearGradient {
-        if isCaloriesOver {
-            return LinearGradient(
-                colors: [Color(red: 0.95, green: 0.45, blue: 0.35), Color(red: 0.85, green: 0.30, blue: 0.25)],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        } else {
-            return LinearGradient(
-                colors: [Color(red: 0.35, green: 0.78, blue: 0.48), Color(red: 0.28, green: 0.65, blue: 0.40)],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
+        LinearGradient(
+            colors: [HomeDashboardStyle.Palette.orange, HomeDashboardStyle.Palette.mint],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private var calorieExcessCapProgress: CGFloat {
+        guard nutritionStore.goals.calories > 0, caloriesOverAmount > 0 else { return 0 }
+        let excessRatio = CGFloat(caloriesOverAmount) / CGFloat(nutritionStore.goals.calories)
+        return min(max(excessRatio, 0.04), 0.22)
     }
 
     private var calorieCard: some View {
@@ -145,7 +150,7 @@ struct DayDetailView: View {
             ZStack {
                 ArcShape()
                     .stroke(
-                        Color(uiColor: .systemGray5),
+                        HomeDashboardStyle.Palette.chartTrack(for: colorScheme),
                         style: StrokeStyle(lineWidth: 14, lineCap: .round)
                     )
 
@@ -156,18 +161,17 @@ struct DayDetailView: View {
                     )
 
                 if isCaloriesOver {
-                    ArcShape(progress: 1.0)
+                    ArcShape(startProgress: 1.0 - calorieExcessCapProgress, progress: 1.0)
                         .stroke(
-                            Color(red: 0.95, green: 0.45, blue: 0.35).opacity(0.3),
-                            style: StrokeStyle(lineWidth: 20, lineCap: .round)
+                            overColor,
+                            style: StrokeStyle(lineWidth: 14, lineCap: .round)
                         )
-                        .blur(radius: 4)
                 }
 
                 VStack(spacing: 2) {
                     Text("\(displayedTotals.calories)")
                         .font(.system(size: 56, weight: .bold, design: .rounded))
-                        .foregroundStyle(isCaloriesOver ? overColor : .primary)
+                        .foregroundStyle(.primary)
 
                     if isCaloriesOver {
                         Text("+\(caloriesOverAmount) over")
@@ -203,25 +207,19 @@ struct DayDetailView: View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .stroke(Color(uiColor: .systemGray5), lineWidth: 6)
-
-                if macro.isOver {
-                    Circle()
-                        .stroke(overColor.opacity(0.3), lineWidth: 10)
-                        .blur(radius: 3)
-                }
+                    .stroke(HomeDashboardStyle.Palette.chartTrack(for: colorScheme), lineWidth: 6)
 
                 Circle()
                     .trim(from: 0, to: macro.progress)
                     .stroke(
-                        macro.isOver ? overColor : macro.color,
+                        macro.color,
                         style: StrokeStyle(lineWidth: 6, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
 
                 Text("\(macro.value)")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(macro.isOver ? overColor : .primary)
+                    .foregroundStyle(.primary)
             }
             .frame(width: 56, height: 56)
 
@@ -253,21 +251,21 @@ struct DayDetailView: View {
                 value: Int(displayedTotals.proteinGrams.rounded()),
                 goal: Int(nutritionStore.goals.proteinGrams.rounded()),
                 progress: progress(current: displayedTotals.proteinGrams, goal: nutritionStore.goals.proteinGrams),
-                color: Color(red: 0.95, green: 0.62, blue: 0.22)
+                color: HomeDashboardStyle.Palette.protein
             ),
             MacroSummaryData(
                 name: "Carbs",
                 value: Int(displayedTotals.carbGrams.rounded()),
                 goal: Int(nutritionStore.goals.carbGrams.rounded()),
                 progress: progress(current: displayedTotals.carbGrams, goal: nutritionStore.goals.carbGrams),
-                color: Color(red: 0.35, green: 0.55, blue: 0.95)
+                color: HomeDashboardStyle.Palette.carbs
             ),
             MacroSummaryData(
                 name: "Fat",
                 value: Int(displayedTotals.fatGrams.rounded()),
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: displayedTotals.fatGrams, goal: nutritionStore.goals.fatGrams),
-                color: Color(red: 0.85, green: 0.35, blue: 0.45)
+                color: HomeDashboardStyle.Palette.fat
             )
         ]
     }
@@ -283,19 +281,23 @@ struct DayDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("Meals")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
 
                 Spacer()
 
                 Text("\(displayedMealCount)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(
                         Capsule()
-                            .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                            .fill(HomeDashboardStyle.Palette.chrome(for: colorScheme))
+                    )
+                    .overlay(
+                        Capsule()
+                            .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                     )
             }
 
@@ -419,7 +421,7 @@ struct DayDetailView: View {
                     placeholderThumbnail(size: size)
                 case .empty:
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                        .fill(HomeDashboardStyle.Palette.recessed(for: colorScheme))
                         .frame(width: size, height: size)
                         .overlay(ProgressView().scaleEffect(0.8))
                 @unknown default:
@@ -433,7 +435,7 @@ struct DayDetailView: View {
 
     private func placeholderThumbnail(size: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+            .fill(HomeDashboardStyle.Palette.recessed(for: colorScheme))
             .frame(width: size, height: size)
             .overlay(
                 Image(systemName: "photo")
@@ -473,8 +475,13 @@ struct DayDetailView: View {
     // MARK: - Helpers
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+        RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 }
 
@@ -500,13 +507,16 @@ private struct MacroSummaryData: Identifiable {
 // MARK: - Arc Shape
 
 private struct ArcShape: Shape {
+    var startProgress: CGFloat = 0
     var progress: CGFloat = 1
 
     func path(in rect: CGRect) -> Path {
         let center = CGPoint(x: rect.midX, y: rect.maxY - 10)
         let radius = min(rect.width / 2, rect.height) - 20
-        let startAngle = Angle.degrees(180)
-        let endAngle = Angle.degrees(180 + (180 * Double(progress)))
+        let clampedStart = min(max(startProgress, 0), 1)
+        let clampedEnd = min(max(progress, clampedStart), 1)
+        let startAngle = Angle.degrees(180 + (180 * Double(clampedStart)))
+        let endAngle = Angle.degrees(180 + (180 * Double(clampedEnd)))
 
         var path = Path()
         path.addArc(

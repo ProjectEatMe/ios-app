@@ -24,9 +24,9 @@ struct AddMealMenuOverlay: View {
 
     private var actions: [AddMealAction] {
         [
-            AddMealAction(id: "camera", label: "Camera", icon: "camera.fill", color: HomeDashboardStyle.Palette.blue, action: onCameraTapped),
+            AddMealAction(id: "camera", label: "Photo", icon: "camera.fill", color: HomeDashboardStyle.Palette.blue, action: onCameraTapped),
+            AddMealAction(id: "note", label: "Describe", icon: "text.alignleft", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
             AddMealAction(id: "voice", label: "Voice", icon: "waveform", color: HomeDashboardStyle.Palette.orange, action: onMicrophoneTapped),
-            AddMealAction(id: "note", label: "Note", icon: "text.alignleft", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
             AddMealAction(id: "manual", label: "Manual", icon: "number", color: HomeDashboardStyle.Palette.berry, action: onManualTapped),
             AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.mint, action: onScaleTapped)
         ]
