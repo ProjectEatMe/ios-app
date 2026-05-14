@@ -101,6 +101,7 @@ struct SupabaseCoachService: AICoaching {
     private let edgeFunctionURL: URL
     private let requestTimeout: TimeInterval
     private let retryPolicy: KimiRetryPolicy
+    private let maxEmptyContentAttempts = 2
 
     init(
         session: URLSession = .shared,
@@ -119,7 +120,7 @@ struct SupabaseCoachService: AICoaching {
     }
 
     func sendMessage(_ request: CoachMessageRequest) async throws -> CoachMessageResponse {
-        let systemPrompt = try buildSystemPrompt(context: request.userContext)
+        let systemPrompt = try await buildSystemPrompt(context: request.userContext)
 
         var messages: [KimiChatMessage] = [
             KimiChatMessage(role: "system", content: .text(systemPrompt))
@@ -135,24 +136,37 @@ struct SupabaseCoachService: AICoaching {
         let payload = KimiChatRequest(
             model: model,
             messages: messages,
-            maxCompletionTokens: 1000
+            responseFormat: .jsonObject,
+            maxCompletionTokens: 1600,
+            thinking: .disabled
         )
 
-        let decoded = try await sendToEdgeFunction(payload)
-        guard let responseText = decoded.messageText else {
-            throw CoachServiceError.invalidResponse
+        var lastEmptyResponse: KimiChatResponse?
+        for attempt in 1...maxEmptyContentAttempts {
+            let decoded = try await sendToEdgeFunction(payload)
+            if let responseText = decoded.messageText {
+                return parseResponse(responseText)
+            }
+
+            lastEmptyResponse = decoded
+            guard attempt < maxEmptyContentAttempts else {
+                break
+            }
+
+            try await Task.sleep(nanoseconds: retryPolicy.delayNanoseconds(forAttempt: attempt))
         }
 
-        return parseResponse(responseText)
+        throw CoachServiceError.emptyMessageContent(
+            diagnostic: lastEmptyResponse?.diagnosticSummary ?? "Coach response did not include visible message content."
+        )
     }
 
-    private func buildSystemPrompt(context: CoachUserContext) throws -> String {
-        guard let url = Bundle.main.url(forResource: "coach-system-prompt", withExtension: "txt") else {
-            throw CoachServiceError.missingPromptTemplate
-        }
+    static func prewarmPromptTemplate() async {
+        await CoachPromptTemplateStore.shared.prewarm()
+    }
 
-        var template = try String(contentsOf: url, encoding: .utf8)
-
+    private func buildSystemPrompt(context: CoachUserContext) async throws -> String {
+        var template = try await CoachPromptTemplateStore.shared.load()
         template = template.replacingOccurrences(of: "{{USER_NAME}}", with: context.displayName.isEmpty ? "there" : context.displayName)
         template = template.replacingOccurrences(of: "{{USER_AGE}}", with: String(context.age))
         template = template.replacingOccurrences(of: "{{USER_GENDER}}", with: context.gender)
@@ -185,12 +199,35 @@ struct SupabaseCoachService: AICoaching {
     }
 
     private func parseResponse(_ text: String) -> CoachMessageResponse {
+        if let structuredResponse = parseStructuredResponse(text) {
+            return structuredResponse
+        }
+
         let proposedChange = extractProposedChange(from: text)
         let cleanedMessage = removeJSONBlock(from: text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
 
         return CoachMessageResponse(
-            message: cleanedMessage.trimmingCharacters(in: .whitespacesAndNewlines),
+            message: cleanedMessage.isEmpty ? "I found an update for you to review." : cleanedMessage,
             proposedChange: proposedChange
+        )
+    }
+
+    private func parseStructuredResponse(_ text: String) -> CoachMessageResponse? {
+        guard let jsonString = extractFirstJSONObject(from: text),
+              let data = jsonString.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(CoachStructuredResponse.self, from: data) else {
+            return nil
+        }
+
+        let message = decoded.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard message.isEmpty == false else {
+            return nil
+        }
+
+        return CoachMessageResponse(
+            message: message,
+            proposedChange: decoded.proposedChange?.proposedChange
         )
     }
 
@@ -234,6 +271,26 @@ struct SupabaseCoachService: AICoaching {
         }
 
         return nil
+    }
+
+    private func extractFirstJSONObject(from text: String) -> String? {
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if trimmedText.hasPrefix("```"),
+           let firstNewline = trimmedText.firstIndex(of: "\n"),
+           let closingFence = trimmedText.range(of: "```", options: .backwards),
+           closingFence.lowerBound > firstNewline {
+            let fencedBody = trimmedText[firstNewline..<closingFence.lowerBound]
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return extractFirstJSONObject(from: fencedBody)
+        }
+
+        guard let start = trimmedText.firstIndex(of: "{"),
+              let end = findMatchingBrace(in: trimmedText, from: start) else {
+            return nil
+        }
+
+        return String(trimmedText[start...end])
     }
 
     private func parseChangeJSON(_ jsonString: String) -> ProposedChange? {
@@ -328,7 +385,10 @@ struct SupabaseCoachService: AICoaching {
             throw CoachServiceError.apiError(statusCode: httpResponse.statusCode, message: errorMessage)
         }
 
-        return try JSONDecoder().decode(KimiChatResponse.self, from: data)
+        let rawResponseBody = String(data: data, encoding: .utf8)
+        return try JSONDecoder()
+            .decode(KimiChatResponse.self, from: data)
+            .withRawResponseBody(rawResponseBody)
     }
 
     private func parseErrorMessage(from data: Data) -> String? {
@@ -344,12 +404,113 @@ struct SupabaseCoachService: AICoaching {
     }
 }
 
+private actor CoachPromptTemplateStore {
+    static let shared = CoachPromptTemplateStore()
+
+    private var cachedTemplate: String?
+
+    func load() throws -> String {
+        if let cachedTemplate {
+            return cachedTemplate
+        }
+
+        guard let url = Bundle.main.url(forResource: "coach-system-prompt", withExtension: "txt") else {
+            throw CoachServiceError.missingPromptTemplate
+        }
+
+        let template = try String(contentsOf: url, encoding: .utf8)
+        cachedTemplate = template
+        return template
+    }
+
+    func prewarm() {
+        _ = try? load()
+    }
+}
+
+private struct CoachStructuredResponse: Decodable {
+    let message: String
+    let proposedChange: CoachStructuredChange?
+
+    enum CodingKeys: String, CodingKey {
+        case message
+        case proposedChange
+        case change
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decodeIfPresent(String.self, forKey: .message) ?? ""
+        proposedChange = try container.decodeIfPresent(CoachStructuredChange.self, forKey: .proposedChange)
+            ?? container.decodeIfPresent(CoachStructuredChange.self, forKey: .change)
+    }
+}
+
+private struct CoachStructuredChange: Decodable {
+    let action: String
+    let description: String
+    let changes: [String: StructuredChangeValue]
+
+    enum CodingKeys: String, CodingKey {
+        case action
+        case type
+        case description
+        case changes
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        action = try container.decodeIfPresent(String.self, forKey: .action)
+            ?? container.decodeIfPresent(String.self, forKey: .type)
+            ?? ""
+        description = try container.decodeIfPresent(String.self, forKey: .description) ?? "Update your settings"
+        changes = try container.decodeIfPresent([String: StructuredChangeValue].self, forKey: .changes) ?? [:]
+    }
+
+    var proposedChange: ProposedChange? {
+        guard let type = ProposedChangeType(rawValue: action), changes.isEmpty == false else {
+            return nil
+        }
+
+        return ProposedChange(
+            type: type,
+            description: description,
+            changes: changes.mapValues(\.changeValue)
+        )
+    }
+}
+
+private struct StructuredChangeValue: Decodable {
+    let changeValue: ChangeValue
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+
+        if let intValue = try? container.decode(Int.self) {
+            changeValue = .int(intValue)
+        } else if let doubleValue = try? container.decode(Double.self) {
+            changeValue = .double(doubleValue)
+        } else if let stringValue = try? container.decode(String.self) {
+            changeValue = .string(stringValue)
+        } else {
+            throw DecodingError.typeMismatch(
+                StructuredChangeValue.self,
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Unsupported coach change value."
+                )
+            )
+        }
+    }
+}
+
 // MARK: - Error Types
 
 enum CoachServiceError: LocalizedError {
     case missingAPIKey
     case missingPromptTemplate
     case invalidResponse
+    case emptyMessageContent(diagnostic: String)
     case apiError(statusCode: Int, message: String)
 
     var errorDescription: String? {
@@ -359,9 +520,18 @@ enum CoachServiceError: LocalizedError {
         case .missingPromptTemplate:
             return "Coach system prompt template not found."
         case .invalidResponse:
-            return "Invalid response from AI."
+            return "Coach response was unreadable. Please try again."
+        case .emptyMessageContent:
+            return "Coach returned an empty answer. Please try again."
         case .apiError(let statusCode, let message):
             return "AI error (\(statusCode)): \(message)"
         }
+    }
+
+    var diagnosticSummary: String? {
+        if case .emptyMessageContent(let diagnostic) = self {
+            return diagnostic
+        }
+        return nil
     }
 }

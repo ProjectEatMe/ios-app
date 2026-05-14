@@ -334,6 +334,11 @@ struct KimiChatResponse: Decodable, Sendable {
                 return trimmedText
             }
 
+            let trimmedRefusal = refusal?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let trimmedRefusal, trimmedRefusal.isEmpty == false {
+                return trimmedRefusal
+            }
+
             return nil
         }
     }
