@@ -5,13 +5,15 @@ struct WeightGraphView: View {
     let goalWeight: Int
     let period: WeightGraphPeriod
 
+    @Environment(\.colorScheme) private var colorScheme
+
     enum WeightGraphPeriod {
         case week
         case month
     }
 
-    private let accentColor = Color(red: 0.55, green: 0.35, blue: 0.85)
-    private let lineColor = Color(red: 0.38, green: 0.58, blue: 0.92)
+    private let accentColor = HomeDashboardStyle.Palette.mint
+    private let lineColor = HomeDashboardStyle.Palette.blue
     private let chartHeight: CGFloat = 156
     private let horizontalInset: CGFloat = 10
     private let verticalInset: CGFloat = 12
@@ -29,8 +31,8 @@ struct WeightGraphView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "scalemass")
-                .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 32, weight: .heavy))
+                .foregroundStyle(HomeDashboardStyle.Palette.mint)
 
             Text("No weight data yet")
                 .font(.system(size: 15, weight: .medium, design: .rounded))
@@ -61,12 +63,12 @@ struct WeightGraphView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Weight Trend")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(.secondary)
 
                 if let latestWeight = latestPoint?.weight {
                     Text("\(latestWeight) lbs")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .font(.system(size: 34, weight: .black, design: .rounded))
                         .foregroundStyle(.primary)
                 }
             }
@@ -130,7 +132,7 @@ struct WeightGraphView: View {
                         .frame(width: isLatest ? 12 : 9, height: isLatest ? 12 : 9)
                         .overlay(
                             Circle()
-                                .stroke(Color(uiColor: .secondarySystemGroupedBackground), lineWidth: 3)
+                                .stroke(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme), lineWidth: 3)
                         )
                         .position(location)
 
@@ -166,7 +168,7 @@ struct WeightGraphView: View {
                 path.addLine(to: CGPoint(x: max(size.width - horizontalInset, horizontalInset), y: y))
             }
             .stroke(
-                Color(uiColor: .tertiaryLabel),
+                HomeDashboardStyle.Palette.softBorder(for: colorScheme),
                 style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [4, 5])
             )
 
@@ -177,7 +179,7 @@ struct WeightGraphView: View {
                 .padding(.vertical, 2)
                 .background(
                     Capsule()
-                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                        .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
                 )
                 .position(x: max(size.width - 22, 22), y: max(y - 12, 10))
         }
@@ -193,7 +195,7 @@ struct WeightGraphView: View {
             }
         }
         .stroke(
-            Color(uiColor: .separator).opacity(0.35),
+            Color.white.opacity(colorScheme == .dark ? 0.20 : 0.28),
             style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 6])
         )
     }
@@ -321,7 +323,7 @@ struct WeightGraphView: View {
         }
 
         if latest.weight == first.weight { return .secondary }
-        return latest.weight < first.weight ? Color(red: 0.35, green: 0.78, blue: 0.48) : Color(red: 0.95, green: 0.45, blue: 0.35)
+        return latest.weight < first.weight ? HomeDashboardStyle.Palette.mint : HomeDashboardStyle.Palette.orange
     }
 
     private var monthAxisDates: [Date] {
@@ -391,7 +393,12 @@ struct WeightGraphView: View {
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+        RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 }

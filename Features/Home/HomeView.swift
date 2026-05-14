@@ -118,18 +118,7 @@ struct HomeView: View {
     }
 
     private var calorieProgressFill: LinearGradient {
-        if isCaloriesOver {
-            return LinearGradient(
-                colors: [
-                    Color(red: 1.00, green: 0.18, blue: 0.16),
-                    Color(red: 1.00, green: 0.70, blue: 0.10)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-
-        return LinearGradient(
+        LinearGradient(
             colors: [
                 Color(red: 0.16, green: 0.34, blue: 1.00),
                 Color(red: 0.16, green: 0.76, blue: 1.00),
@@ -143,7 +132,7 @@ struct HomeView: View {
 
     private var calorieStatusColor: Color {
         if isCaloriesOver {
-            return HomeDashboardStyle.Palette.red
+            return HomeDashboardStyle.Palette.excess
         }
         return HomeDashboardStyle.Palette.mint
     }
@@ -151,6 +140,7 @@ struct HomeView: View {
     private var calorieProgressBar: some View {
         GeometryReader { geometry in
             let progressWidth = max(24, geometry.size.width * calorieProgress)
+            let excessWidth = calorieExcessCapWidth(in: geometry.size.width)
 
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -173,6 +163,14 @@ struct HomeView: View {
                             .padding(.top, 3)
                     }
                     .shadow(color: calorieStatusColor.opacity(0.48), radius: 13, x: 0, y: 5)
+
+                if isCaloriesOver, excessWidth > 0 {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(HomeDashboardStyle.Palette.excess)
+                        .frame(width: excessWidth)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .shadow(color: HomeDashboardStyle.Palette.excess.opacity(0.34), radius: 8, x: 0, y: 3)
+                }
             }
         }
         .frame(height: 18)
@@ -183,20 +181,14 @@ struct HomeView: View {
     private var calorieHeroHeader: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(HomeDashboardStyle.Palette.orange)
-                        .frame(width: 8, height: 8)
-
-                    Text("Daily energy")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.secondary)
-                }
+                Text("Daily energy")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.secondary)
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(nutritionStore.totals.calories)")
                         .font(.system(size: 52, weight: .black, design: .rounded))
-                        .foregroundStyle(isCaloriesOver ? HomeDashboardStyle.Palette.red : .primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
 
@@ -232,15 +224,6 @@ struct HomeView: View {
         }
     }
 
-    private var heroBottomAccent: some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(HomeDashboardStyle.Palette.orange)
-            .frame(width: 54, height: 6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .offset(x: 22, y: 4)
-            .allowsHitTesting(false)
-    }
-
     private var calorieCard: some View {
         VStack(alignment: .leading, spacing: 13) {
             calorieHeroHeader
@@ -249,7 +232,6 @@ struct HomeView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .homeDashboardPanel(fill: HomeDashboardStyle.Palette.energyPanel(for: colorScheme))
-        .overlay(heroBottomAccent)
     }
 
     private var hasMeals: Bool {
@@ -293,10 +275,8 @@ struct HomeView: View {
         }
     }
 
-    private let overColor = HomeDashboardStyle.Palette.red
-
     private func compactMacroMetric(_ macro: MacroSummary) -> some View {
-        let displayColor = macro.isOver ? overColor : macro.color
+        let displayColor = macro.color
 
         return VStack(alignment: .leading, spacing: 6) {
             Text(macro.name)
@@ -305,11 +285,21 @@ struct HomeView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
 
-            Text(macro.valueLabel)
-                .font(.system(size: 14, weight: .black, design: .rounded))
-                .foregroundStyle(macro.isOver ? overColor : .primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(macro.valueLabel)
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+
+                if macro.isOver {
+                    Text("+\(macro.overAmount)")
+                        .font(.system(size: 9, weight: .black, design: .rounded))
+                        .foregroundStyle(HomeDashboardStyle.Palette.excess)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
 
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
@@ -321,6 +311,13 @@ struct HomeView: View {
                             .fill(displayColor)
                             .frame(width: max(6, geometry.size.width * macro.progress))
                             .shadow(color: displayColor.opacity(0.42), radius: 4, x: 0, y: 2)
+
+                        if macro.isOver {
+                            Capsule(style: .continuous)
+                                .fill(HomeDashboardStyle.Palette.excess)
+                                .frame(width: macroExcessCapWidth(for: macro, in: geometry.size.width))
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                     }
                 }
             }
@@ -742,7 +739,7 @@ struct HomeView: View {
         if readyMeals.isEmpty {
             return "camera"
         } else if nutritionStore.totals.calories > nutritionStore.goals.calories {
-            return "exclamationmark.triangle.fill"
+            return "plus.circle.fill"
         } else if nutritionStore.totals.calories == nutritionStore.goals.calories {
             return "checkmark.circle.fill"
         } else {
@@ -752,7 +749,7 @@ struct HomeView: View {
 
     private var insightColor: Color {
         if nutritionStore.totals.calories > nutritionStore.goals.calories {
-            return HomeDashboardStyle.Palette.red
+            return HomeDashboardStyle.Palette.excess
         } else if nutritionStore.totals.calories == nutritionStore.goals.calories {
             return HomeDashboardStyle.Palette.mint
         } else {
@@ -784,6 +781,18 @@ struct HomeView: View {
     private func progress(current: Double, goal: Double) -> CGFloat {
         guard goal > 0 else { return 0 }
         return CGFloat(min(max(current / goal, 0), 1))
+    }
+
+    private func calorieExcessCapWidth(in totalWidth: CGFloat) -> CGFloat {
+        let goal = nutritionStore.goals.calories
+        let excess = nutritionStore.totals.calories - goal
+        guard goal > 0, excess > 0, totalWidth > 0 else { return 0 }
+        return min(max(CGFloat(excess) / CGFloat(goal) * totalWidth, 12), totalWidth * 0.22)
+    }
+
+    private func macroExcessCapWidth(for macro: MacroSummary, in totalWidth: CGFloat) -> CGFloat {
+        guard let goal = macro.goal, goal > 0, macro.overAmount > 0, totalWidth > 0 else { return 0 }
+        return min(max(CGFloat(macro.overAmount) / CGFloat(goal) * totalWidth, 6), totalWidth * 0.28)
     }
 }
 

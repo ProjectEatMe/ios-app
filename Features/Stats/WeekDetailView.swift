@@ -7,11 +7,12 @@ struct WeekDetailView: View {
 
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
+    @Environment(\.colorScheme) private var colorScheme
     @State private var dailyStats: [DayStats] = []
     @State private var isLoading = true
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
-    private let overColor = Color(red: 0.95, green: 0.45, blue: 0.35)
+    private let accentColor = HomeDashboardStyle.Palette.mint
+    private let overColor = HomeDashboardStyle.Palette.excess
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -24,7 +25,7 @@ struct WeekDetailView: View {
             .padding(.top, 16)
             .padding(.bottom, 40)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .homeDashboardScreenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadDailyStats()
@@ -48,19 +49,25 @@ struct WeekDetailView: View {
     private var headerSection: some View {
         HStack {
             Text(weekStats.isCurrentWeek ? "This Week" : "Week \(weekStats.weekNumber)")
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
+                .font(.system(size: 36, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
 
             Spacer()
 
             Text(weekStats.dateRange)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(
                     Capsule()
-                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                        .fill(HomeDashboardStyle.Palette.chrome(for: colorScheme))
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                 )
         }
     }
@@ -72,28 +79,31 @@ struct WeekDetailView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Weekly Calories")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
 
-                    Text("\(dailyStats.map(\.totals.calories).reduce(0, +))")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                    + Text(" kcal")
-                        .font(.system(size: 16, weight: .medium, design: .rounded))
-                        .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(dailyStats.map(\.totals.calories).reduce(0, +))")
+                            .font(.system(size: 34, weight: .black, design: .rounded))
+                            .foregroundStyle(.primary)
+
+                        Text("kcal")
+                            .font(.system(size: 16, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 4) {
                     Text("Daily Avg")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(.tertiary)
 
                     let daysWithData = dailyStats.filter { $0.totals.calories > 0 }.count
                     let avg = daysWithData > 0 ? dailyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
                     Text("\(avg) kcal")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -101,21 +111,17 @@ struct WeekDetailView: View {
             // Bar Chart
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(dailyStats) { day in
-                    let isOver = day.totals.calories > nutritionStore.goals.calories
                     let isToday = Calendar.current.isDateInToday(day.date)
 
                     VStack(spacing: 8) {
                         // Bar
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(barColor(isOver: isOver, isToday: isToday))
-                            .frame(height: barHeight(for: day.totals.calories, in: dailyStats))
+                        calorieChartBar(
+                            calories: day.totals.calories,
+                            goal: nutritionStore.goals.calories,
+                            height: barHeight(for: day.totals.calories, in: dailyStats),
+                            baseColor: barColor(isToday: isToday)
+                        )
                             .frame(maxWidth: .infinity)
-                            .overlay(
-                                isOver ?
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .stroke(overColor, lineWidth: 2)
-                                    : nil
-                            )
 
                         // Day label with dot indicator for today
                         VStack(spacing: 4) {
@@ -158,13 +164,11 @@ struct WeekDetailView: View {
         return max(ratio * 100, calories > 0 ? 10 : 4)
     }
 
-    private func barColor(isOver: Bool, isToday: Bool) -> Color {
-        if isOver {
-            return overColor
-        } else if isToday {
+    private func barColor(isToday: Bool) -> Color {
+        if isToday {
             return accentColor
         } else {
-            return accentColor.opacity(0.4)
+            return HomeDashboardStyle.Palette.orange.opacity(0.64)
         }
     }
 
@@ -177,8 +181,8 @@ struct WeekDetailView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
+                .font(.system(size: 22, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
 
             if isLoading {
                 loadingCard
@@ -186,8 +190,8 @@ struct WeekDetailView: View {
                 if let todayStats {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Today")
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.72))
 
                         NavigationLink(value: todayStats) {
                             dayCard(todayStats)
@@ -199,8 +203,8 @@ struct WeekDetailView: View {
                 if !earlierStats.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(weekStats.isCurrentWeek ? "Earlier This Week" : "Days")
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.72))
 
                         VStack(spacing: 12) {
                             ForEach(earlierStats) { day in
@@ -288,13 +292,7 @@ struct WeekDetailView: View {
                     HStack(spacing: 4) {
                         Text("\(day.totals.calories)")
                             .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .foregroundStyle(isCaloriesOver ? overColor : .primary)
-
-                        if isCaloriesOver {
-                            Image(systemName: "arrow.up.circle.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(overColor)
-                        }
+                            .foregroundStyle(.primary)
                     }
 
                     if isCaloriesOver {
@@ -310,18 +308,11 @@ struct WeekDetailView: View {
             }
 
             // Progress bar
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(isCaloriesOver ? overColor.opacity(0.2) : Color(uiColor: .systemGray5))
-                        .frame(height: 8)
-
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(progressColor(for: day))
-                        .frame(width: progressWidth(for: day, in: geometry.size.width), height: 8)
-                }
-            }
-            .frame(height: 8)
+            horizontalCalorieProgressBar(
+                current: day.totals.calories,
+                goal: nutritionStore.goals.calories,
+                baseColor: progressColor(for: day)
+            )
 
             // Macros row
             HStack(spacing: 0) {
@@ -329,7 +320,7 @@ struct WeekDetailView: View {
                     name: "Protein",
                     value: Int(day.totals.proteinGrams.rounded()),
                     goal: Int(nutritionStore.goals.proteinGrams.rounded()),
-                    color: Color(red: 0.95, green: 0.62, blue: 0.22)
+                    color: HomeDashboardStyle.Palette.protein
                 )
 
                 Spacer()
@@ -338,7 +329,7 @@ struct WeekDetailView: View {
                     name: "Carbs",
                     value: Int(day.totals.carbGrams.rounded()),
                     goal: Int(nutritionStore.goals.carbGrams.rounded()),
-                    color: Color(red: 0.35, green: 0.55, blue: 0.95)
+                    color: HomeDashboardStyle.Palette.carbs
                 )
 
                 Spacer()
@@ -347,7 +338,7 @@ struct WeekDetailView: View {
                     name: "Fat",
                     value: Int(day.totals.fatGrams.rounded()),
                     goal: Int(nutritionStore.goals.fatGrams.rounded()),
-                    color: Color(red: 0.85, green: 0.35, blue: 0.45)
+                    color: HomeDashboardStyle.Palette.fat
                 )
 
                 Spacer()
@@ -377,12 +368,12 @@ struct WeekDetailView: View {
 
         return HStack(spacing: 6) {
             Circle()
-                .fill(isOver ? overColor : color)
+                .fill(color)
                 .frame(width: 8, height: 8)
 
             Text("\(value)")
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(isOver ? overColor : .primary)
+                .foregroundStyle(.primary)
 
             if isOver {
                 Text("+\(overAmount)")
@@ -398,21 +389,76 @@ struct WeekDetailView: View {
 
     private func progressColor(for day: DayStats) -> Color {
         let progress = Double(day.totals.calories) / Double(nutritionStore.goals.calories)
-        if progress > 1.0 {
-            return overColor
-        } else if progress >= 1.0 {
+        if progress >= 1.0 {
             return accentColor
         } else if progress >= 0.7 {
-            return Color(red: 0.95, green: 0.62, blue: 0.22)
+            return HomeDashboardStyle.Palette.orange
         } else {
             return accentColor.opacity(0.6)
         }
     }
 
-    private func progressWidth(for day: DayStats, in totalWidth: CGFloat) -> CGFloat {
-        guard nutritionStore.goals.calories > 0 else { return 0 }
-        let progress = min(Double(day.totals.calories) / Double(nutritionStore.goals.calories), 1.0)
-        return totalWidth * CGFloat(progress)
+    private func calorieChartBar(
+        calories: Int,
+        goal: Int,
+        height: CGFloat,
+        baseColor: Color
+    ) -> some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(baseColor)
+                .frame(height: height)
+
+            let excessHeight = calorieExcessSegmentHeight(current: calories, goal: goal, totalHeight: height)
+            if excessHeight > 0 {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(HomeDashboardStyle.Palette.excess)
+                    .frame(height: excessHeight)
+                    .shadow(color: HomeDashboardStyle.Palette.excess.opacity(0.28), radius: 5, x: 0, y: 2)
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func horizontalCalorieProgressBar(current: Int, goal: Int, baseColor: Color) -> some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(HomeDashboardStyle.Palette.chartTrack(for: colorScheme))
+                    .frame(height: 8)
+
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(baseColor)
+                    .frame(width: progressWidth(current: current, goal: goal, in: geometry.size.width), height: 8)
+
+                let excessWidth = horizontalExcessCapWidth(current: current, goal: goal, in: geometry.size.width)
+                if excessWidth > 0 {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(HomeDashboardStyle.Palette.excess)
+                        .frame(width: excessWidth, height: 8)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+        .frame(height: 8)
+    }
+
+    private func calorieExcessSegmentHeight(current: Int, goal: Int, totalHeight: CGFloat) -> CGFloat {
+        let excess = current - goal
+        guard current > 0, goal > 0, excess > 0, totalHeight > 0 else { return 0 }
+        return min(max(CGFloat(excess) / CGFloat(current) * totalHeight, 4), totalHeight * 0.35)
+    }
+
+    private func progressWidth(current: Int, goal: Int, in totalWidth: CGFloat) -> CGFloat {
+        guard goal > 0, totalWidth > 0 else { return 0 }
+        let progress = min(Double(current) / Double(goal), 1.0)
+        return totalWidth * CGFloat(max(progress, 0))
+    }
+
+    private func horizontalExcessCapWidth(current: Int, goal: Int, in totalWidth: CGFloat) -> CGFloat {
+        let excess = current - goal
+        guard goal > 0, excess > 0, totalWidth > 0 else { return 0 }
+        return min(max(CGFloat(excess) / CGFloat(goal) * totalWidth, 10), totalWidth * 0.22)
     }
 
     // MARK: - Data Loading
@@ -459,8 +505,13 @@ struct WeekDetailView: View {
     // MARK: - Helpers
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+        RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.card, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 }
 

@@ -5,36 +5,33 @@ struct WeightEntryView: View {
     let onDismiss: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
     @State private var weightInput = ""
     @FocusState private var isTextFieldFocused: Bool
 
-    private let accentColor = Color(red: 0.55, green: 0.35, blue: 0.85)
+    private let accentColor = HomeDashboardStyle.Palette.mint
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.08, green: 0.08, blue: 0.09)
-                    .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        headerCard
-                        weightInputCard
-                        logButton
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 40)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    headerCard
+                    weightInputCard
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 100)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Log Weight")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
 
@@ -44,18 +41,17 @@ struct WeightEntryView: View {
                         onDismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .padding(8)
-                            .background(
-                                Circle()
-                                    .fill(.white.opacity(0.1))
-                            )
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                 }
             }
-            .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                stickyLogBar
+            }
             .onAppear {
                 // Pre-fill with current weight if available
                 if nutritionStore.weightLbs > 0 {
@@ -69,23 +65,30 @@ struct WeightEntryView: View {
     // MARK: - Header Card
 
     private var headerCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "scalemass.fill")
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(accentColor)
+        HStack(spacing: 12) {
+            HomeDashboardIconBadge(
+                systemName: "scalemass.fill",
+                color: accentColor,
+                size: 46,
+                symbolSize: 18
+            )
 
-            Text("Log your weight")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Log your weight")
+                    .font(.system(size: 26, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
 
-            Text("Track your progress over time")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
+                Text("Track progress")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.72))
+            }
+
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .padding(.horizontal, 20)
+        .padding(20)
         .background(cardBackground)
     }
 
@@ -112,14 +115,7 @@ struct WeightEntryView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(.white.opacity(0.06))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(.white.opacity(isTextFieldFocused ? 0.2 : 0.08), lineWidth: 1)
-                            )
-                    )
+                    .homeDashboardField(cornerRadius: 16, isActive: isTextFieldFocused)
                     .tint(accentColor)
 
                 Text("lbs")
@@ -152,28 +148,42 @@ struct WeightEntryView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 16, weight: .heavy))
 
                 Text("Log Weight")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .foregroundStyle(canLog ? .white : .white.opacity(0.4))
+            .foregroundStyle(canLog ? .white : .white.opacity(0.55))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(canLog ? accentColor : accentColor.opacity(0.3))
+                    .fill(canLog ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
         .disabled(!canLog)
     }
 
     // MARK: - Helpers
 
+    private var stickyLogBar: some View {
+        VStack(spacing: 0) {
+            logButton
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+        }
+    }
+
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 
     private var canLog: Bool {

@@ -5,6 +5,7 @@ struct ManualMealEntryView: View {
     let onDismiss: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
@@ -20,32 +21,28 @@ struct ManualMealEntryView: View {
         case name, calories, protein, carbs, fat
     }
 
-    private let accentColor = Color(red: 0.35, green: 0.78, blue: 0.48)
+    private let accentColor = HomeDashboardStyle.Palette.berry
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.08, green: 0.08, blue: 0.09)
-                    .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        headerCard
-                        mealNameCard
-                        nutritionCard
-                        dateCard
-                        logButton
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 40)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    headerCard
+                    mealNameCard
+                    nutritionCard
+                    dateCard
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 100)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Manual Entry")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
 
@@ -55,22 +52,24 @@ struct ManualMealEntryView: View {
                         onDismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .padding(8)
-                            .background(Circle().fill(.white.opacity(0.1)))
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
                 }
 
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { focusedField = nil }
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(accentColor)
                 }
             }
-            .toolbarBackground(Color(red: 0.08, green: 0.08, blue: 0.09), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                stickyLogBar
+            }
             .onAppear {
                 focusedField = .name
             }
@@ -80,23 +79,30 @@ struct ManualMealEntryView: View {
     // MARK: - Header
 
     private var headerCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "square.and.pencil")
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(accentColor)
+        HStack(spacing: 12) {
+            HomeDashboardIconBadge(
+                systemName: "square.and.pencil",
+                color: accentColor,
+                size: 46,
+                symbolSize: 18
+            )
 
-            Text("Enter meal details")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Manual nutrition")
+                    .font(.system(size: 26, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
 
-            Text("Log a meal with your own nutrition info")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
+                Text("Enter exact numbers")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.72))
+            }
+
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .padding(.horizontal, 20)
+        .padding(20)
         .background(cardBackground)
     }
 
@@ -120,14 +126,7 @@ struct ManualMealEntryView: View {
                 .focused($focusedField, equals: .name)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(.white.opacity(0.06))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(.white.opacity(focusedField == .name ? 0.2 : 0.08), lineWidth: 1)
-                        )
-                )
+                .homeDashboardField(cornerRadius: 14, isActive: focusedField == .name)
                 .tint(accentColor)
         }
         .padding(18)
@@ -149,10 +148,10 @@ struct ManualMealEntryView: View {
             }
 
             VStack(spacing: 12) {
-                manualNutritionRow(icon: "flame.fill", iconColor: Color(red: 0.95, green: 0.45, blue: 0.35), title: "Calories", value: $calories, unit: "kcal", field: .calories, keyboard: .numberPad)
-                manualNutritionRow(icon: "bolt.fill", iconColor: Color(red: 0.95, green: 0.62, blue: 0.22), title: "Protein", value: $protein, unit: "g", field: .protein, keyboard: .decimalPad)
-                manualNutritionRow(icon: "leaf.fill", iconColor: Color(red: 0.35, green: 0.55, blue: 0.95), title: "Carbs", value: $carbs, unit: "g", field: .carbs, keyboard: .decimalPad)
-                manualNutritionRow(icon: "drop.fill", iconColor: Color(red: 0.85, green: 0.35, blue: 0.45), title: "Fat", value: $fat, unit: "g", field: .fat, keyboard: .decimalPad)
+                manualNutritionRow(icon: "flame.fill", iconColor: HomeDashboardStyle.Palette.orange, title: "Calories", value: $calories, unit: "kcal", field: .calories, keyboard: .numberPad)
+                manualNutritionRow(icon: "bolt.fill", iconColor: HomeDashboardStyle.Palette.protein, title: "Protein", value: $protein, unit: "g", field: .protein, keyboard: .decimalPad)
+                manualNutritionRow(icon: "leaf.fill", iconColor: HomeDashboardStyle.Palette.carbs, title: "Carbs", value: $carbs, unit: "g", field: .carbs, keyboard: .decimalPad)
+                manualNutritionRow(icon: "drop.fill", iconColor: HomeDashboardStyle.Palette.fat, title: "Fat", value: $fat, unit: "g", field: .fat, keyboard: .decimalPad)
             }
         }
         .padding(18)
@@ -193,14 +192,7 @@ struct ManualMealEntryView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(.white.opacity(0.06))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(.white.opacity(focusedField == field ? 0.2 : 0.06), lineWidth: 1)
-                    )
-            )
+            .homeDashboardField(cornerRadius: 12, isActive: focusedField == field)
         }
     }
 
@@ -227,7 +219,6 @@ struct ManualMealEntryView: View {
             .datePickerStyle(.compact)
             .labelsHidden()
             .tint(accentColor)
-            .colorScheme(.dark)
         }
         .padding(18)
         .background(cardBackground)
@@ -244,26 +235,40 @@ struct ManualMealEntryView: View {
         Button { logMeal() } label: {
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 16, weight: .heavy))
 
                 Text("Log Meal")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.system(size: 18, weight: .black, design: .rounded))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .foregroundStyle(canLog ? .white : .white.opacity(0.4))
+            .foregroundStyle(canLog ? .white : .white.opacity(0.55))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(canLog ? accentColor : accentColor.opacity(0.3))
+                    .fill(canLog ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
         .disabled(!canLog)
+    }
+
+    private var stickyLogBar: some View {
+        VStack(spacing: 0) {
+            logButton
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+        }
     }
 
     private var cardBackground: some View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 
     // MARK: - Actions
