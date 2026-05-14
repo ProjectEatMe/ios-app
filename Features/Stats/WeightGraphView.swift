@@ -14,7 +14,8 @@ struct WeightGraphView: View {
 
     private let accentColor = HomeDashboardStyle.Palette.mint
     private let lineColor = HomeDashboardStyle.Palette.blue
-    private let chartHeight: CGFloat = 156
+    private let goalLineColor = Color(red: 0.00, green: 0.72, blue: 1.00)
+    private let chartHeight: CGFloat = 136
     private let horizontalInset: CGFloat = 10
     private let verticalInset: CGFloat = 12
 
@@ -50,12 +51,13 @@ struct WeightGraphView: View {
     // MARK: - Chart Card
 
     private var chartCard: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             header
             lineChart
             xAxis
         }
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
         .background(cardBackground)
     }
 
@@ -168,20 +170,38 @@ struct WeightGraphView: View {
                 path.addLine(to: CGPoint(x: max(size.width - horizontalInset, horizontalInset), y: y))
             }
             .stroke(
-                HomeDashboardStyle.Palette.softBorder(for: colorScheme),
-                style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [4, 5])
+                Color.white.opacity(colorScheme == .dark ? 0.72 : 0.84),
+                style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [1, 7])
             )
+
+            Path { path in
+                path.move(to: CGPoint(x: horizontalInset, y: y))
+                path.addLine(to: CGPoint(x: max(size.width - horizontalInset, horizontalInset), y: y))
+            }
+            .stroke(
+                goalLineColor,
+                style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [1, 7])
+            )
+            .shadow(color: goalLineColor.opacity(0.85), radius: 5, x: 0, y: 0)
 
             Text("Goal")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(
                     Capsule()
-                        .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+                        .fill(goalLineColor)
+                        .overlay(
+                            Capsule()
+                                .stroke(.white.opacity(0.92), lineWidth: 1)
+                        )
+                        .shadow(color: goalLineColor.opacity(0.75), radius: 6, x: 0, y: 0)
                 )
-                .position(x: max(size.width - 22, 22), y: max(y - 12, 10))
+                .position(
+                    x: max(size.width - 30, 30),
+                    y: min(max(y - 12, 12), max(size.height - 12, 12))
+                )
         }
     }
 

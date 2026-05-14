@@ -31,7 +31,7 @@ struct TextMealEntryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Describe")
+                    Text("Describe Meal")
                         .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                 }
