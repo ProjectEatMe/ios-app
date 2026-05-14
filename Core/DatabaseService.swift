@@ -187,6 +187,7 @@ actor DatabaseService {
             var proteinGrams: Double
             var carbGrams: Double
             var fatGrams: Double
+            var fiberGrams: Double
             var detectedItems: [String]
             var thumbnailUrl: String?
             var date: String
@@ -200,6 +201,7 @@ actor DatabaseService {
                 case proteinGrams = "protein_grams"
                 case carbGrams = "carb_grams"
                 case fatGrams = "fat_grams"
+                case fiberGrams = "fiber_grams"
                 case detectedItems = "detected_items"
                 case thumbnailUrl = "thumbnail_url"
                 case date
@@ -215,6 +217,7 @@ actor DatabaseService {
             proteinGrams: meal.proteinGrams,
             carbGrams: meal.carbGrams,
             fatGrams: meal.fatGrams,
+            fiberGrams: meal.fiberGrams,
             detectedItems: meal.detectedItems,
             thumbnailUrl: meal.thumbnailUrl,
             date: meal.date

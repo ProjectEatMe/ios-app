@@ -16,7 +16,7 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: tabSelection) {
             Tab(value: MainTab.home) {
                 NavigationStack {
                     HomeView(mealEditor: uploader, onLogFirstMealTapped: onCameraTapped)
@@ -49,27 +49,36 @@ struct MainTabView: View {
                 tabIcon(.profile)
             }
 
-            // This creates a floating button to the right of the tab bar
+            // Separate add action tab; tabSelection intercepts this before selection changes.
             Tab(value: MainTab.add, role: .search) {
-                // Empty view - we handle the action via onChange
+                // Empty view - tabSelection intercepts this before selection changes
                 Color.clear
             } label: {
                 tabIcon(.add, size: 29)
             }
         }
         .tint(.white)
-        .onChange(of: selectedTab) { oldValue, newValue in
-            if newValue == .add {
-                // Reset to previous tab and trigger the action
-                selectedTab = oldValue
+    }
+
+    private var tabSelection: Binding<MainTab> {
+        Binding {
+            selectedTab
+        } set: { newValue in
+            guard newValue != .add else {
                 onAddTapped()
-            } else if newValue != oldValue {
-                // Track tab switch (excluding .add which is handled above)
-                PostHogSDK.shared.capture("tab_switched", properties: [
-                    "from_tab": oldValue.rawValue,
-                    "to_tab": newValue.rawValue
-                ])
+                return
             }
+
+            guard newValue != selectedTab else {
+                return
+            }
+
+            let oldValue = selectedTab
+            selectedTab = newValue
+            PostHogSDK.shared.capture("tab_switched", properties: [
+                "from_tab": oldValue.rawValue,
+                "to_tab": newValue.rawValue
+            ])
         }
     }
 

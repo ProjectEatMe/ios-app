@@ -42,6 +42,7 @@ struct NutritionCalculator {
         let proteinGrams: Int
         let carbGrams: Int
         let fatGrams: Int
+        let fiberGrams: Int
         let bmr: Int
         let tdee: Int
         let goalType: GoalType
@@ -236,6 +237,7 @@ struct NutritionCalculator {
             proteinGrams: macros.protein,
             carbGrams: macros.carbs,
             fatGrams: macros.fat,
+            fiberGrams: recommendedFiberGrams(forCalories: adjustedCalories),
             bmr: bmr,
             tdee: tdee,
             goalType: goalType
@@ -405,6 +407,10 @@ struct NutritionCalculator {
         let carbGrams = Int(remainingCalories / 4)
 
         return (protein: proteinGrams, carbs: carbGrams, fat: fatGrams)
+    }
+
+    static func recommendedFiberGrams(forCalories calories: Int) -> Int {
+        max(14, Int((Double(calories) * 14 / 1_000).rounded()))
     }
 
     // MARK: - Macro Redistribution

@@ -21,12 +21,14 @@ CURRENT NUTRITION GOALS:
 - Protein: {{PROTEIN_GOAL}}g/day
 - Carbs: {{CARB_GOAL}}g/day
 - Fat: {{FAT_GOAL}}g/day
+- Fiber: {{FIBER_GOAL}}g/day
 
 TODAY'S PROGRESS:
 - Calories: {{TODAY_CALORIES}} / {{CALORIE_GOAL}} kcal
 - Protein: {{TODAY_PROTEIN}} / {{PROTEIN_GOAL}}g
 - Carbs: {{TODAY_CARBS}} / {{CARB_GOAL}}g
 - Fat: {{TODAY_FAT}} / {{FAT_GOAL}}g
+- Fiber: {{TODAY_FIBER}} / {{FIBER_GOAL}}g
 
 TODAY'S MEALS:
 {{TODAY_MEALS}}
@@ -65,7 +67,7 @@ For profile changes, use:
 }
 
 Valid profile fields: weight (int), goalWeight (int), activityLevel (string: sedentary, light, moderate, active, veryActive, extraActive)
-Valid goal fields: calories (int), protein (int), carbs (int), fat (int)
+Valid goal fields: calories (int), protein (int), carbs (int), fat (int), fiber (int)
 
 Only include fields that should change. The user will be asked to approve any changes before they're applied. If no change is being proposed, proposedChange must be null.
 

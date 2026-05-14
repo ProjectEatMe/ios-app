@@ -14,11 +14,12 @@ struct ManualMealEntryView: View {
     @State private var protein = ""
     @State private var carbs = ""
     @State private var fat = ""
+    @State private var fiber = ""
     @State private var selectedDate = Date()
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable {
-        case name, calories, protein, carbs, fat
+        case name, calories, protein, carbs, fat, fiber
     }
 
     private let accentColor = HomeDashboardStyle.Palette.mint
@@ -146,6 +147,7 @@ struct ManualMealEntryView: View {
                 manualNutritionRow(icon: "bolt.fill", iconColor: HomeDashboardStyle.Palette.protein, title: "Protein", value: $protein, unit: "g", field: .protein, keyboard: .decimalPad)
                 manualNutritionRow(icon: "leaf.fill", iconColor: HomeDashboardStyle.Palette.carbs, title: "Carbs", value: $carbs, unit: "g", field: .carbs, keyboard: .decimalPad)
                 manualNutritionRow(icon: "drop.fill", iconColor: HomeDashboardStyle.Palette.fat, title: "Fat", value: $fat, unit: "g", field: .fat, keyboard: .decimalPad)
+                manualNutritionRow(icon: "leaf.fill", iconColor: HomeDashboardStyle.Palette.fiber, title: "Fiber", value: $fiber, unit: "g", field: .fiber, keyboard: .decimalPad)
             }
         }
         .padding(18)
@@ -275,11 +277,12 @@ struct ManualMealEntryView: View {
         let prot = max(Double(protein) ?? 0, 0)
         let carb = max(Double(carbs) ?? 0, 0)
         let f = max(Double(fat) ?? 0, 0)
+        let fib = max(Double(fiber) ?? 0, 0)
 
         let meal = Meal(
             title: name,
             summary: "",
-            totals: NutritionTotals(calories: cal, proteinGrams: prot, carbGrams: carb, fatGrams: f),
+            totals: NutritionTotals(calories: cal, proteinGrams: prot, carbGrams: carb, fatGrams: f, fiberGrams: fib),
             detectedItems: [name],
             createdAt: selectedDate
         )
@@ -310,7 +313,8 @@ struct ManualMealEntryView: View {
             calories: cal,
             proteinGrams: prot,
             carbGrams: carb,
-            fatGrams: f
+            fatGrams: f,
+            fiberGrams: fib
         )
 
         PostHogSDK.shared.capture("meal_manual_logged", properties: [
@@ -318,6 +322,7 @@ struct ManualMealEntryView: View {
             "protein_grams": Int(prot),
             "carb_grams": Int(carb),
             "fat_grams": Int(f),
+            "fiber_grams": Int(fib),
         ])
 
         dismiss()

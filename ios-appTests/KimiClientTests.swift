@@ -310,6 +310,45 @@ final class KimiClientTests: XCTestCase {
         }
     }
 
+    func testMealAnalysisParserAggregatesFiberWhenTotalsOmitIt() throws {
+        let responseText = """
+        {
+          "meal_title": "Oatmeal bowl",
+          "items": [
+            {
+              "name": "Oats",
+              "portion_estimate": "1 cup cooked",
+              "calories": 160,
+              "protein_g": 6,
+              "carbs_g": 28,
+              "fat_g": 3,
+              "dietary_fiber_g": "4 g"
+            },
+            {
+              "name": "Blueberries",
+              "portion_estimate": "1/2 cup",
+              "calories": 40,
+              "protein_g": 0,
+              "carbs_g": 10,
+              "fat_g": 0,
+              "fiber": 2
+            }
+          ],
+          "totals": {
+            "calories": 200,
+            "protein_g": 6,
+            "carbs_g": 38,
+            "fat_g": 3
+          }
+        }
+        """
+
+        let analysis = try MealAnalysisParser().parse(text: responseText)
+
+        XCTAssertEqual(analysis.items.map(\.fiberGrams).reduce(0, +), 6, accuracy: 0.001)
+        XCTAssertEqual(analysis.totals.fiberGrams, 6, accuracy: 0.001)
+    }
+
     private func encodedJSONObject(from request: KimiChatRequest) throws -> [String: Any] {
         let data = try JSONEncoder().encode(request)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -564,7 +603,7 @@ final class MealPersistenceTests: XCTestCase {
             Meal(
                 title: "Breakfast",
                 summary: "",
-                totals: NutritionTotals(calories: 400, proteinGrams: 24, carbGrams: 32, fatGrams: 14),
+                totals: NutritionTotals(calories: 400, proteinGrams: 24, carbGrams: 32, fatGrams: 14, fiberGrams: 6),
                 detectedItems: [],
                 createdAt: monday,
                 isPersisted: true
@@ -572,7 +611,7 @@ final class MealPersistenceTests: XCTestCase {
             Meal(
                 title: "Dinner",
                 summary: "",
-                totals: NutritionTotals(calories: 350, proteinGrams: 18, carbGrams: 30, fatGrams: 12),
+                totals: NutritionTotals(calories: 350, proteinGrams: 18, carbGrams: 30, fatGrams: 12, fiberGrams: 4),
                 detectedItems: [],
                 createdAt: mondayDinner,
                 isPersisted: true
@@ -580,7 +619,7 @@ final class MealPersistenceTests: XCTestCase {
             Meal(
                 title: "Analyzing...",
                 summary: "",
-                totals: NutritionTotals(calories: 900, proteinGrams: 50, carbGrams: 60, fatGrams: 20),
+                totals: NutritionTotals(calories: 900, proteinGrams: 50, carbGrams: 60, fatGrams: 20, fiberGrams: 12),
                 detectedItems: [],
                 createdAt: monday,
                 status: .analyzing
@@ -596,7 +635,7 @@ final class MealPersistenceTests: XCTestCase {
             Meal(
                 title: "Snack",
                 summary: "",
-                totals: NutritionTotals(calories: 500, proteinGrams: 20, carbGrams: 55, fatGrams: 16),
+                totals: NutritionTotals(calories: 500, proteinGrams: 20, carbGrams: 55, fatGrams: 16, fiberGrams: 7),
                 detectedItems: [],
                 createdAt: wednesday,
                 isPersisted: true
@@ -614,11 +653,13 @@ final class MealPersistenceTests: XCTestCase {
         XCTAssertTrue(calendar.isDate(stats[0].date, inSameDayAs: monday))
         XCTAssertEqual(stats[0].totals.calories, 750)
         XCTAssertEqual(stats[0].totals.proteinGrams, 42, accuracy: 0.001)
+        XCTAssertEqual(stats[0].totals.fiberGrams, 10, accuracy: 0.001)
         XCTAssertEqual(stats[0].mealCount, 2)
         XCTAssertEqual(stats[1].totals.calories, 0)
         XCTAssertEqual(stats[1].mealCount, 0)
         XCTAssertTrue(calendar.isDate(stats[2].date, inSameDayAs: wednesday))
         XCTAssertEqual(stats[2].totals.calories, 500)
+        XCTAssertEqual(stats[2].totals.fiberGrams, 7, accuracy: 0.001)
         XCTAssertEqual(stats[2].mealCount, 1)
     }
 

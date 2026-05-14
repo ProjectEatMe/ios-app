@@ -13,6 +13,7 @@ enum HomeDashboardStyle {
         static let protein = Color(red: 1.00, green: 0.22, blue: 0.48)
         static let carbs = Color(red: 0.18, green: 0.66, blue: 1.00)
         static let fat = Color(red: 1.00, green: 0.62, blue: 0.08)
+        static let fiber = Color(red: 0.00, green: 0.88, blue: 0.36)
         static let success = Color(red: 0.00, green: 0.86, blue: 0.48)
         static let warning = Color(red: 1.00, green: 0.62, blue: 0.08)
         static let danger = Color(red: 1.00, green: 0.22, blue: 0.18)

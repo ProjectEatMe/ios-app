@@ -14,6 +14,7 @@ struct MealEditorView: View {
     @State private var protein: String
     @State private var carbs: String
     @State private var fat: String
+    @State private var fiber: String
     @State private var chatHistory: [ChatMessage]
     @State private var chatInput: String = ""
     @State private var isAIProcessing: Bool = false
@@ -24,7 +25,11 @@ struct MealEditorView: View {
     private let accentColor = HomeDashboardStyle.Palette.blue
 
     private enum Field: Hashable {
-        case title, calories, protein, carbs, fat, chatInput
+        case title, calories, protein, carbs, fat, fiber, chatInput
+    }
+
+    private enum ScrollTarget: Hashable {
+        case aiEditCard
     }
 
     private enum AIEditStatus: Equatable {
@@ -83,24 +88,33 @@ struct MealEditorView: View {
         _protein = State(initialValue: MealEditorView.numberString(meal.totals.proteinGrams))
         _carbs = State(initialValue: MealEditorView.numberString(meal.totals.carbGrams))
         _fat = State(initialValue: MealEditorView.numberString(meal.totals.fatGrams))
+        _fiber = State(initialValue: MealEditorView.numberString(meal.totals.fiberGrams))
         _chatHistory = State(initialValue: meal.chatHistory)
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    mealNameCard
-                    nutritionCard
-                    if mealEditor != nil {
-                        aiEditCard
+            ScrollViewReader { scrollProxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        mealNameCard
+                        nutritionCard
+                        if mealEditor != nil {
+                            aiEditCard
+                                .id(ScrollTarget.aiEditCard)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 24)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: focusedField) { _, newValue in
+                    if newValue == .chatInput {
+                        alignAIEditCardAboveKeyboard(using: scrollProxy)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 24)
             }
-            .scrollDismissesKeyboard(.interactively)
             .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -220,6 +234,16 @@ struct MealEditorView: View {
                     field: .fat,
                     keyboardType: .decimalPad
                 )
+
+                nutritionRow(
+                    icon: "leaf.fill",
+                    iconColor: HomeDashboardStyle.Palette.fiber,
+                    title: "Fiber",
+                    value: $fiber,
+                    unit: "g",
+                    field: .fiber,
+                    keyboardType: .decimalPad
+                )
             }
         }
         .padding(18)
@@ -284,6 +308,10 @@ struct MealEditorView: View {
                 Text("Edit with AI")
                     .font(.system(size: 15, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
+
+                Spacer(minLength: 12)
+
+                aiEditSendButton
             }
 
             aiEditStatusRow
@@ -331,47 +359,61 @@ struct MealEditorView: View {
     // MARK: - AI Edit Input Bar
 
     private var aiEditInputBar: some View {
-        HStack(spacing: 12) {
-            TextField("Add a correction...", text: $chatInput, axis: .vertical)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
-                .focused($focusedField, equals: .chatInput)
-                .lineLimit(1...4)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .homeDashboardField(cornerRadius: 20, isActive: focusedField == .chatInput)
-                .tint(accentColor)
-                .disabled(isAIProcessing)
-                .onSubmit {
-                    sendAIEdit()
-                }
-
-            Button {
+        TextField("Add a correction...", text: $chatInput, axis: .vertical)
+            .font(.system(size: 15, weight: .medium, design: .rounded))
+            .foregroundStyle(.white)
+            .focused($focusedField, equals: .chatInput)
+            .lineLimit(1...4)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .homeDashboardField(cornerRadius: 20, isActive: focusedField == .chatInput)
+            .tint(accentColor)
+            .disabled(isAIProcessing)
+            .onSubmit {
                 sendAIEdit()
-            } label: {
-                Group {
-                    if isAIProcessing {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                    } else {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                    }
-                }
-                .frame(width: 40, height: 40)
-                .foregroundStyle(.white)
-                .background(
-                    Circle()
-                        .fill(canSendMessage ? accentColor : accentColor.opacity(0.4))
-                )
             }
-            .disabled(!canSendMessage)
-            .accessibilityLabel("Send AI edit")
+    }
+
+    private var aiEditSendButton: some View {
+        Button {
+            sendAIEdit()
+        } label: {
+            Group {
+                if isAIProcessing {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                } else {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                }
+            }
+            .frame(width: 40, height: 40)
+            .foregroundStyle(.white)
+            .background(
+                Circle()
+                    .fill(canSendMessage ? accentColor : accentColor.opacity(0.4))
+            )
         }
+        .disabled(!canSendMessage)
+        .accessibilityLabel("Send AI edit")
     }
 
     private var canSendMessage: Bool {
         !chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isAIProcessing
+    }
+
+    private func alignAIEditCardAboveKeyboard(using proxy: ScrollViewProxy) {
+        scrollAIEditCard(using: proxy, duration: 0.22)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            scrollAIEditCard(using: proxy, duration: 0.18)
+        }
+    }
+
+    private func scrollAIEditCard(using proxy: ScrollViewProxy, duration: Double) {
+        withAnimation(.easeOut(duration: duration)) {
+            proxy.scrollTo(ScrollTarget.aiEditCard, anchor: .bottom)
+        }
     }
 
     private func sendAIEdit() {
@@ -472,6 +514,7 @@ struct MealEditorView: View {
         // PostHog: Track meal edit save
         PostHogSDK.shared.capture("meal_edited", properties: [
             "calories": updatedMeal.totals.calories,
+            "fiber_grams": Int(updatedMeal.totals.fiberGrams),
             "has_ai_chat": !updatedMeal.chatHistory.isEmpty,
             "has_ai_edit_feedback": !updatedMeal.chatHistory.isEmpty,
         ])
@@ -482,7 +525,8 @@ struct MealEditorView: View {
             calories: updatedMeal.totals.calories,
             proteinGrams: updatedMeal.totals.proteinGrams,
             carbGrams: updatedMeal.totals.carbGrams,
-            fatGrams: updatedMeal.totals.fatGrams
+            fatGrams: updatedMeal.totals.fatGrams,
+            fiberGrams: updatedMeal.totals.fiberGrams
         )
 
         onSave(updatedMeal)
@@ -507,7 +551,8 @@ struct MealEditorView: View {
                 calories: response.updatedAnalysis.totals.calories,
                 proteinGrams: response.updatedAnalysis.totals.proteinGrams,
                 carbGrams: response.updatedAnalysis.totals.carbGrams,
-                fatGrams: response.updatedAnalysis.totals.fatGrams
+                fatGrams: response.updatedAnalysis.totals.fatGrams,
+                fiberGrams: response.updatedAnalysis.totals.fiberGrams
             ),
             chatHistory: chatHistory
         )
@@ -519,6 +564,7 @@ struct MealEditorView: View {
         protein = MealEditorView.numberString(response.updatedAnalysis.totals.proteinGrams)
         carbs = MealEditorView.numberString(response.updatedAnalysis.totals.carbGrams)
         fat = MealEditorView.numberString(response.updatedAnalysis.totals.fatGrams)
+        fiber = MealEditorView.numberString(response.updatedAnalysis.totals.fiberGrams)
     }
 
     private var currentTotals: NutritionTotals {
@@ -526,7 +572,8 @@ struct MealEditorView: View {
             calories: max(Int(calories.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
             proteinGrams: max(Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
             carbGrams: max(Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
-            fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
+            fatGrams: max(Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0),
+            fiberGrams: max(Double(fiber.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0, 0)
         )
     }
 
@@ -551,7 +598,7 @@ struct MealEditorView_Previews: PreviewProvider {
             meal: Meal(
                 title: "Eggs & Toast",
                 summary: "Eggs with toast",
-                totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18),
+                totals: NutritionTotals(calories: 404, proteinGrams: 24, carbGrams: 28, fatGrams: 18, fiberGrams: 4),
                 detectedItems: ["Eggs", "Toast"],
                 createdAt: .now
             )

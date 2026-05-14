@@ -7,22 +7,53 @@ struct RememberedMeal: Codable, Identifiable {
     var proteinGrams: Double
     var carbGrams: Double
     var fatGrams: Double
+    var fiberGrams: Double
     var barcode: String?
     var normalizedKey: String
     var lastUsed: Date
     var useCount: Int
 
-    init(title: String, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, barcode: String? = nil) {
+    init(title: String, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0, barcode: String? = nil) {
         self.id = UUID()
         self.title = title
         self.calories = calories
         self.proteinGrams = proteinGrams
         self.carbGrams = carbGrams
         self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams
         self.barcode = barcode
         self.normalizedKey = Self.normalize(title)
         self.lastUsed = Date()
         self.useCount = 1
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case calories
+        case proteinGrams
+        case carbGrams
+        case fatGrams
+        case fiberGrams
+        case barcode
+        case normalizedKey
+        case lastUsed
+        case useCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        calories = try container.decode(Int.self, forKey: .calories)
+        proteinGrams = try container.decode(Double.self, forKey: .proteinGrams)
+        carbGrams = try container.decode(Double.self, forKey: .carbGrams)
+        fatGrams = try container.decode(Double.self, forKey: .fatGrams)
+        fiberGrams = try container.decodeIfPresent(Double.self, forKey: .fiberGrams) ?? 0
+        barcode = try container.decodeIfPresent(String.self, forKey: .barcode)
+        normalizedKey = try container.decode(String.self, forKey: .normalizedKey)
+        lastUsed = try container.decode(Date.self, forKey: .lastUsed)
+        useCount = try container.decode(Int.self, forKey: .useCount)
     }
 
     static func normalize(_ title: String) -> String {
@@ -48,7 +79,7 @@ final class MealMemoryService: ObservableObject {
 
     // MARK: - Remember
 
-    func remember(title: String, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, barcode: String? = nil) {
+    func remember(title: String, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0, barcode: String? = nil) {
         let key = RememberedMeal.normalize(title)
         guard !key.isEmpty else { return }
 
@@ -58,6 +89,7 @@ final class MealMemoryService: ObservableObject {
             memories[index].proteinGrams = proteinGrams
             memories[index].carbGrams = carbGrams
             memories[index].fatGrams = fatGrams
+            memories[index].fiberGrams = fiberGrams
             memories[index].lastUsed = Date()
             memories[index].useCount += 1
             if let barcode { memories[index].barcode = barcode }
@@ -68,6 +100,7 @@ final class MealMemoryService: ObservableObject {
                 proteinGrams: proteinGrams,
                 carbGrams: carbGrams,
                 fatGrams: fatGrams,
+                fiberGrams: fiberGrams,
                 barcode: barcode
             )
             memories.insert(meal, at: 0)

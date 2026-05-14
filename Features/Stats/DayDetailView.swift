@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PostHog
 
 struct DayDetailView: View {
@@ -8,6 +9,7 @@ struct DayDetailView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     @State private var meals: [Meal] = []
     @State private var isLoading = true
     @State private var hasLoadedMeals = false
@@ -32,20 +34,38 @@ struct DayDetailView: View {
         hasLoadedMeals ? readyMeals.count : dayStats.mealCount
     }
 
+    private func topContentPadding(for proxy: GeometryProxy) -> CGFloat {
+        max(proxy.safeAreaInsets.top, Self.windowTopSafeArea) + 16
+    }
+
+    @MainActor
+    private static var windowTopSafeArea: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .safeAreaInsets.top ?? 0
+    }
+
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 24) {
-                headerSection
-                calorieCard
-                macroRow
-                mealsSection
+        GeometryReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 24) {
+                    headerSection
+                    calorieCard
+                    macroRow
+                    mealsSection
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, topContentPadding(for: proxy))
+                .padding(.bottom, 40)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 40)
+            .id(dayStats.id)
+            .ignoresSafeArea(edges: .top)
         }
         .homeDashboardScreenBackground()
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarBackButtonHidden(true)
         .task {
             await loadMeals()
         }
@@ -77,7 +97,9 @@ struct DayDetailView: View {
     private var headerSection: some View {
         let isToday = Calendar.current.isDateInToday(dayStats.date)
 
-        return HStack {
+        return HStack(spacing: 12) {
+            backButton
+
             HStack(spacing: 12) {
                 Text(dayStats.weekdayName)
                     .font(.system(size: 36, weight: .black, design: .rounded))
@@ -114,6 +136,20 @@ struct DayDetailView: View {
                         .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                 )
         }
+    }
+
+    private var backButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .buttonStyle(HomeDashboardPressButtonStyle())
+        .accessibilityLabel("Back")
     }
 
     // MARK: - Calorie Card
@@ -266,6 +302,13 @@ struct DayDetailView: View {
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: displayedTotals.fatGrams, goal: nutritionStore.goals.fatGrams),
                 color: HomeDashboardStyle.Palette.fat
+            ),
+            MacroSummaryData(
+                name: "Fiber",
+                value: Int(displayedTotals.fiberGrams.rounded()),
+                goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                progress: progress(current: displayedTotals.fiberGrams, goal: nutritionStore.goals.fiberGrams),
+                color: HomeDashboardStyle.Palette.fiber
             )
         ]
     }
@@ -538,7 +581,7 @@ struct DayDetailView_Previews: PreviewProvider {
             DayDetailView(
                 dayStats: DayStats(
                     date: Date(),
-                    totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62),
+                    totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62, fiberGrams: 18),
                     mealCount: 3
                 ),
                 mealEditor: SupabaseMealService()

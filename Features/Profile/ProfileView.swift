@@ -6,6 +6,7 @@ private enum GoalField: Hashable {
     case protein
     case carbs
     case fat
+    case fiber
 }
 
 private enum ProfileField: Hashable {
@@ -26,6 +27,7 @@ struct ProfileView: View {
     @State private var proteinInput = ""
     @State private var carbsInput = ""
     @State private var fatInput = ""
+    @State private var fiberInput = ""
     @State private var editingGoalField: GoalField?
     @FocusState private var focusedGoalField: GoalField?
 
@@ -727,6 +729,14 @@ struct ProfileView: View {
                     field: .fat,
                     unit: "g"
                 )
+
+                goalRow(
+                    icon: "leaf.fill",
+                    iconColor: HomeDashboardStyle.Palette.fiber,
+                    title: "Fiber",
+                    field: .fiber,
+                    unit: "g"
+                )
             }
         }
         .padding(20)
@@ -1253,6 +1263,8 @@ struct ProfileView: View {
             return $carbsInput
         case .fat:
             return $fatInput
+        case .fiber:
+            return $fiberInput
         }
     }
 
@@ -1314,6 +1326,8 @@ struct ProfileView: View {
             nutritionStore.updateCarbsWithRedistribution(sanitizedValue)
         case .fat:
             nutritionStore.updateFatWithRedistribution(sanitizedValue)
+        case .fiber:
+            nutritionStore.updateFiberGoal(sanitizedValue)
         }
 
         // Save to database
@@ -1337,6 +1351,8 @@ struct ProfileView: View {
             return Int(nutritionStore.goals.carbGrams.rounded())
         case .fat:
             return Int(nutritionStore.goals.fatGrams.rounded())
+        case .fiber:
+            return Int(nutritionStore.goals.fiberGrams.rounded())
         }
     }
 
@@ -1349,6 +1365,7 @@ struct ProfileView: View {
         proteinInput = String(Int(nutritionStore.goals.proteinGrams.rounded()))
         carbsInput = String(Int(nutritionStore.goals.carbGrams.rounded()))
         fatInput = String(Int(nutritionStore.goals.fatGrams.rounded()))
+        fiberInput = String(Int(nutritionStore.goals.fiberGrams.rounded()))
     }
 
     // MARK: - Profile Editing
@@ -1594,6 +1611,7 @@ struct ProfileView: View {
             proteinGrams: nutritionStore.goals.proteinGrams,
             carbGrams: nutritionStore.goals.carbGrams,
             fatGrams: nutritionStore.goals.fatGrams,
+            fiberGrams: nutritionStore.goals.fiberGrams,
             updatedAt: Date()
         )
 
@@ -1605,6 +1623,7 @@ struct ProfileView: View {
                 "protein_grams": Int(nutritionStore.goals.proteinGrams),
                 "carb_grams": Int(nutritionStore.goals.carbGrams),
                 "fat_grams": Int(nutritionStore.goals.fatGrams),
+                "fiber_grams": Int(nutritionStore.goals.fiberGrams),
             ])
         } catch {
             print("Failed to save goals: \(error)")

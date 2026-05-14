@@ -76,13 +76,13 @@ struct FloatingActionMenu: View {
                 ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
                     menuItemButton(action)
                         .offset(y: verticalOffset(for: index))
-                        .scaleEffect(isExpanded ? 1 : 0.5, anchor: .bottom)
+                        .scaleEffect(isExpanded ? 1 : 0.6, anchor: .top)
                         .opacity(isExpanded ? 1 : 0)
                         .allowsHitTesting(isExpanded)
                         .zIndex(Double(actions.count - index))
                         .animation(
                             .spring(response: 0.35, dampingFraction: 0.75)
-                                .delay(isExpanded ? Double(index) * 0.04 : 0),
+                                .delay(isExpanded ? Double(index) * 0.04 + 0.05 : 0),
                             value: isExpanded
                         )
                 }
@@ -162,7 +162,7 @@ struct FloatingActionMenu: View {
         if isExpanded {
             return -itemSpacing * CGFloat(index + 1)
         }
-        return 0
+        return 30  // Items start below/behind the main button
     }
 }
 

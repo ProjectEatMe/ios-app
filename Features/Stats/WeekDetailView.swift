@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PostHog
 
 struct WeekDetailView: View {
@@ -8,25 +9,44 @@ struct WeekDetailView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     @State private var dailyStats: [DayStats] = []
     @State private var isLoading = true
 
     private let accentColor = HomeDashboardStyle.Palette.mint
     private let overColor = HomeDashboardStyle.Palette.excess
 
+    private func topContentPadding(for proxy: GeometryProxy) -> CGFloat {
+        max(proxy.safeAreaInsets.top, Self.windowTopSafeArea) + 16
+    }
+
+    @MainActor
+    private static var windowTopSafeArea: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .safeAreaInsets.top ?? 0
+    }
+
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 24) {
-                headerSection
-                weeklyChartCard
-                dailyBreakdownSection
+        GeometryReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 24) {
+                    headerSection
+                    weeklyChartCard
+                    dailyBreakdownSection
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, topContentPadding(for: proxy))
+                .padding(.bottom, 40)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 40)
+            .id(weekStats.id)
+            .ignoresSafeArea(edges: .top)
         }
         .homeDashboardScreenBackground()
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarBackButtonHidden(true)
         .task {
             await loadDailyStats()
         }
@@ -47,7 +67,9 @@ struct WeekDetailView: View {
     // MARK: - Header
 
     private var headerSection: some View {
-        HStack {
+        HStack(spacing: 12) {
+            backButton
+
             Text(weekStats.isCurrentWeek ? "This Week" : "Week \(weekStats.weekNumber)")
                 .font(.system(size: 36, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
@@ -70,6 +92,20 @@ struct WeekDetailView: View {
                         .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                 )
         }
+    }
+
+    private var backButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .buttonStyle(HomeDashboardPressButtonStyle())
+        .accessibilityLabel("Back")
     }
 
     // MARK: - Weekly Chart Card
@@ -343,6 +379,15 @@ struct WeekDetailView: View {
 
                 Spacer()
 
+                macroItem(
+                    name: "Fiber",
+                    value: Int(day.totals.fiberGrams.rounded()),
+                    goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                    color: HomeDashboardStyle.Palette.fiber
+                )
+
+                Spacer()
+
                 HStack(spacing: 4) {
                     Image(systemName: "fork.knife")
                         .font(.system(size: 11, weight: .semibold))
@@ -529,6 +574,7 @@ struct WeekDetailView_Previews: PreviewProvider {
                     totalProtein: 580,
                     totalCarbs: 420,
                     totalFat: 320,
+                    totalFiber: 180,
                     daysWithData: 7,
                     totalMeals: 21
                 ),

@@ -419,6 +419,7 @@ struct AssistantView: View {
         case "protein": return "Protein"
         case "carbs": return "Carbs"
         case "fat": return "Fat"
+        case "fiber": return "Fiber"
         case "weight": return "Weight"
         case "goalWeight": return "Goal Weight"
         case "activityLevel": return "Activity Level"
@@ -431,13 +432,16 @@ struct AssistantView: View {
         case .int(let v):
             if key == "calories" {
                 return "\(v) kcal"
-            } else if ["protein", "carbs", "fat"].contains(key) {
+            } else if ["protein", "carbs", "fat", "fiber"].contains(key) {
                 return "\(v)g"
             } else if ["weight", "goalWeight"].contains(key) {
                 return "\(v) lbs"
             }
             return "\(v)"
         case .double(let v):
+            if ["protein", "carbs", "fat", "fiber"].contains(key) {
+                return "\(Int(v.rounded()))g"
+            }
             return String(format: "%.1f", v)
         case .string(let v):
             return v.capitalized
@@ -754,6 +758,7 @@ struct AssistantView: View {
                 protein: meal.totals.proteinGrams,
                 carbs: meal.totals.carbGrams,
                 fat: meal.totals.fatGrams,
+                fiber: meal.totals.fiberGrams,
                 time: timeFormatter.string(from: meal.createdAt)
             )
         }
@@ -783,10 +788,12 @@ struct AssistantView: View {
             proteinGoal: nutritionStore.goals.proteinGrams,
             carbGoal: nutritionStore.goals.carbGrams,
             fatGoal: nutritionStore.goals.fatGrams,
+            fiberGoal: nutritionStore.goals.fiberGrams,
             todayCalories: nutritionStore.totals.calories,
             todayProtein: nutritionStore.totals.proteinGrams,
             todayCarbs: nutritionStore.totals.carbGrams,
             todayFat: nutritionStore.totals.fatGrams,
+            todayFiber: nutritionStore.totals.fiberGrams,
             todayMeals: todayMeals
         )
     }
@@ -826,6 +833,9 @@ struct AssistantView: View {
         if let fat = changes["fat"]?.doubleValue {
             updatedGoals.fatGrams = fat
         }
+        if let fiber = changes["fiber"]?.doubleValue {
+            updatedGoals.fiberGrams = fiber
+        }
 
         nutritionStore.updateGoals(updatedGoals)
 
@@ -838,6 +848,7 @@ struct AssistantView: View {
                     proteinGrams: updatedGoals.proteinGrams,
                     carbGrams: updatedGoals.carbGrams,
                     fatGrams: updatedGoals.fatGrams,
+                    fiberGrams: updatedGoals.fiberGrams,
                     updatedAt: nil
                 )
                 try? await DatabaseService.shared.updateGoals(dbGoals)
