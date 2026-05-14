@@ -28,6 +28,10 @@ struct MealEditorView: View {
         case title, calories, protein, carbs, fat, fiber, chatInput
     }
 
+    private enum ScrollTarget: Hashable {
+        case aiEditCard
+    }
+
     private enum AIEditStatus: Equatable {
         case idle
         case processing
@@ -90,19 +94,27 @@ struct MealEditorView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    mealNameCard
-                    nutritionCard
-                    if mealEditor != nil {
-                        aiEditCard
+            ScrollViewReader { scrollProxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        mealNameCard
+                        nutritionCard
+                        if mealEditor != nil {
+                            aiEditCard
+                                .id(ScrollTarget.aiEditCard)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 24)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: focusedField) { _, newValue in
+                    if newValue == .chatInput {
+                        alignAIEditCardAboveKeyboard(using: scrollProxy)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 24)
             }
-            .scrollDismissesKeyboard(.interactively)
             .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -296,6 +308,10 @@ struct MealEditorView: View {
                 Text("Edit with AI")
                     .font(.system(size: 15, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
+
+                Spacer(minLength: 12)
+
+                aiEditSendButton
             }
 
             aiEditStatusRow
@@ -343,47 +359,61 @@ struct MealEditorView: View {
     // MARK: - AI Edit Input Bar
 
     private var aiEditInputBar: some View {
-        HStack(spacing: 12) {
-            TextField("Add a correction...", text: $chatInput, axis: .vertical)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
-                .focused($focusedField, equals: .chatInput)
-                .lineLimit(1...4)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .homeDashboardField(cornerRadius: 20, isActive: focusedField == .chatInput)
-                .tint(accentColor)
-                .disabled(isAIProcessing)
-                .onSubmit {
-                    sendAIEdit()
-                }
-
-            Button {
+        TextField("Add a correction...", text: $chatInput, axis: .vertical)
+            .font(.system(size: 15, weight: .medium, design: .rounded))
+            .foregroundStyle(.white)
+            .focused($focusedField, equals: .chatInput)
+            .lineLimit(1...4)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .homeDashboardField(cornerRadius: 20, isActive: focusedField == .chatInput)
+            .tint(accentColor)
+            .disabled(isAIProcessing)
+            .onSubmit {
                 sendAIEdit()
-            } label: {
-                Group {
-                    if isAIProcessing {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                    } else {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                    }
-                }
-                .frame(width: 40, height: 40)
-                .foregroundStyle(.white)
-                .background(
-                    Circle()
-                        .fill(canSendMessage ? accentColor : accentColor.opacity(0.4))
-                )
             }
-            .disabled(!canSendMessage)
-            .accessibilityLabel("Send AI edit")
+    }
+
+    private var aiEditSendButton: some View {
+        Button {
+            sendAIEdit()
+        } label: {
+            Group {
+                if isAIProcessing {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                } else {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                }
+            }
+            .frame(width: 40, height: 40)
+            .foregroundStyle(.white)
+            .background(
+                Circle()
+                    .fill(canSendMessage ? accentColor : accentColor.opacity(0.4))
+            )
         }
+        .disabled(!canSendMessage)
+        .accessibilityLabel("Send AI edit")
     }
 
     private var canSendMessage: Bool {
         !chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isAIProcessing
+    }
+
+    private func alignAIEditCardAboveKeyboard(using proxy: ScrollViewProxy) {
+        scrollAIEditCard(using: proxy, duration: 0.22)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            scrollAIEditCard(using: proxy, duration: 0.18)
+        }
+    }
+
+    private func scrollAIEditCard(using proxy: ScrollViewProxy, duration: Double) {
+        withAnimation(.easeOut(duration: duration)) {
+            proxy.scrollTo(ScrollTarget.aiEditCard, anchor: .bottom)
+        }
     }
 
     private func sendAIEdit() {
