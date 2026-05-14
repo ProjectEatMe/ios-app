@@ -4,17 +4,28 @@ import PostHog
 private struct MacroSummary: Identifiable {
     let id = UUID()
     let name: String
-    let value: Int
-    let goal: Int
+    let value: Int?
+    let goal: Int?
     let progress: CGFloat
     let color: Color
 
+    var isTracked: Bool {
+        value != nil && goal != nil
+    }
+
     var isOver: Bool {
-        value > goal
+        guard let value, let goal else { return false }
+        return value > goal
     }
 
     var overAmount: Int {
-        max(0, value - goal)
+        guard let value, let goal else { return 0 }
+        return max(0, value - goal)
+    }
+
+    var valueLabel: String {
+        guard let value else { return "--" }
+        return "\(value)g"
     }
 }
 
@@ -32,7 +43,6 @@ struct HomeView: View {
             VStack(spacing: 18) {
                 headerSection
                 calorieCard
-                macroRow
                 mealsSection
             }
             .padding(.horizontal, 20)
@@ -110,7 +120,10 @@ struct HomeView: View {
     private var calorieProgressFill: LinearGradient {
         if isCaloriesOver {
             return LinearGradient(
-                colors: [HomeDashboardStyle.Palette.red, Color(red: 0.70, green: 0.12, blue: 0.10)],
+                colors: [
+                    Color(red: 1.00, green: 0.28, blue: 0.22),
+                    Color(red: 1.00, green: 0.56, blue: 0.22)
+                ],
                 startPoint: .leading,
                 endPoint: .trailing
             )
@@ -118,10 +131,10 @@ struct HomeView: View {
 
         return LinearGradient(
             colors: [
-                HomeDashboardStyle.Palette.primary,
-                HomeDashboardStyle.Palette.blue,
-                HomeDashboardStyle.Palette.mint,
-                HomeDashboardStyle.Palette.orange
+                Color(red: 0.24, green: 0.40, blue: 1.00),
+                Color(red: 0.34, green: 0.82, blue: 1.00),
+                Color(red: 0.22, green: 0.92, blue: 0.58),
+                Color(red: 1.00, green: 0.66, blue: 0.22)
             ],
             startPoint: .leading,
             endPoint: .trailing
@@ -137,14 +150,29 @@ struct HomeView: View {
 
     private var calorieProgressBar: some View {
         GeometryReader { geometry in
+            let progressWidth = max(24, geometry.size.width * calorieProgress)
+
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(HomeDashboardStyle.Palette.recessed(for: colorScheme))
 
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(calorieProgressFill)
-                    .frame(width: max(22, geometry.size.width * calorieProgress))
-                    .shadow(color: calorieStatusColor.opacity(0.18), radius: 10, x: 0, y: 5)
+                    .frame(width: progressWidth)
+                    .blur(radius: 7)
+                    .opacity(0.58)
+
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(calorieProgressFill)
+                    .frame(width: progressWidth)
+                    .overlay(alignment: .top) {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(.white.opacity(0.24))
+                            .frame(height: 5)
+                            .padding(.horizontal, 5)
+                            .padding(.top, 3)
+                    }
+                    .shadow(color: calorieStatusColor.opacity(0.34), radius: 12, x: 0, y: 5)
             }
         }
         .frame(height: 18)
@@ -189,6 +217,9 @@ struct HomeView: View {
                 Text("of \(nutritionStore.goals.calories)")
                     .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .foregroundStyle(.tertiary)
+
+                insightPill
+                    .padding(.top, 4)
             }
             .padding(.bottom, 8)
         }
@@ -197,8 +228,7 @@ struct HomeView: View {
     private var calorieHeroFooter: some View {
         VStack(alignment: .leading, spacing: 12) {
             calorieProgressBar
-            insightPill
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            macroRail
         }
     }
 
@@ -253,78 +283,62 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Macro Row
+    // MARK: - Macro Rail
 
-    private var macroRow: some View {
-        HStack(spacing: 12) {
+    private var macroRail: some View {
+        HStack(spacing: 7) {
             ForEach(macroSummaries) { macro in
-                macroCard(macro)
+                compactMacroMetric(macro)
             }
         }
     }
 
     private let overColor = HomeDashboardStyle.Palette.red
 
-    private func macroCard(_ macro: MacroSummary) -> some View {
+    private func compactMacroMetric(_ macro: MacroSummary) -> some View {
         let displayColor = macro.isOver ? overColor : macro.color
 
-        return VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 6) {
-                Text(macro.name)
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(macro.name)
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
 
-                Spacer(minLength: 4)
-
-                Circle()
-                    .fill(displayColor)
-                    .frame(width: 9, height: 9)
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text("\(macro.value)")
-                    .font(.system(size: 24, weight: .black, design: .rounded))
-                    .foregroundStyle(macro.isOver ? overColor : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-
-                if macro.isOver {
-                    Text("+\(macro.overAmount)")
-                        .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .foregroundStyle(overColor)
-                } else {
-                    Text("g")
-                        .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                }
-            }
+            Text(macro.valueLabel)
+                .font(.system(size: 14, weight: .black, design: .rounded))
+                .foregroundStyle(macro.isOver ? overColor : .primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
 
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(HomeDashboardStyle.Palette.recessed(for: colorScheme))
+                        .fill(.white.opacity(colorScheme == .dark ? 0.17 : 0.24))
 
-                    Capsule(style: .continuous)
-                        .fill(displayColor)
-                        .frame(width: max(8, geometry.size.width * macro.progress))
+                    if macro.isTracked {
+                        Capsule(style: .continuous)
+                            .fill(displayColor)
+                            .frame(width: max(6, geometry.size.width * macro.progress))
+                            .shadow(color: displayColor.opacity(0.42), radius: 4, x: 0, y: 2)
+                    }
                 }
             }
-            .frame(height: 8)
-
-            Text(macro.isOver ? "over goal" : "goal \(macro.goal)g")
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(macro.isOver ? overColor : Color(uiColor: .tertiaryLabel))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            .frame(height: 5)
         }
         .frame(maxWidth: .infinity)
-        .padding(14)
-        .homeDashboardPanel(
-            cornerRadius: HomeDashboardStyle.Radius.card,
-            fill: HomeDashboardStyle.Palette.tintedPanel(displayColor, for: colorScheme)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(displayColor.opacity(colorScheme == .dark ? 0.18 : 0.15))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(displayColor.opacity(0.28), lineWidth: 1)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(macroAccessibilityLabel(for: macro))
     }
 
     // MARK: - Meals Section
@@ -478,7 +492,9 @@ struct HomeView: View {
 
     private func analyzingMealCard(_ meal: Meal) -> some View {
         HStack(spacing: 14) {
-            mealThumbnail(for: meal)
+            if hasMealImage(meal) {
+                mealThumbnail(for: meal)
+            }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Analyzing meal...")
@@ -519,16 +535,18 @@ struct HomeView: View {
 
     private func failedMealCard(_ meal: Meal) -> some View {
         HStack(spacing: 14) {
-            ZStack {
-                mealThumbnail(for: meal)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.thumbnail, style: .continuous)
-                            .fill(Color.black.opacity(0.4))
-                    )
+            if hasMealImage(meal) {
+                ZStack {
+                    mealThumbnail(for: meal)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.thumbnail, style: .continuous)
+                                .fill(Color.black.opacity(0.4))
+                        )
 
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 18, weight: .heavy))
-                    .foregroundStyle(HomeDashboardStyle.Palette.red)
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundStyle(HomeDashboardStyle.Palette.red)
+                }
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -577,14 +595,7 @@ struct HomeView: View {
     private func mealCard(_ meal: Meal) -> some View {
         SwipeToDeleteWrapper {
             HStack(spacing: 14) {
-                if case .none = meal.imageSource {
-                    HomeDashboardIconBadge(
-                        systemName: mealIcon(for: meal),
-                        color: mealAccentColor(for: meal),
-                        size: 46,
-                        symbolSize: 18
-                    )
-                } else {
+                if hasMealImage(meal) {
                     mealThumbnail(for: meal, size: 46)
                 }
 
@@ -680,6 +691,13 @@ struct HomeView: View {
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: nutritionStore.totals.fatGrams, goal: nutritionStore.goals.fatGrams),
                 color: HomeDashboardStyle.Palette.orange
+            ),
+            MacroSummary(
+                name: "Fiber",
+                value: nil,
+                goal: nil,
+                progress: 0,
+                color: HomeDashboardStyle.Palette.mint
             )
         ]
     }
@@ -694,29 +712,28 @@ struct HomeView: View {
         let readyMeals = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }
 
         if readyMeals.isEmpty {
-            return "Snap a photo to log your first meal"
+            return "Start scan"
         }
 
         // Show activity adjustment if HealthKit is enabled and there's an adjustment
         if nutritionStore.healthKitEnabled && activityAdjustment != 0 {
             let adjustedRemaining = baseRemaining + activityAdjustment
             if adjustedRemaining > 0 {
-                let adjustmentText = activityAdjustment > 0 ? "+\(activityAdjustment) activity" : "\(activityAdjustment) less active"
-                return "\(adjustedRemaining) kcal remaining (\(adjustmentText))"
+                return "\(adjustedRemaining) kcal left"
             } else if adjustedRemaining < 0 {
                 return "\(-adjustedRemaining) kcal over"
             } else {
-                return "Daily goal reached!"
+                return "Goal hit"
             }
         }
 
         // Standard message without HealthKit
         if baseRemaining > 0 {
-            return "\(baseRemaining) kcal remaining"
+            return "\(baseRemaining) kcal left"
         } else if baseRemaining < 0 {
             return "\(-baseRemaining) kcal over"
         } else {
-            return "Daily goal reached!"
+            return "Goal hit"
         }
     }
 
@@ -743,33 +760,24 @@ struct HomeView: View {
         }
     }
 
-    private func mealIcon(for meal: Meal) -> String {
-        let title = meal.title.lowercased()
-        if title.contains("breakfast") || title.contains("egg") || title.contains("toast") {
-            return "sun.horizon.fill"
-        } else if title.contains("lunch") || title.contains("sandwich") {
-            return "sun.max.fill"
-        } else if title.contains("dinner") || title.contains("steak") {
-            return "moon.fill"
-        } else if title.contains("snack") || title.contains("fruit") || title.contains("pineapple") {
-            return "leaf.fill"
-        } else {
-            return "fork.knife"
+    private func macroAccessibilityLabel(for macro: MacroSummary) -> String {
+        guard let value = macro.value, let goal = macro.goal else {
+            return "\(macro.name), not tracked"
         }
+
+        if macro.isOver {
+            return "\(macro.name), \(value) grams, \(macro.overAmount) grams over goal"
+        }
+
+        return "\(macro.name), \(value) grams of \(goal) grams"
     }
 
-    private func mealAccentColor(for meal: Meal) -> Color {
-        let title = meal.title.lowercased()
-        if title.contains("breakfast") || title.contains("egg") || title.contains("toast") {
-            return HomeDashboardStyle.Palette.orange
-        } else if title.contains("lunch") || title.contains("sandwich") {
-            return HomeDashboardStyle.Palette.mint
-        } else if title.contains("dinner") || title.contains("steak") {
-            return HomeDashboardStyle.Palette.blue
-        } else if title.contains("snack") || title.contains("fruit") || title.contains("pineapple") {
-            return HomeDashboardStyle.Palette.primary
-        } else {
-            return Color(red: 0.55, green: 0.60, blue: 0.70)
+    private func hasMealImage(_ meal: Meal) -> Bool {
+        switch meal.imageSource {
+        case .data, .url:
+            return true
+        case .none:
+            return false
         }
     }
 
