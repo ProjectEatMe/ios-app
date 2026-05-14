@@ -42,13 +42,13 @@ struct AudioMealEntryView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    recordingCard
-                    transcriptionCard
+                VStack(spacing: 24) {
+                    transcriptSection
+                    microphoneStage
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 100)
+                .padding(.top, 18)
+                .padding(.bottom, 112)
             }
             .scrollDismissesKeyboard(.interactively)
             .homeDashboardScreenBackground()
@@ -115,101 +115,14 @@ struct AudioMealEntryView: View {
         }
     }
 
-    // MARK: - Recording Card
+    // MARK: - Transcript
 
-    private var recordingCard: some View {
-        VStack(spacing: 18) {
-            HStack(spacing: 12) {
-                HomeDashboardIconBadge(
-                    systemName: "mic.fill",
-                    color: accentColor,
-                    size: 46,
-                    symbolSize: 18
-                )
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Speak your meal")
-                        .font(.system(size: 26, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
-
-                    Text(statusText)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
-                }
-
-                Spacer(minLength: 0)
-            }
-
-            Button {
-                Task {
-                    await toggleRecording()
-                }
-            } label: {
-                ZStack {
-                    if isRecording {
-                        Circle()
-                            .stroke(HomeDashboardStyle.Palette.red.opacity(0.32), lineWidth: 3)
-                            .frame(width: 94, height: 94)
-                            .scaleEffect(isRecording ? 1.3 : 1.0)
-                            .opacity(isRecording ? 0 : 1)
-                            .animation(
-                                .easeInOut(duration: 1.0).repeatForever(autoreverses: false),
-                                value: isRecording
-                            )
-                    }
-
-                    Circle()
-                        .fill(isRecording ? HomeDashboardStyle.Palette.red : accentColor)
-                        .frame(width: 78, height: 78)
-                        .shadow(color: (isRecording ? HomeDashboardStyle.Palette.red : accentColor).opacity(0.42), radius: 16, x: 0, y: 8)
-
-                    Image(systemName: isRecording ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 30, weight: .heavy))
-                        .foregroundStyle(.white)
-                }
-            }
-            .buttonStyle(HomeDashboardPressButtonStyle())
-            .disabled(isRecording ? isTransitioning : permissionState != .authorized || isTransitioning)
-
-            if isRecording {
-                AudioLevelView(level: speechRecognizer.audioLevel)
-                    .frame(height: 40)
-                    .padding(.horizontal, 8)
-            } else {
-                HomeDashboardStatusPill(
-                    text: permissionState == .authorized ? "Tap mic to record" : "Voice access needed",
-                    systemImage: permissionState == .authorized ? "waveform" : "lock.fill",
-                    color: permissionState == .authorized ? accentColor : HomeDashboardStyle.Palette.red
-                )
-            }
-
-            if let errorMessage = speechRecognizer.errorMessage {
-                Text(errorMessage)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(HomeDashboardStyle.Palette.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(20)
-        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
-    }
-
-    // MARK: - Transcription Card
-
-    private var transcriptionCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Image(systemName: "text.quote")
-                    .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(accentColor)
-
+    private var transcriptSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
                 Text("Transcription")
-                    .font(.system(size: 15, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.82))
 
                 Spacer()
 
@@ -227,30 +140,116 @@ struct AudioMealEntryView: View {
                 }
             }
 
-            ZStack(alignment: .topLeading) {
-                if transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("Your transcript will appear here. You can edit it before analysis.")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.52))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
+            transcriptEditor
+        }
+    }
+
+    private var transcriptEditor: some View {
+        ZStack(alignment: .topLeading) {
+            if transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Say what you ate. The transcript will appear here.")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.52))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+            }
+
+            TextEditor(text: $transcribedText)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
+                .scrollContentBackground(.hidden)
+                .focused($isTranscriptFocused)
+                .frame(minHeight: 150, maxHeight: 190)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .tint(accentColor)
+                .disabled(isRecording || isSubmitting)
+        }
+        .homeDashboardField(cornerRadius: 20, isActive: isTranscriptFocused)
+    }
+
+    // MARK: - Microphone
+
+    private var microphoneStage: some View {
+        VStack(spacing: 18) {
+            micButton
+
+            VStack(spacing: 8) {
+                Text(statusText)
+                    .font(.system(size: 18, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+
+                Text(supportingStatusText)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.66))
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 18)
+
+            if isRecording {
+                AudioLevelView(level: speechRecognizer.audioLevel)
+                    .frame(height: 42)
+                    .padding(.top, 2)
+                    .padding(.horizontal, 18)
+            }
+
+            if let errorMessage = speechRecognizer.errorMessage {
+                Text(errorMessage)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(HomeDashboardStyle.Palette.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 18)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+    }
+
+    private var micButton: some View {
+        Button {
+            Task {
+                await toggleRecording()
+            }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(activeMicColor.opacity(colorScheme == .dark ? 0.20 : 0.24))
+                    .frame(width: 178, height: 178)
+
+                Circle()
+                    .fill(.white.opacity(colorScheme == .dark ? 0.14 : 0.20))
+                    .frame(width: 146, height: 146)
+
+                if isRecording {
+                    Circle()
+                        .stroke(activeMicColor.opacity(0.36), lineWidth: 4)
+                        .frame(width: 142, height: 142)
+                        .scaleEffect(1.12)
                 }
 
-                TextEditor(text: $transcribedText)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .scrollContentBackground(.hidden)
-                    .focused($isTranscriptFocused)
-                    .frame(minHeight: 150)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .tint(accentColor)
-                    .disabled(isRecording || isSubmitting)
+                Circle()
+                    .fill(activeMicColor)
+                    .frame(width: 118, height: 118)
+                    .shadow(color: activeMicColor.opacity(0.42), radius: 24, x: 0, y: 12)
+
+                if isTransitioning {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        .scaleEffect(1.25)
+                } else {
+                    Image(systemName: isRecording ? "stop.fill" : "mic.fill")
+                        .font(.system(size: 44, weight: .heavy))
+                        .foregroundStyle(.white)
+                }
             }
-            .homeDashboardField(cornerRadius: 18, isActive: isTranscriptFocused)
+            .frame(width: 188, height: 188)
+            .contentShape(Circle())
         }
-        .padding(20)
-        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+        .buttonStyle(HomeDashboardPressButtonStyle())
+        .disabled(isRecording ? isTransitioning : permissionState != .authorized || isTransitioning)
+        .accessibilityLabel(isRecording ? "Stop recording" : "Start recording")
     }
 
     // MARK: - Analyze Button
@@ -299,13 +298,38 @@ struct AudioMealEntryView: View {
             return "Checking voice access..."
         } else if permissionState == .denied {
             return "Voice access denied"
-        } else if isRecording {
-            return "Listening..."
-        } else if transcribedText.isEmpty {
-            return "Tap to start recording"
-        } else {
-            return "Tap to record more"
         }
+
+        switch speechRecognizer.recordingState {
+        case .preparing:
+            return "Getting ready..."
+        case .recording:
+            return "Listening..."
+        case .stopping:
+            return "Saving transcript..."
+        case .idle:
+            return transcribedText.isEmpty ? "Tap to start recording" : "Tap to add more"
+        }
+    }
+
+    private var supportingStatusText: String {
+        if permissionState == .denied {
+            return "Enable microphone and speech recognition to use voice log."
+        } else if isRecording {
+            return "Tap the button again when you are done."
+        } else if transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Describe your meal naturally."
+        } else {
+            return "Review the transcript, then analyze it."
+        }
+    }
+
+    private var activeMicColor: Color {
+        if permissionState == .denied {
+            return HomeDashboardStyle.Palette.red
+        }
+
+        return isRecording ? HomeDashboardStyle.Palette.red : accentColor
     }
 
     private var canAnalyze: Bool {
