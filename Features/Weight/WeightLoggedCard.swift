@@ -4,50 +4,86 @@ struct WeightLoggedCard: View {
     let weightEntry: WeightEntry
     let goalWeight: Int?
 
-    private let accentColor = Color(red: 0.55, green: 0.35, blue: 0.85)
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var goalDelta: Int? {
+        guard let goalWeight, goalWeight > 0 else { return nil }
+        return weightEntry.weightLbs - goalWeight
+    }
+
+    private var statusText: String {
+        guard let goalDelta else {
+            return "Logged today"
+        }
+
+        if goalDelta == 0 {
+            return "At goal"
+        }
+
+        return "\(abs(goalDelta)) lbs \(goalDelta > 0 ? "above" : "below") goal"
+    }
+
+    private var statusIcon: String {
+        guard let goalDelta else {
+            return "checkmark.circle.fill"
+        }
+
+        if goalDelta == 0 {
+            return "checkmark.circle.fill"
+        }
+
+        return goalDelta > 0 ? "arrow.down.circle.fill" : "arrow.up.circle.fill"
+    }
+
+    private var statusColor: Color {
+        guard let goalDelta else {
+            return HomeDashboardStyle.Palette.primaryDeep
+        }
+
+        if goalDelta == 0 {
+            return HomeDashboardStyle.Palette.primaryDeep
+        }
+
+        return goalDelta > 0 ? HomeDashboardStyle.Palette.orange : HomeDashboardStyle.Palette.blue
+    }
 
     var body: some View {
         HStack(spacing: 14) {
-            Circle()
-                .fill(accentColor.opacity(0.15))
-                .frame(width: 44, height: 44)
-                .overlay(
-                    Image(systemName: "scalemass.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(accentColor)
-                )
+            HomeDashboardIconBadge(
+                systemName: "scalemass.fill",
+                color: statusColor,
+                size: 46,
+                symbolSize: 18
+            )
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Weight Logged")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Weight logged")
+                    .font(.system(size: 17, weight: .black, design: .rounded))
                     .foregroundStyle(.primary)
 
-                if let goal = goalWeight, goal > 0, goal != weightEntry.weightLbs {
-                    let diff = weightEntry.weightLbs - goal
-                    Text("\(abs(diff)) lbs \(diff > 0 ? "above" : "below") goal")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                }
+                HomeDashboardStatusPill(
+                    text: statusText,
+                    systemImage: statusIcon,
+                    color: statusColor
+                )
             }
 
             Spacer()
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(weightEntry.weightLbs)")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .font(.system(size: 24, weight: .black, design: .rounded))
                     .foregroundStyle(.primary)
 
                 Text("lbs")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .foregroundStyle(.tertiary)
             }
         }
         .padding(16)
-        .background(cardBackground)
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.05))
+        .homeDashboardPanel(
+            cornerRadius: HomeDashboardStyle.Radius.card,
+            fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme)
+        )
     }
 }

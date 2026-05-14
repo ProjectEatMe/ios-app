@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PostHog
 
 struct MainTabView: View {
@@ -8,38 +9,55 @@ struct MainTabView: View {
 
     @State private var selectedTab: MainTab = .home
 
+    init(onAddTapped: @escaping () -> Void, onCameraTapped: (() -> Void)? = nil) {
+        self.onAddTapped = onAddTapped
+        self.onCameraTapped = onCameraTapped
+        configureTabBarAppearance()
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab(MainTab.home.title, systemImage: MainTab.home.systemImage, value: .home) {
+            Tab(value: MainTab.home) {
                 NavigationStack {
                     HomeView(mealEditor: uploader, onLogFirstMealTapped: onCameraTapped)
                 }
+            } label: {
+                tabIcon(.home)
             }
 
-            Tab(MainTab.stats.title, systemImage: MainTab.stats.systemImage, value: .stats) {
+            Tab(value: MainTab.stats) {
                 NavigationStack {
                     StatsView(mealEditor: uploader)
                 }
+            } label: {
+                tabIcon(.stats)
             }
 
-            Tab(MainTab.assistant.title, systemImage: MainTab.assistant.systemImage, value: .assistant) {
+            Tab(value: MainTab.assistant) {
                 NavigationStack {
                     AssistantView()
                 }
+            } label: {
+                tabIcon(.assistant)
             }
 
-            Tab(MainTab.profile.title, systemImage: MainTab.profile.systemImage, value: .profile) {
+            Tab(value: MainTab.profile) {
                 NavigationStack {
                     ProfileView()
                 }
+            } label: {
+                tabIcon(.profile)
             }
 
             // This creates a floating button to the right of the tab bar
-            Tab("Add", systemImage: "plus", value: .add, role: .search) {
+            Tab(value: MainTab.add, role: .search) {
                 // Empty view - we handle the action via onChange
                 Color.clear
+            } label: {
+                tabIcon(.add, size: 29)
             }
         }
+        .tint(.white)
         .onChange(of: selectedTab) { oldValue, newValue in
             if newValue == .add {
                 // Reset to previous tab and trigger the action
@@ -53,6 +71,74 @@ struct MainTabView: View {
                 ])
             }
         }
+    }
+
+    private func tabIcon(_ tab: MainTab, size: CGFloat = 25) -> some View {
+        Image(systemName: tab.systemImage)
+            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .symbolRenderingMode(.hierarchical)
+            .accessibilityLabel(tab.title)
+    }
+
+    private func configureTabBarAppearance() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialLight)
+        appearance.backgroundColor = UIColor.white.withAlphaComponent(0.46)
+        appearance.shadowColor = UIColor(red: 0.44, green: 0.70, blue: 1.00, alpha: 0.16)
+        appearance.selectionIndicatorImage = Self.selectionIndicatorImage()
+
+        let selectedColor = UIColor.white
+        let normalColor = UIColor.white.withAlphaComponent(0.66)
+
+        [
+            appearance.stackedLayoutAppearance,
+            appearance.inlineLayoutAppearance,
+            appearance.compactInlineLayoutAppearance
+        ].forEach { itemAppearance in
+            itemAppearance.selected.iconColor = selectedColor
+            itemAppearance.selected.titleTextAttributes = [
+                .foregroundColor: selectedColor,
+                .font: UIFont.systemFont(ofSize: 11, weight: .heavy)
+            ]
+
+            itemAppearance.normal.iconColor = normalColor
+            itemAppearance.normal.titleTextAttributes = [
+                .foregroundColor: normalColor,
+                .font: UIFont.systemFont(ofSize: 11, weight: .semibold)
+            ]
+        }
+
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+        UITabBar.appearance().tintColor = selectedColor
+        UITabBar.appearance().unselectedItemTintColor = normalColor
+    }
+
+    private static func selectionIndicatorImage() -> UIImage {
+        let size = CGSize(width: 64, height: 38)
+        let renderer = UIGraphicsImageRenderer(size: size)
+
+        return renderer.image { context in
+            let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+            let path = UIBezierPath(
+                roundedRect: rect,
+                cornerRadius: rect.height / 2
+            )
+
+            UIColor.white.withAlphaComponent(0.68).setFill()
+            path.fill()
+
+            UIColor.white.withAlphaComponent(0.92).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+
+            context.cgContext.setShadow(
+                offset: CGSize(width: 0, height: 6),
+                blur: 12,
+                color: UIColor(red: 0.44, green: 0.70, blue: 1.00, alpha: 0.18).cgColor
+            )
+        }.resizableImage(withCapInsets: UIEdgeInsets(top: 18, left: 30, bottom: 18, right: 30))
     }
 }
 

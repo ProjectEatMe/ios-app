@@ -1,5 +1,13 @@
 import SwiftUI
 
+private struct AddMealAction: Identifiable {
+    let id: String
+    let label: String
+    let icon: String
+    let color: Color
+    let action: () -> Void
+}
+
 struct AddMealMenuOverlay: View {
     @Binding var isExpanded: Bool
     let bottomInset: CGFloat
@@ -11,14 +19,16 @@ struct AddMealMenuOverlay: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private let itemSpacing: CGFloat = 62  // 52pt item height + 10pt gap
-    private var actions: [(label: String, icon: String, color: Color, action: () -> Void)] {
+    private let itemSpacing: CGFloat = 61
+    private let itemSize: CGFloat = 54
+
+    private var actions: [AddMealAction] {
         [
-            ("Camera", "camera.fill", Color(red: 0.35, green: 0.78, blue: 0.48), onCameraTapped),
-            ("Voice", "mic.fill", Color(red: 0.95, green: 0.62, blue: 0.22), onMicrophoneTapped),
-            ("Note", "square.and.pencil", Color(red: 0.35, green: 0.55, blue: 0.95), onNoteTapped),
-            ("Manual", "number", Color(red: 0.65, green: 0.55, blue: 0.85), onManualTapped),
-            ("Weight", "scalemass.fill", Color(red: 0.55, green: 0.35, blue: 0.85), onScaleTapped)
+            AddMealAction(id: "camera", label: "Camera", icon: "camera.fill", color: HomeDashboardStyle.Palette.blue, action: onCameraTapped),
+            AddMealAction(id: "voice", label: "Voice", icon: "waveform", color: HomeDashboardStyle.Palette.orange, action: onMicrophoneTapped),
+            AddMealAction(id: "note", label: "Note", icon: "text.alignleft", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
+            AddMealAction(id: "manual", label: "Manual", icon: "number", color: HomeDashboardStyle.Palette.berry, action: onManualTapped),
+            AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.mint, action: onScaleTapped)
         ]
     }
 
@@ -42,47 +52,35 @@ struct AddMealMenuOverlay: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            // Tap or drag to dismiss overlay (invisible)
-            Color.clear
+            Color.black.opacity(isExpanded ? (colorScheme == .dark ? 0.08 : 0.04) : 0)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .allowsHitTesting(isExpanded)
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                                isExpanded = false
-                            }
-                        }
-                )
+                .onTapGesture {
+                    collapseMenu()
+                }
 
-            // Menu items using offset-based positioning
             ZStack(alignment: .bottomTrailing) {
-                ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
-                    menuItemButton(
-                        label: action.label,
-                        icon: action.icon,
-                        color: action.color,
-                        action: action.action
-                    )
+                ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                    menuItemButton(action)
                     .offset(y: verticalOffset(for: index))
-                    .scaleEffect(isExpanded ? 1 : 0, anchor: .bottom)
+                    .scaleEffect(isExpanded ? 1 : 0.82, anchor: .bottom)
                     .opacity(isExpanded ? 1 : 0)
+                    .blur(radius: isExpanded ? 0 : 2)
                     .allowsHitTesting(isExpanded)
                     .zIndex(Double(actions.count - index))
                     .animation(
-                        .spring(response: isExpanded ? 0.25 : 0.23, dampingFraction: 0.75)
-                            .delay(isExpanded ? Double(index) * 0.03 : Double(actions.count - 1 - index) * 0.02),
+                        menuAnimation.delay(isExpanded ? Double(index) * 0.026 : 0),
                         value: isExpanded
                     )
                 }
             }
-            .frame(width: 52, height: 52, alignment: .bottomTrailing)
-            .padding(.trailing, 24)
-            // Align with the + button in tab bar
+            .frame(width: itemSize, height: itemSize, alignment: .bottomTrailing)
+            .padding(.trailing, 25)
             .padding(.bottom, max(bottomInset, 16) + 6)
         }
         .ignoresSafeArea()
+        .animation(.easeOut(duration: 0.16), value: isExpanded)
     }
 
     private func verticalOffset(for index: Int) -> CGFloat {
@@ -92,26 +90,70 @@ struct AddMealMenuOverlay: View {
         return 0
     }
 
-    private func menuItemButton(
-        label: String,
-        icon: String,
-        color: Color,
-        action: @escaping () -> Void
-    ) -> some View {
+    private var menuAnimation: Animation {
+        .spring(response: 0.30, dampingFraction: 0.88, blendDuration: 0.05)
+    }
+
+    private func menuItemButton(_ action: AddMealAction) -> some View {
         Button {
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                isExpanded = false
-            }
-            action()
+            collapseMenu()
+            action.action()
         } label: {
-            Image(systemName: icon)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 52, height: 52)
-                .background(.regularMaterial, in: Circle())
-                .glassEffect()
+            ZStack {
+                Circle()
+                    .fill(.ultraThinMaterial)
+                    .background {
+                        Circle()
+                            .fill(action.color.opacity(0.30))
+                            .blur(radius: 8)
+                    }
+                    .overlay {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        .white.opacity(colorScheme == .dark ? 0.18 : 0.34),
+                                        action.color.opacity(colorScheme == .dark ? 0.26 : 0.20)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+                    .overlay {
+                        Circle()
+                            .stroke(
+                                LinearGradient(
+                                    colors: [
+                                        .white.opacity(colorScheme == .dark ? 0.58 : 0.78),
+                                        action.color.opacity(0.58),
+                                        .white.opacity(colorScheme == .dark ? 0.24 : 0.42)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.35
+                            )
+                    }
+                    .shadow(color: action.color.opacity(0.38), radius: 14, x: 0, y: 7)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.14 : 0.08), radius: 8, x: 0, y: 4)
+
+                Image(systemName: action.icon)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.white)
+                    .shadow(color: action.color.opacity(0.42), radius: 4, x: 0, y: 2)
+            }
+            .frame(width: itemSize, height: itemSize)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .accessibilityLabel(action.label)
+    }
+
+    private func collapseMenu() {
+        withAnimation(menuAnimation) {
+            isExpanded = false
+        }
     }
 }
