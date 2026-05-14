@@ -39,7 +39,7 @@ struct AppRootView: View {
             ZStack(alignment: .bottomTrailing) {
                 MainTabView(
                     onAddTapped: {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.88, blendDuration: 0.05)) {
                             showActionMenu.toggle()
                         }
                     },

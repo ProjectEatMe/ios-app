@@ -2,13 +2,13 @@ import SwiftUI
 
 enum HomeDashboardStyle {
     enum Palette {
-        static let primary = Color(red: 0.20, green: 0.34, blue: 1.00)
-        static let primaryDeep = Color(red: 0.10, green: 0.18, blue: 0.70)
-        static let blue = Color(red: 0.44, green: 0.70, blue: 1.00)
-        static let orange = Color(red: 1.00, green: 0.55, blue: 0.18)
-        static let red = Color(red: 0.90, green: 0.22, blue: 0.18)
-        static let berry = Color(red: 0.80, green: 0.24, blue: 0.42)
-        static let mint = Color(red: 0.12, green: 0.74, blue: 0.50)
+        static let primary = Color(red: 0.15, green: 0.34, blue: 1.00)
+        static let primaryDeep = Color(red: 0.07, green: 0.18, blue: 0.86)
+        static let blue = Color(red: 0.18, green: 0.66, blue: 1.00)
+        static let orange = Color(red: 1.00, green: 0.62, blue: 0.08)
+        static let red = Color(red: 1.00, green: 0.22, blue: 0.18)
+        static let berry = Color(red: 1.00, green: 0.22, blue: 0.48)
+        static let mint = Color(red: 0.00, green: 0.86, blue: 0.48)
         static let graphite = Color(red: 0.07, green: 0.08, blue: 0.07)
 
         static func screenBackground(for colorScheme: ColorScheme) -> Color {
@@ -60,7 +60,7 @@ enum HomeDashboardStyle {
         }
 
         static func tintedPanel(_ color: Color, for colorScheme: ColorScheme) -> Color {
-            color.opacity(colorScheme == .dark ? 0.18 : 0.14)
+            color.opacity(colorScheme == .dark ? 0.24 : 0.19)
         }
 
         static func recessed(for colorScheme: ColorScheme) -> Color {

@@ -121,8 +121,8 @@ struct HomeView: View {
         if isCaloriesOver {
             return LinearGradient(
                 colors: [
-                    Color(red: 1.00, green: 0.28, blue: 0.22),
-                    Color(red: 1.00, green: 0.56, blue: 0.22)
+                    Color(red: 1.00, green: 0.18, blue: 0.16),
+                    Color(red: 1.00, green: 0.70, blue: 0.10)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
@@ -131,10 +131,10 @@ struct HomeView: View {
 
         return LinearGradient(
             colors: [
-                Color(red: 0.24, green: 0.40, blue: 1.00),
-                Color(red: 0.34, green: 0.82, blue: 1.00),
-                Color(red: 0.22, green: 0.92, blue: 0.58),
-                Color(red: 1.00, green: 0.66, blue: 0.22)
+                Color(red: 0.16, green: 0.34, blue: 1.00),
+                Color(red: 0.16, green: 0.76, blue: 1.00),
+                Color(red: 0.00, green: 0.92, blue: 0.54),
+                Color(red: 1.00, green: 0.72, blue: 0.08)
             ],
             startPoint: .leading,
             endPoint: .trailing
@@ -160,7 +160,7 @@ struct HomeView: View {
                     .fill(calorieProgressFill)
                     .frame(width: progressWidth)
                     .blur(radius: 7)
-                    .opacity(0.58)
+                    .opacity(0.72)
 
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(calorieProgressFill)
@@ -172,7 +172,7 @@ struct HomeView: View {
                             .padding(.horizontal, 5)
                             .padding(.top, 3)
                     }
-                    .shadow(color: calorieStatusColor.opacity(0.34), radius: 12, x: 0, y: 5)
+                    .shadow(color: calorieStatusColor.opacity(0.48), radius: 13, x: 0, y: 5)
             }
         }
         .frame(height: 18)
