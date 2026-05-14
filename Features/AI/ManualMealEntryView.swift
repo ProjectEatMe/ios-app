@@ -21,7 +21,7 @@ struct ManualMealEntryView: View {
         case name, calories, protein, carbs, fat
     }
 
-    private let accentColor = HomeDashboardStyle.Palette.berry
+    private let accentColor = HomeDashboardStyle.Palette.mint
 
     var body: some View {
         NavigationStack {
