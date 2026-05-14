@@ -83,12 +83,14 @@ struct MealAnalysis: Decodable, Sendable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decodedItems = container.decodeFirst([MealAnalysisItem].self, for: [.items, .foods, .mealItems]) ?? []
+        let itemTotals = MealAnalysisTotals(items: decodedItems)
 
         mealTitle = container.decodeFlexibleString(for: [.mealTitle, .mealTitleCamel, .title])
         summary = container.decodeFlexibleString(for: [.summary], defaultValue: mealTitle ?? "Meal analysis")
         items = decodedItems
         totals = container.decodeFirst(MealAnalysisTotals.self, for: [.totals, .total, .nutrition, .totalNutrition])
-            ?? MealAnalysisTotals(items: decodedItems)
+            .map { $0.withFiberFallback(itemTotals.fiberGrams) }
+            ?? itemTotals
         confidence = container.decodeFlexibleString(for: [.confidence], defaultValue: "medium")
         assumptions = container.decodeFirst([String].self, for: [.assumptions]) ?? []
     }
@@ -101,6 +103,7 @@ struct MealAnalysisItem: Decodable, Sendable {
     let proteinGrams: Double
     let carbGrams: Double
     let fatGrams: Double
+    let fiberGrams: Double
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -128,6 +131,14 @@ struct MealAnalysisItem: Decodable, Sendable {
         case fatGramsAlt = "fat_grams"
         case fatGramsCamel = "fatGrams"
         case fat
+        case fiberGrams = "fiber_g"
+        case fiberGramsAlt = "fiber_grams"
+        case fiberGramsCamel = "fiberGrams"
+        case fiber
+        case fibre
+        case dietaryFiber = "dietary_fiber"
+        case dietaryFiberGrams = "dietary_fiber_g"
+        case dietaryFiberGramsAlt = "dietary_fiber_grams"
     }
 
     init(from decoder: Decoder) throws {
@@ -151,6 +162,10 @@ struct MealAnalysisItem: Decodable, Sendable {
             for: [.fatGrams, .fatGramsAlt, .fatGramsCamel, .fat],
             defaultValue: 0
         )
+        fiberGrams = container.decodeFlexibleDouble(
+            for: [.fiberGrams, .fiberGramsAlt, .fiberGramsCamel, .fiber, .fibre, .dietaryFiber, .dietaryFiberGrams, .dietaryFiberGramsAlt],
+            defaultValue: 0
+        )
     }
 }
 
@@ -159,6 +174,7 @@ struct MealAnalysisTotals: Decodable, Sendable {
     let proteinGrams: Double
     let carbGrams: Double
     let fatGrams: Double
+    let fiberGrams: Double
 
     enum CodingKeys: String, CodingKey {
         case calories
@@ -179,13 +195,22 @@ struct MealAnalysisTotals: Decodable, Sendable {
         case fatGramsAlt = "fat_grams"
         case fatGramsCamel = "fatGrams"
         case fat
+        case fiberGrams = "fiber_g"
+        case fiberGramsAlt = "fiber_grams"
+        case fiberGramsCamel = "fiberGrams"
+        case fiber
+        case fibre
+        case dietaryFiber = "dietary_fiber"
+        case dietaryFiberGrams = "dietary_fiber_g"
+        case dietaryFiberGramsAlt = "dietary_fiber_grams"
     }
 
-    init(calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double) {
+    init(calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0) {
         self.calories = calories
         self.proteinGrams = proteinGrams
         self.carbGrams = carbGrams
         self.fatGrams = fatGrams
+        self.fiberGrams = fiberGrams
     }
 
     init(items: [MealAnalysisItem]) {
@@ -193,7 +218,8 @@ struct MealAnalysisTotals: Decodable, Sendable {
             calories: items.reduce(0) { $0 + $1.calories },
             proteinGrams: items.reduce(0) { $0 + $1.proteinGrams },
             carbGrams: items.reduce(0) { $0 + $1.carbGrams },
-            fatGrams: items.reduce(0) { $0 + $1.fatGrams }
+            fatGrams: items.reduce(0) { $0 + $1.fatGrams },
+            fiberGrams: items.reduce(0) { $0 + $1.fiberGrams }
         )
     }
 
@@ -212,6 +238,24 @@ struct MealAnalysisTotals: Decodable, Sendable {
         fatGrams = container.decodeFlexibleDouble(
             for: [.fatGrams, .fatGramsAlt, .fatGramsCamel, .fat],
             defaultValue: 0
+        )
+        fiberGrams = container.decodeFlexibleDouble(
+            for: [.fiberGrams, .fiberGramsAlt, .fiberGramsCamel, .fiber, .fibre, .dietaryFiber, .dietaryFiberGrams, .dietaryFiberGramsAlt],
+            defaultValue: 0
+        )
+    }
+
+    func withFiberFallback(_ fallbackFiberGrams: Double) -> MealAnalysisTotals {
+        guard fiberGrams == 0, fallbackFiberGrams > 0 else {
+            return self
+        }
+
+        return MealAnalysisTotals(
+            calories: calories,
+            proteinGrams: proteinGrams,
+            carbGrams: carbGrams,
+            fatGrams: fatGrams,
+            fiberGrams: fallbackFiberGrams
         )
     }
 }
@@ -269,7 +313,7 @@ enum AIAnalysisDebugLogger {
             model: \(modelName)
             createdAt: \(createdAt)
             mealTitle: \(analysis.mealTitle ?? "<none>")
-            totals: kcal=\(analysis.totals.calories), protein=\(analysis.totals.proteinGrams), carbs=\(analysis.totals.carbGrams), fat=\(analysis.totals.fatGrams)
+            totals: kcal=\(analysis.totals.calories), protein=\(analysis.totals.proteinGrams), carbs=\(analysis.totals.carbGrams), fat=\(analysis.totals.fatGrams), fiber=\(analysis.totals.fiberGrams)
             itemsDetected: \(analysis.items.count)
             \(contextLines.isEmpty ? "context: none" : contextLines)
             responseSnippet: \(responseSnippet(from: responseText) ?? "none")

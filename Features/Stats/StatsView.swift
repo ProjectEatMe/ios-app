@@ -116,6 +116,7 @@ struct WeekStats: Identifiable, Hashable {
     let totalProtein: Double
     let totalCarbs: Double
     let totalFat: Double
+    let totalFiber: Double
     let daysWithData: Int
     let totalMeals: Int
 
@@ -137,6 +138,10 @@ struct WeekStats: Identifiable, Hashable {
 
     var avgFat: Double {
         daysWithData > 0 ? totalFat / Double(daysWithData) : 0
+    }
+
+    var avgFiber: Double {
+        daysWithData > 0 ? totalFiber / Double(daysWithData) : 0
     }
 
     var dateRange: String {
@@ -619,6 +624,15 @@ struct StatsView: View {
 
                 Spacer()
 
+                weekMacroItem(
+                    name: "Fiber",
+                    value: Int(week.avgFiber.rounded()),
+                    goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                    color: HomeDashboardStyle.Palette.fiber
+                )
+
+                Spacer()
+
                 HStack(spacing: 4) {
                     Image(systemName: "fork.knife")
                         .font(.system(size: 11, weight: .semibold))
@@ -696,6 +710,7 @@ struct StatsView: View {
             let totalProtein = weekDays.map(\.totals.proteinGrams).reduce(0, +)
             let totalCarbs = weekDays.map(\.totals.carbGrams).reduce(0, +)
             let totalFat = weekDays.map(\.totals.fatGrams).reduce(0, +)
+            let totalFiber = weekDays.map(\.totals.fiberGrams).reduce(0, +)
             let totalMeals = weekDays.map(\.mealCount).reduce(0, +)
 
             return WeekStats(
@@ -706,6 +721,7 @@ struct StatsView: View {
                 totalProtein: totalProtein,
                 totalCarbs: totalCarbs,
                 totalFat: totalFat,
+                totalFiber: totalFiber,
                 daysWithData: daysWithData,
                 totalMeals: totalMeals
             )
@@ -874,6 +890,15 @@ struct StatsView: View {
                     value: Int(day.totals.fatGrams.rounded()),
                     goal: Int(nutritionStore.goals.fatGrams.rounded()),
                     color: HomeDashboardStyle.Palette.fat
+                )
+
+                Spacer()
+
+                macroItem(
+                    name: "Fiber",
+                    value: Int(day.totals.fiberGrams.rounded()),
+                    goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                    color: HomeDashboardStyle.Palette.fiber
                 )
 
                 Spacer()
@@ -1140,7 +1165,8 @@ struct StatsView_Previews: PreviewProvider {
                         calories: Int.random(in: 200...600),
                         proteinGrams: Double.random(in: 10...40),
                         carbGrams: Double.random(in: 20...60),
-                        fatGrams: Double.random(in: 5...25)
+                        fatGrams: Double.random(in: 5...25),
+                        fiberGrams: Double.random(in: 2...12)
                     ),
                     detectedItems: ["Item"],
                     createdAt: date

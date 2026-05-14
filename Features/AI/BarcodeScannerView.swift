@@ -325,6 +325,7 @@ struct BarcodeScannerView: View {
         let prot = product.proteinGrams * weightInGrams / 100.0
         let carb = product.carbGrams * weightInGrams / 100.0
         let f = product.fatGrams * weightInGrams / 100.0
+        let fib = product.fiberGrams * weightInGrams / 100.0
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
@@ -342,6 +343,7 @@ struct BarcodeScannerView: View {
                 nutrientColumn(value: "\(Int(prot.rounded()))", label: "protein", color: HomeDashboardStyle.Palette.protein)
                 nutrientColumn(value: "\(Int(carb.rounded()))", label: "carbs", color: HomeDashboardStyle.Palette.carbs)
                 nutrientColumn(value: "\(Int(f.rounded()))", label: "fat", color: HomeDashboardStyle.Palette.fat)
+                nutrientColumn(value: "\(Int(fib.rounded()))", label: "fiber", color: HomeDashboardStyle.Palette.fiber)
             }
         }
         .padding(18)
@@ -425,6 +427,7 @@ struct BarcodeScannerView: View {
                             proteinGrams: remembered.proteinGrams,
                             carbGrams: remembered.carbGrams,
                             fatGrams: remembered.fatGrams,
+                            fiberGrams: remembered.fiberGrams,
                             imageUrl: result.imageUrl
                         )
                         isLoading = false
@@ -463,6 +466,7 @@ struct BarcodeScannerView: View {
         let prot = (product.proteinGrams * weightInGrams / 100.0).rounded()
         let carb = (product.carbGrams * weightInGrams / 100.0).rounded()
         let f = (product.fatGrams * weightInGrams / 100.0).rounded()
+        let fib = (product.fiberGrams * weightInGrams / 100.0).rounded()
 
         let displayName = [product.name, product.brands].compactMap { $0 }.joined(separator: " - ")
 
@@ -473,7 +477,8 @@ struct BarcodeScannerView: View {
                 calories: cal,
                 proteinGrams: prot,
                 carbGrams: carb,
-                fatGrams: f
+                fatGrams: f,
+                fiberGrams: fib
             ),
             detectedItems: [product.name],
             createdAt: Date()
@@ -507,12 +512,14 @@ struct BarcodeScannerView: View {
             proteinGrams: prot,
             carbGrams: carb,
             fatGrams: f,
+            fiberGrams: fib,
             barcode: product.barcode
         )
 
         PostHogSDK.shared.capture("meal_barcode_logged", properties: [
             "barcode": product.barcode,
             "calories": cal,
+            "fiber_grams": Int(fib),
             "servings": servings,
         ])
 

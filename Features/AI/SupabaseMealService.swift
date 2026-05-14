@@ -38,6 +38,7 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
         - Protein: \(request.currentMeal.totals.proteinGrams)g
         - Carbs: \(request.currentMeal.totals.carbGrams)g
         - Fat: \(request.currentMeal.totals.fatGrams)g
+        - Fiber: \(request.currentMeal.totals.fiberGrams)g
 
         The user will provide corrections or clarifications. Update the nutrition analysis accordingly.
         """

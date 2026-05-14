@@ -343,6 +343,15 @@ struct WeekDetailView: View {
 
                 Spacer()
 
+                macroItem(
+                    name: "Fiber",
+                    value: Int(day.totals.fiberGrams.rounded()),
+                    goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                    color: HomeDashboardStyle.Palette.fiber
+                )
+
+                Spacer()
+
                 HStack(spacing: 4) {
                     Image(systemName: "fork.knife")
                         .font(.system(size: 11, weight: .semibold))
@@ -529,6 +538,7 @@ struct WeekDetailView_Previews: PreviewProvider {
                     totalProtein: 580,
                     totalCarbs: 420,
                     totalFat: 320,
+                    totalFiber: 180,
                     daysWithData: 7,
                     totalMeals: 21
                 ),

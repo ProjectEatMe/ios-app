@@ -10,6 +10,7 @@ struct OpenFoodFactsProduct: Sendable {
     let proteinGrams: Double
     let carbGrams: Double
     let fatGrams: Double
+    let fiberGrams: Double
     let imageUrl: String?
 }
 
@@ -58,6 +59,7 @@ actor OpenFoodFactsService {
         let protein = nutrimentDouble(nutriments, key: "proteins_100g")
         let carbs = nutrimentDouble(nutriments, key: "carbohydrates_100g")
         let fat = nutrimentDouble(nutriments, key: "fat_100g")
+        let fiber = nutrimentDouble(nutriments, key: "fiber_100g")
 
         // Parse serving size in grams from the API or string
         var servingSizeGrams: Double = 100 // default to 100g
@@ -83,6 +85,7 @@ actor OpenFoodFactsService {
             proteinGrams: protein,
             carbGrams: carbs,
             fatGrams: fat,
+            fiberGrams: fiber,
             imageUrl: product["image_url"] as? String
         )
     }

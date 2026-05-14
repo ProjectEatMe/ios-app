@@ -33,10 +33,12 @@ struct CoachUserContext: Sendable {
     let proteinGoal: Double
     let carbGoal: Double
     let fatGoal: Double
+    let fiberGoal: Double
     let todayCalories: Int
     let todayProtein: Double
     let todayCarbs: Double
     let todayFat: Double
+    let todayFiber: Double
     let todayMeals: [CoachMealSummary]
 }
 
@@ -46,6 +48,7 @@ struct CoachMealSummary: Sendable {
     let protein: Double
     let carbs: Double
     let fat: Double
+    let fiber: Double
     let time: String
 }
 
@@ -166,17 +169,19 @@ struct SupabaseCoachService: AICoaching {
         template = template.replacingOccurrences(of: "{{PROTEIN_GOAL}}", with: String(Int(context.proteinGoal)))
         template = template.replacingOccurrences(of: "{{CARB_GOAL}}", with: String(Int(context.carbGoal)))
         template = template.replacingOccurrences(of: "{{FAT_GOAL}}", with: String(Int(context.fatGoal)))
+        template = template.replacingOccurrences(of: "{{FIBER_GOAL}}", with: String(Int(context.fiberGoal)))
         template = template.replacingOccurrences(of: "{{TODAY_CALORIES}}", with: String(context.todayCalories))
         template = template.replacingOccurrences(of: "{{TODAY_PROTEIN}}", with: String(Int(context.todayProtein)))
         template = template.replacingOccurrences(of: "{{TODAY_CARBS}}", with: String(Int(context.todayCarbs)))
         template = template.replacingOccurrences(of: "{{TODAY_FAT}}", with: String(Int(context.todayFat)))
+        template = template.replacingOccurrences(of: "{{TODAY_FIBER}}", with: String(Int(context.todayFiber)))
 
         let mealsSummary: String
         if context.todayMeals.isEmpty {
             mealsSummary = "No meals logged yet today."
         } else {
             mealsSummary = context.todayMeals.map { meal in
-                "- \(meal.title) at \(meal.time): \(meal.calories) kcal, \(Int(meal.protein))g protein, \(Int(meal.carbs))g carbs, \(Int(meal.fat))g fat"
+                "- \(meal.title) at \(meal.time): \(meal.calories) kcal, \(Int(meal.protein))g protein, \(Int(meal.carbs))g carbs, \(Int(meal.fat))g fat, \(Int(meal.fiber))g fiber"
             }.joined(separator: "\n")
         }
         template = template.replacingOccurrences(of: "{{TODAY_MEALS}}", with: mealsSummary)

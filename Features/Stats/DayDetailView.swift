@@ -266,6 +266,13 @@ struct DayDetailView: View {
                 goal: Int(nutritionStore.goals.fatGrams.rounded()),
                 progress: progress(current: displayedTotals.fatGrams, goal: nutritionStore.goals.fatGrams),
                 color: HomeDashboardStyle.Palette.fat
+            ),
+            MacroSummaryData(
+                name: "Fiber",
+                value: Int(displayedTotals.fiberGrams.rounded()),
+                goal: Int(nutritionStore.goals.fiberGrams.rounded()),
+                progress: progress(current: displayedTotals.fiberGrams, goal: nutritionStore.goals.fiberGrams),
+                color: HomeDashboardStyle.Palette.fiber
             )
         ]
     }
@@ -538,7 +545,7 @@ struct DayDetailView_Previews: PreviewProvider {
             DayDetailView(
                 dayStats: DayStats(
                     date: Date(),
-                    totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62),
+                    totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62, fiberGrams: 18),
                     mealCount: 3
                 ),
                 mealEditor: SupabaseMealService()

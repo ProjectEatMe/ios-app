@@ -529,6 +529,7 @@ struct AudioMealEntryView: View {
                         "protein_grams": Int(response.analysis.totals.proteinGrams),
                         "carb_grams": Int(response.analysis.totals.carbGrams),
                         "fat_grams": Int(response.analysis.totals.fatGrams),
+                        "fiber_grams": Int(response.analysis.totals.fiberGrams),
                         "items_detected": response.analysis.items.count,
                     ])
                 }
@@ -557,7 +558,7 @@ struct AudioMealEntryView: View {
     private func buildAssistantSummary(from analysis: MealAnalysis) -> String {
         let itemsList = analysis.items.map { "\($0.name) (\($0.calories) kcal)" }
         let itemsDescription = itemsList.isEmpty ? "your meal" : itemsList.joined(separator: ", ")
-        return "I detected \(itemsDescription). Total: \(analysis.totals.calories) kcal, \(Int(analysis.totals.proteinGrams))g protein, \(Int(analysis.totals.carbGrams))g carbs, \(Int(analysis.totals.fatGrams))g fat."
+        return "I detected \(itemsDescription). Total: \(analysis.totals.calories) kcal, \(Int(analysis.totals.proteinGrams))g protein, \(Int(analysis.totals.carbGrams))g carbs, \(Int(analysis.totals.fatGrams))g fat, \(Int(analysis.totals.fiberGrams))g fiber."
     }
 }
 

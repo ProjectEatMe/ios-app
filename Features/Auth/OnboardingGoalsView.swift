@@ -573,6 +573,11 @@ struct OnboardingGoalsView: View {
                         grams: nutrition.fatGrams,
                         color: .purple
                     )
+                    macroBox(
+                        title: "Fiber",
+                        grams: nutrition.fiberGrams,
+                        color: .green
+                    )
                 }
                 .padding(.horizontal, 24)
 
@@ -773,6 +778,7 @@ struct OnboardingGoalsView: View {
                     proteinGrams: Double(nutrition.proteinGrams),
                     carbGrams: Double(nutrition.carbGrams),
                     fatGrams: Double(nutrition.fatGrams),
+                    fiberGrams: Double(nutrition.fiberGrams),
                     updatedAt: nil
                 )
 
