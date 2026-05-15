@@ -152,6 +152,33 @@ struct DBNutritionGoals: Codable {
     }
 }
 
+struct DBNutritionGoalsWithoutFiber: Encodable {
+    let userId: UUID
+    let calories: Int
+    let proteinGrams: Double
+    let carbGrams: Double
+    let fatGrams: Double
+    let updatedAt: Date?
+
+    init(_ goals: DBNutritionGoals) {
+        userId = goals.userId
+        calories = goals.calories
+        proteinGrams = goals.proteinGrams
+        carbGrams = goals.carbGrams
+        fatGrams = goals.fatGrams
+        updatedAt = goals.updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case calories
+        case proteinGrams = "protein_grams"
+        case carbGrams = "carb_grams"
+        case fatGrams = "fat_grams"
+        case updatedAt = "updated_at"
+    }
+}
+
 // MARK: - Meal
 
 struct DBMeal: Codable, Identifiable {

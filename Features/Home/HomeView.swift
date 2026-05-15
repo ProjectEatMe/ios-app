@@ -410,36 +410,21 @@ struct HomeView: View {
     }
 
     private var emptyMealsCardContent: some View {
-        VStack(spacing: 14) {
-            HomeDashboardIconBadge(
-                systemName: "camera.fill",
-                color: HomeDashboardStyle.Palette.primaryDeep,
-                size: 58,
-                symbolSize: 22
-            )
+        VStack(alignment: .leading, spacing: 4) {
+            Text("No logs yet")
+                .font(.system(size: 17, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
 
-            VStack(spacing: 5) {
-                Text("No meals logged yet")
-                    .font(.system(size: 19, weight: .black, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Text("Snap a meal photo or add one from the plus button.")
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            HomeDashboardStatusPill(
-                text: "Start with camera",
-                systemImage: "sparkles",
-                color: HomeDashboardStyle.Palette.primaryDeep
-            )
+            Text("Tap + to add one.")
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.70))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 34)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 18)
         .homeDashboardPanel(
-            fill: HomeDashboardStyle.Palette.tintedPanel(HomeDashboardStyle.Palette.mint, for: colorScheme)
+            cornerRadius: HomeDashboardStyle.Radius.card,
+            fill: HomeDashboardStyle.Palette.chrome(for: colorScheme)
         )
     }
 

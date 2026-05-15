@@ -18,42 +18,86 @@ actor DatabaseService {
     // MARK: - Profile
 
     func fetchProfile(userId: UUID) async throws -> DBProfile? {
-        try await supabase
-            .from("profiles")
-            .select()
-            .eq("id", value: userId)
-            .single()
-            .execute()
-            .value
+        try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("profiles")
+                .select()
+                .eq("id", value: userId)
+                .single()
+                .execute()
+                .value
+        }
     }
 
     func updateProfile(_ profile: DBProfile) async throws {
-        try await supabase
-            .from("profiles")
-            .update(profile)
-            .eq("id", value: profile.id)
-            .execute()
+        try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("profiles")
+                .update(profile)
+                .eq("id", value: profile.id)
+                .execute()
+        }
+    }
+
+    func insertProfile(_ profile: DBProfile) async throws {
+        try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("profiles")
+                .insert(profile)
+                .execute()
+        }
+    }
+
+    func upsertProfile(_ profile: DBProfile) async throws {
+        try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("profiles")
+                .upsert(profile)
+                .execute()
+        }
     }
 
     // MARK: - Nutrition Goals
 
     func fetchGoals(userId: UUID) async throws -> DBNutritionGoals? {
-        let goals: [DBNutritionGoals] = try await supabase
-            .from("nutrition_goals")
-            .select()
-            .eq("user_id", value: userId)
-            .limit(1)
-            .execute()
-            .value
+        let goals: [DBNutritionGoals] = try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("nutrition_goals")
+                .select()
+                .eq("user_id", value: userId)
+                .limit(1)
+                .execute()
+                .value
+        }
 
         return goals.first
     }
 
     func updateGoals(_ goals: DBNutritionGoals) async throws {
-        try await supabase
-            .from("nutrition_goals")
-            .upsert(goals)
-            .execute()
+        try await upsertGoals(goals)
+    }
+
+    func upsertGoals(_ goals: DBNutritionGoals) async throws {
+        do {
+            try await retryingTransientNetworkErrors {
+                try await supabase
+                    .from("nutrition_goals")
+                    .upsert(goals)
+                    .execute()
+            }
+        } catch {
+            guard isMissingFiberColumnError(error) else {
+                throw error
+            }
+
+            print("[DatabaseService] nutrition_goals.fiber_grams missing from schema cache; saving goals without fiber")
+            try await retryingTransientNetworkErrors {
+                try await supabase
+                    .from("nutrition_goals")
+                    .upsert(DBNutritionGoalsWithoutFiber(goals))
+                    .execute()
+            }
+        }
     }
 
     // MARK: - Meals
@@ -61,22 +105,26 @@ actor DatabaseService {
     func fetchMeals(userId: UUID, date: Date? = nil) async throws -> [DBMeal] {
         if let date = date {
             let dateString = DatabaseDateCoding.string(from: date)
-            return try await supabase
-                .from("meals")
-                .select()
-                .eq("user_id", value: userId)
-                .eq("date", value: dateString)
-                .order("created_at", ascending: false)
-                .execute()
-                .value
+            return try await retryingTransientNetworkErrors {
+                try await supabase
+                    .from("meals")
+                    .select()
+                    .eq("user_id", value: userId)
+                    .eq("date", value: dateString)
+                    .order("created_at", ascending: false)
+                    .execute()
+                    .value
+            }
         } else {
-            return try await supabase
-                .from("meals")
-                .select()
-                .eq("user_id", value: userId)
-                .order("created_at", ascending: false)
-                .execute()
-                .value
+            return try await retryingTransientNetworkErrors {
+                try await supabase
+                    .from("meals")
+                    .select()
+                    .eq("user_id", value: userId)
+                    .order("created_at", ascending: false)
+                    .execute()
+                    .value
+            }
         }
     }
 
@@ -88,15 +136,17 @@ actor DatabaseService {
         let startDateString = DatabaseDateCoding.string(from: startDate)
         let endDateString = DatabaseDateCoding.string(from: endDate)
 
-        return try await supabase
-            .from("meals")
-            .select()
-            .eq("user_id", value: userId)
-            .gte("date", value: startDateString)
-            .lte("date", value: endDateString)
-            .order("created_at", ascending: false)
-            .execute()
-            .value
+        return try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("meals")
+                .select()
+                .eq("user_id", value: userId)
+                .gte("date", value: startDateString)
+                .lte("date", value: endDateString)
+                .order("created_at", ascending: false)
+                .execute()
+                .value
+        }
     }
 
     func insertMeal(_ meal: DBMealInsert) async throws -> DBMeal {
@@ -128,13 +178,15 @@ actor DatabaseService {
     // MARK: - Meal Chats
 
     func fetchMealChats(mealId: UUID) async throws -> [DBMealChat] {
-        try await supabase
-            .from("meal_chats")
-            .select()
-            .eq("meal_id", value: mealId)
-            .order("created_at", ascending: true)
-            .execute()
-            .value
+        try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("meal_chats")
+                .select()
+                .eq("meal_id", value: mealId)
+                .order("created_at", ascending: true)
+                .execute()
+                .value
+        }
     }
 
     func insertMealChat(_ chat: DBMealChatInsert) async throws -> DBMealChat {
@@ -295,10 +347,12 @@ actor DatabaseService {
         }
 
         do {
-            return try await query
-                .order("date", ascending: false)
-                .execute()
-                .value
+            return try await retryingTransientNetworkErrors {
+                try await query
+                    .order("date", ascending: false)
+                    .execute()
+                    .value
+            }
         } catch {
             if isMissingTableError(error, tableName: "weight_entries") {
                 return []
@@ -312,25 +366,29 @@ actor DatabaseService {
         formatter.dateFormat = "yyyy-MM-dd"
         let dateString = formatter.string(from: date)
 
-        let results: [DBWeightEntry] = try await supabase
-            .from("weight_entries")
-            .select()
-            .eq("user_id", value: userId)
-            .eq("date", value: dateString)
-            .execute()
-            .value
+        let results: [DBWeightEntry] = try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("weight_entries")
+                .select()
+                .eq("user_id", value: userId)
+                .eq("date", value: dateString)
+                .execute()
+                .value
+        }
 
         return results.first
     }
 
     func upsertWeightEntry(_ entry: DBWeightEntryInsert) async throws -> DBWeightEntry {
-        try await supabase
-            .from("weight_entries")
-            .upsert(entry, onConflict: "user_id,date")
-            .select()
-            .single()
-            .execute()
-            .value
+        try await retryingTransientNetworkErrors {
+            try await supabase
+                .from("weight_entries")
+                .upsert(entry, onConflict: "user_id,date")
+                .select()
+                .single()
+                .execute()
+                .value
+        }
     }
 
     func deleteWeightEntry(id: UUID) async throws {
@@ -423,5 +481,55 @@ actor DatabaseService {
         }
 
         return error.code == "PGRST205" && error.message.contains(tableName)
+    }
+
+    private func isMissingFiberColumnError(_ error: Error) -> Bool {
+        guard let error = error as? PostgrestError else {
+            return false
+        }
+
+        return error.code == "PGRST204"
+            && error.message.contains("fiber_grams")
+            && error.message.contains("nutrition_goals")
+    }
+
+    private func retryingTransientNetworkErrors<T>(
+        attempts: Int = 3,
+        operation: () async throws -> T
+    ) async throws -> T {
+        var lastError: Error?
+
+        for attempt in 1...attempts {
+            do {
+                return try await operation()
+            } catch {
+                lastError = error
+
+                guard attempt < attempts, isTransientNetworkError(error) else {
+                    throw error
+                }
+
+                let delayNanoseconds = UInt64(attempt) * 350_000_000
+                try? await Task.sleep(nanoseconds: delayNanoseconds)
+            }
+        }
+
+        throw lastError ?? URLError(.unknown)
+    }
+
+    private func isTransientNetworkError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        guard nsError.domain == NSURLErrorDomain else {
+            return false
+        }
+
+        return [
+            NSURLErrorTimedOut,
+            NSURLErrorCannotFindHost,
+            NSURLErrorCannotConnectToHost,
+            NSURLErrorNetworkConnectionLost,
+            NSURLErrorDNSLookupFailed,
+            NSURLErrorNotConnectedToInternet
+        ].contains(nsError.code)
     }
 }

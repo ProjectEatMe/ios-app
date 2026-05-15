@@ -3,6 +3,7 @@ import PostHog
 
 struct OnboardingGoalsView: View {
     @ObservedObject var authManager: AuthManager
+    @Environment(\.colorScheme) private var colorScheme
 
     // Profile info
     @State private var firstName: String = ""
@@ -49,8 +50,15 @@ struct OnboardingGoalsView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                progressIndicator
-                    .padding(.top, 8)
+                VStack(spacing: 10) {
+                    progressIndicator
+
+                    Text("Step \(currentStep + 1) of \(totalSteps)")
+                        .font(.system(size: 12, weight: .black, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.64))
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
 
                 TabView(selection: $currentStep) {
                     nameStep.tag(0)
@@ -77,19 +85,17 @@ struct OnboardingGoalsView: View {
                 .animation(.easeInOut(duration: 0.3), value: currentStep)
 
                 if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal)
+                    AuthFlowErrorPanel(message: errorMessage)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 10)
                 }
 
                 navigationButtons
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 32)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 30)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Set Up Your Profile")
-            .navigationBarTitleDisplayMode(.inline)
+            .homeDashboardScreenBackground()
+            .toolbar(.hidden, for: .navigationBar)
             .alert("You must be older than 13 to use this app", isPresented: $showUnderageAlert) {
                 Button("OK") {
                     resetToOnboardingStart()
@@ -122,49 +128,33 @@ struct OnboardingGoalsView: View {
         HStack(spacing: 8) {
             ForEach(0..<totalSteps, id: \.self) { index in
                 Capsule()
-                    .fill(index <= currentStep ? Color.accentColor : Color.gray.opacity(0.3))
-                    .frame(height: 4)
+                    .fill(index <= currentStep ? Color.white : HomeDashboardStyle.Palette.chrome(for: colorScheme))
+                    .frame(height: 5)
+                    .shadow(color: index <= currentStep ? HomeDashboardStyle.Palette.blue.opacity(0.24) : .clear, radius: 7, x: 0, y: 3)
             }
         }
-        .padding(.horizontal, 24)
     }
 
     // MARK: - Profile Steps
 
     private var nameStep: some View {
-        VStack(spacing: 32) {
-            Spacer()
-
-            Image(systemName: "person.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Color.accentColor)
-
-            VStack(spacing: 8) {
-                Text("What's your name?")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("We'll use this to personalize your experience")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "person.fill",
+            title: "What's your name?",
+            subtitle: "We'll use this to personalize your experience",
+            accent: HomeDashboardStyle.Palette.mint
+        ) {
             TextField("First name", text: $firstName)
-                .font(.system(size: 24, weight: .medium))
+                .font(.system(size: 24, weight: .black, design: .rounded))
                 .multilineTextAlignment(.center)
-                .padding()
-                .background(Color(.secondarySystemGroupedBackground))
-                .cornerRadius(12)
-                .padding(.horizontal, 48)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(height: 62)
+                .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
                 .submitLabel(.done)
                 .onSubmit {
                     dismissKeyboard()
                 }
-
-            Spacer()
-            Spacer()
         }
         .onTapGesture {
             dismissKeyboard()
@@ -176,25 +166,12 @@ struct OnboardingGoalsView: View {
     }
 
     private var birthdayStep: some View {
-        VStack(spacing: 32) {
-            Spacer()
-
-            Image(systemName: "calendar")
-                .font(.system(size: 64))
-                .foregroundStyle(.purple)
-
-            VStack(spacing: 8) {
-                Text("When's your birthday?")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("This helps us calculate your nutritional needs")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "calendar",
+            title: "When's your birthday?",
+            subtitle: "This helps us calculate your nutritional needs",
+            accent: HomeDashboardStyle.Palette.blue
+        ) {
             HStack(spacing: 0) {
                 Picker("Month", selection: birthdayMonthBinding) {
                     ForEach(1...12, id: \.self) { month in
@@ -221,40 +198,22 @@ struct OnboardingGoalsView: View {
                 .frame(maxWidth: .infinity)
             }
             .frame(height: 180)
-
-            Spacer()
+            .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.card)
         }
     }
 
     private var genderStep: some View {
-        VStack(spacing: 32) {
-            Spacer()
-
-            Image(systemName: "person.2.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.blue)
-
-            VStack(spacing: 8) {
-                Text("What's your gender?")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("This helps us personalize your experience")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "person.2.fill",
+            title: "What's your gender?",
+            subtitle: "This helps us personalize your experience",
+            accent: HomeDashboardStyle.Palette.carbs
+        ) {
             VStack(spacing: 12) {
                 genderButton(title: "Male", value: .male)
                 genderButton(title: "Female", value: .female)
                 genderButton(title: "Other", value: .other)
             }
-            .padding(.horizontal, 48)
-
-            Spacer()
-            Spacer()
         }
     }
 
@@ -262,44 +221,29 @@ struct OnboardingGoalsView: View {
         Button {
             gender = value
         } label: {
-            Text(title)
-                .font(.system(size: 18, weight: .medium))
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(gender == value ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-                .foregroundStyle(gender == value ? .white : .primary)
-                .cornerRadius(12)
+            AuthFlowChoiceRow(
+                title: title,
+                subtitle: nil,
+                systemImage: genderIcon(for: value),
+                color: HomeDashboardStyle.Palette.carbs,
+                isSelected: gender == value
+            )
         }
+        .buttonStyle(HomeDashboardPressButtonStyle())
     }
 
     private var activityLevelStep: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: "figure.run")
-                .font(.system(size: 64))
-                .foregroundStyle(.orange)
-
-            VStack(spacing: 8) {
-                Text("How active are you?")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("This helps us estimate your daily calorie needs")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "figure.run",
+            title: "How active are you?",
+            subtitle: "This helps us estimate your daily calorie needs",
+            accent: HomeDashboardStyle.Palette.orange
+        ) {
             VStack(spacing: 8) {
                 ForEach(ActivityLevel.allCases, id: \.self) { level in
                     activityLevelButton(level: level)
                 }
             }
-            .padding(.horizontal, 24)
-
-            Spacer()
         }
     }
 
@@ -307,54 +251,29 @@ struct OnboardingGoalsView: View {
         Button {
             activityLevel = level
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(level.displayName)
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(level.description)
-                        .font(.system(size: 12))
-                        .foregroundStyle(activityLevel == level ? .white.opacity(0.8) : .secondary)
-                }
-                Spacer()
-                if activityLevel == level {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 14, weight: .bold))
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(activityLevel == level ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-            .foregroundStyle(activityLevel == level ? .white : .primary)
-            .cornerRadius(12)
+            AuthFlowChoiceRow(
+                title: level.displayName,
+                subtitle: level.description,
+                systemImage: activityIcon(for: level),
+                color: HomeDashboardStyle.Palette.orange,
+                isSelected: activityLevel == level
+            )
         }
+        .buttonStyle(HomeDashboardPressButtonStyle())
     }
 
     private var bodyMeasurementsStep: some View {
-        VStack(spacing: 16) {
-            Spacer()
-
-            Image(systemName: "figure.stand")
-                .font(.system(size: 64))
-                .foregroundStyle(.green)
-
-            VStack(spacing: 8) {
-                Text("Height and Weight")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("Used to personalize your calorie recommendations")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
-            HStack(spacing: 0) {
+        AuthFlowStepContainer(
+            systemImage: "figure.stand",
+            title: "Height and Weight",
+            subtitle: "Used to personalize your calorie recommendations",
+            accent: HomeDashboardStyle.Palette.mint
+        ) {
+            HStack(spacing: 10) {
                 // Height Pickers
                 VStack(spacing: 4) {
                     Text("Height")
-                        .font(.headline)
+                        .font(.system(size: 13, weight: .black, design: .rounded))
                         .foregroundStyle(.secondary)
 
                     HStack(spacing: 0) {
@@ -374,11 +293,13 @@ struct OnboardingGoalsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.card)
 
                 // Weight Picker
                 VStack(spacing: 4) {
                     Text("Weight")
-                        .font(.headline)
+                        .font(.system(size: 13, weight: .black, design: .rounded))
                         .foregroundStyle(.secondary)
 
                     Picker("Weight", selection: $weight) {
@@ -389,33 +310,20 @@ struct OnboardingGoalsView: View {
                     .pickerStyle(.wheel)
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.card)
             }
             .frame(height: 180)
-
-            Spacer()
         }
     }
 
     private var goalWeightStep: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: "target")
-                .font(.system(size: 64))
-                .foregroundStyle(.orange)
-
-            VStack(spacing: 8) {
-                Text("Goal Weight")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("What weight are you working towards?")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "target",
+            title: "Goal Weight",
+            subtitle: "What weight are you working towards?",
+            accent: HomeDashboardStyle.Palette.orange
+        ) {
             Picker("Goal Weight", selection: $goalWeight) {
                 ForEach(minimumHealthyWeight...400, id: \.self) { lbs in
                     Text("\(lbs) lbs").tag(lbs)
@@ -423,21 +331,24 @@ struct OnboardingGoalsView: View {
             }
             .pickerStyle(.wheel)
             .frame(height: 150)
+            .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.card)
 
             // Show gain/lose message
             if goalWeight != weight {
                 let difference = abs(goalWeight - weight)
                 let action = goalWeight > weight ? "gain" : "lose"
-                Text("You want to \(action) \(difference) lbs")
-                    .font(.headline)
-                    .foregroundStyle(goalWeight > weight ? .green : .blue)
+                HomeDashboardStatusPill(
+                    text: "You want to \(action) \(difference) lbs",
+                    systemImage: goalWeight > weight ? "arrow.up.right" : "arrow.down.right",
+                    color: goalWeight > weight ? HomeDashboardStyle.Palette.orange : HomeDashboardStyle.Palette.blue
+                )
             } else {
-                Text("Maintain current weight")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
+                HomeDashboardStatusPill(
+                    text: "Maintain current weight",
+                    systemImage: "equal",
+                    color: HomeDashboardStyle.Palette.mint
+                )
             }
-
-            Spacer()
         }
     }
 
@@ -446,168 +357,143 @@ struct OnboardingGoalsView: View {
         let weeksToGoal = Double(weightDifference) / weeklyWeightChangeRate
         let daysToGoal = Int(weeksToGoal * 7)
         let endDate = Calendar.current.date(byAdding: .day, value: daysToGoal, to: Date()) ?? Date()
+        let accent = goalWeight > weight ? HomeDashboardStyle.Palette.orange : HomeDashboardStyle.Palette.blue
 
-        return VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: "speedometer")
-                .font(.system(size: 64))
-                .foregroundStyle(.purple)
-
-            VStack(spacing: 8) {
-                Text("How fast?")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("Choose your weekly \(goalWeight > weight ? "gain" : "loss") rate")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        return AuthFlowStepContainer(
+            systemImage: "speedometer",
+            title: "How fast?",
+            subtitle: "Choose your weekly \(goalWeight > weight ? "gain" : "loss") rate",
+            accent: accent
+        ) {
             VStack(spacing: 16) {
                 Text(String(format: "%.1f lbs/week", weeklyWeightChangeRate))
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .foregroundStyle(.purple)
+                    .font(.system(size: 38, weight: .black, design: .rounded))
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
 
                 Slider(value: $weeklyWeightChangeRate, in: 0.2...3.0, step: 0.1)
-                    .tint(.purple)
-                    .padding(.horizontal, 32)
+                    .tint(accent)
             }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 10)
 
             // Time estimate box
             VStack(spacing: 8) {
                 Text("You will reach your goal in")
-                    .font(.subheadline)
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
                     .foregroundStyle(.secondary)
 
                 if daysToGoal < 30 {
                     Text("\(daysToGoal) days")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .font(.system(size: 26, weight: .black, design: .rounded))
                         .foregroundStyle(.primary)
                 } else {
                     let months = daysToGoal / 30
                     let remainingDays = daysToGoal % 30
                     if remainingDays == 0 {
                         Text("\(months) month\(months == 1 ? "" : "s")")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .font(.system(size: 26, weight: .black, design: .rounded))
                             .foregroundStyle(.primary)
                     } else {
                         Text("\(months) month\(months == 1 ? "" : "s") \(remainingDays) days")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .font(.system(size: 26, weight: .black, design: .rounded))
                             .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
                     }
                 }
 
                 Text(endDate, format: .dateTime.month().day().year(.twoDigits))
-                    .font(.headline)
-                    .foregroundStyle(.purple)
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(accent)
             }
             .frame(maxWidth: .infinity)
-            .padding()
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 16)
+            .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.card)
 
             // Warning for fast weight change
             if weeklyWeightChangeRate > 2.0 {
-                Text("Fast weight \(goalWeight > weight ? "gain" : "loss") can lead to \(goalWeight > weight ? "excess fat or bloating" : "muscle loss or fatigue")")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
+                HomeDashboardStatusPill(
+                    text: "Fast \(goalWeight > weight ? "gain" : "loss") can affect how you feel",
+                    systemImage: "exclamationmark.triangle.fill",
+                    color: HomeDashboardStyle.Palette.orange
+                )
             }
-
-            Spacer()
         }
     }
 
     private var nutritionResultsStep: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: "chart.pie.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.green)
-
-            VStack(spacing: 8) {
-                Text("Your Daily Targets")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                if let nutrition = calculatedNutrition {
-                    Text("Based on your \(nutrition.goalType.displayName.lowercased()) goal")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "chart.pie.fill",
+            title: "Your Daily Targets",
+            subtitle: calculatedNutrition.map { "Based on your \($0.goalType.displayName.lowercased()) goal" } ?? "Calculating your targets",
+            accent: HomeDashboardStyle.Palette.mint
+        ) {
             if let nutrition = calculatedNutrition {
                 // Calorie display
                 VStack(spacing: 4) {
                     Text("\(nutrition.calories)")
-                        .font(.system(size: 56, weight: .bold, design: .rounded))
+                        .font(.system(size: 56, weight: .black, design: .rounded))
                         .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     Text("calories per day")
-                        .font(.headline)
+                        .font(.system(size: 14, weight: .black, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
-                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.card)
 
                 // Macro boxes
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     macroBox(
                         title: "Protein",
                         grams: nutrition.proteinGrams,
-                        color: .blue
+                        color: HomeDashboardStyle.Palette.protein
                     )
                     macroBox(
                         title: "Carbs",
                         grams: nutrition.carbGrams,
-                        color: .orange
+                        color: HomeDashboardStyle.Palette.carbs
                     )
                     macroBox(
                         title: "Fat",
                         grams: nutrition.fatGrams,
-                        color: .purple
+                        color: HomeDashboardStyle.Palette.fat
                     )
                     macroBox(
                         title: "Fiber",
                         grams: nutrition.fiberGrams,
-                        color: .green
+                        color: HomeDashboardStyle.Palette.fiber
                     )
                 }
-                .padding(.horizontal, 24)
 
                 // Goal explanation
                 VStack(spacing: 4) {
                     Text("This gives you a \(nutrition.goalType.description)")
-                        .font(.subheadline)
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
 
                     if nutrition.goalType != .maintain {
                         let deficit = abs(nutrition.tdee - nutrition.calories)
                         Text("\(deficit) cal \(nutrition.goalType == .lose ? "deficit" : "surplus") from your \(nutrition.tdee) cal TDEE")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.tertiary)
                     }
                 }
-                .padding(.horizontal, 32)
-                .padding(.top, 8)
+                .padding(.top, 4)
 
                 Text("You can adjust these targets later in Settings")
-                    .font(.caption)
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .foregroundStyle(.tertiary)
-                    .padding(.top, 4)
             } else {
                 ProgressView()
                     .padding()
             }
-
-            Spacer()
         }
         .onAppear {
             calculateNutrition()
@@ -615,18 +501,7 @@ struct OnboardingGoalsView: View {
     }
 
     private func macroBox(title: String, grams: Int, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text("\(grams)g")
-                .font(.system(size: 24, weight: .bold, design: .rounded))
-                .foregroundStyle(color)
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(color.opacity(0.1))
-        .cornerRadius(12)
+        AuthFlowMetricCard(value: "\(grams)g", title: title, color: color)
     }
 
     private func calculateNutrition() {
@@ -666,26 +541,19 @@ struct OnboardingGoalsView: View {
     private var navigationButtons: some View {
         HStack(spacing: 16) {
             if currentStep > 0 {
-                Button {
+                AuthFlowSecondaryButton(title: "Back", systemImage: "chevron.left") {
                     withAnimation {
                         currentStep -= 1
                     }
-                } label: {
-                    Text("Back")
-                        .fontWeight(.medium)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color(.systemBackground))
-                        .foregroundStyle(Color.accentColor)
-                        .cornerRadius(12)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(Color.accentColor, lineWidth: 1)
-                        )
                 }
             }
 
-            Button {
+            AuthFlowPrimaryButton(
+                title: currentStep < totalSteps - 1 ? "Next" : "Get Started",
+                systemImage: currentStep < totalSteps - 1 ? "arrow.right" : "checkmark",
+                isLoading: isLoading,
+                isEnabled: canProceed
+            ) {
                 dismissKeyboard()
 
                 if currentStep == 1, ageInYears < 13 {
@@ -707,23 +575,7 @@ struct OnboardingGoalsView: View {
                         await saveProfileAndGoals()
                     }
                 }
-            } label: {
-                Group {
-                    if isLoading {
-                        ProgressView()
-                            .tint(.white)
-                    } else {
-                        Text(currentStep < totalSteps - 1 ? "Next" : "Get Started")
-                            .fontWeight(.semibold)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(canProceed ? Color.accentColor : Color.gray.opacity(0.5))
-                .foregroundStyle(.white)
-                .cornerRadius(12)
             }
-            .disabled(isLoading || !canProceed)
         }
     }
 
@@ -765,10 +617,7 @@ struct OnboardingGoalsView: View {
                 updatedAt: nil
             )
 
-            try await supabase
-                .from("profiles")
-                .upsert(profile)
-                .execute()
+            try await DatabaseService.shared.upsertProfile(profile)
 
             // Save nutrition goals if calculated
             if let nutrition = calculatedNutrition {
@@ -782,10 +631,7 @@ struct OnboardingGoalsView: View {
                     updatedAt: nil
                 )
 
-                try await supabase
-                    .from("nutrition_goals")
-                    .upsert(nutritionGoals)
-                    .execute()
+                try await DatabaseService.shared.upsertGoals(nutritionGoals)
             }
 
             // PostHog: Track onboarding completion with goal type
@@ -808,11 +654,20 @@ struct OnboardingGoalsView: View {
 
             authManager.completeOnboarding()
         } catch {
-            errorMessage = "Failed to save. Please try again."
+            errorMessage = onboardingSaveMessage(for: error)
             print("Save error: \(error)")
         }
 
         isLoading = false
+    }
+
+    private func onboardingSaveMessage(for error: Error) -> String {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain {
+            return "The network connection was interrupted. Please try again."
+        }
+
+        return "Failed to save. Please try again."
     }
 
     private var ageInYears: Int {
@@ -887,6 +742,34 @@ struct OnboardingGoalsView: View {
         Calendar.current.monthSymbols[month - 1]
     }
 
+    private func genderIcon(for gender: Gender) -> String {
+        switch gender {
+        case .male:
+            return "person.fill"
+        case .female:
+            return "person.fill"
+        case .other:
+            return "sparkles"
+        }
+    }
+
+    private func activityIcon(for level: ActivityLevel) -> String {
+        switch level {
+        case .sedentary:
+            return "chair.lounge.fill"
+        case .light:
+            return "figure.walk"
+        case .moderate:
+            return "figure.run"
+        case .active:
+            return "flame.fill"
+        case .veryActive:
+            return "bolt.fill"
+        case .extraActive:
+            return "bolt.heart.fill"
+        }
+    }
+
     private func resetToOnboardingStart() {
         firstName = ""
         birthday = Calendar.current.date(byAdding: .year, value: -25, to: Date()) ?? Date()
@@ -903,6 +786,285 @@ struct OnboardingGoalsView: View {
     private func clampWeightsToMinimum() {
         let minimum = minimumHealthyWeight
         if goalWeight < minimum { goalWeight = minimum }
+    }
+}
+
+struct AuthFlowStepContainer<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let systemImage: String
+    let title: String
+    let subtitle: String
+    let accent: Color
+    @ViewBuilder let content: Content
+
+    init(
+        systemImage: String,
+        title: String,
+        subtitle: String,
+        accent: Color,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.systemImage = systemImage
+        self.title = title
+        self.subtitle = subtitle
+        self.accent = accent
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 18) {
+                VStack(spacing: 13) {
+                    HomeDashboardIconBadge(
+                        systemName: systemImage,
+                        color: accent,
+                        size: 66,
+                        symbolSize: 25
+                    )
+
+                    VStack(spacing: 6) {
+                        Text(title)
+                            .font(.system(size: 28, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.78)
+
+                        Text(subtitle)
+                            .font(.system(size: 15, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.72))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                            .minimumScaleFactor(0.82)
+                    }
+                }
+
+                VStack(spacing: 16) {
+                    content
+                }
+                .padding(18)
+                .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            }
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 26)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+struct AuthFlowChoiceRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let title: String
+    let subtitle: String?
+    let systemImage: String
+    let color: Color
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(color)
+                .frame(width: 34, height: 34)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(color.opacity(0.14))
+                )
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.76)
+                }
+            }
+
+            Spacer(minLength: 10)
+
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 19, weight: .black))
+                .foregroundStyle(isSelected ? color : Color.primary.opacity(0.28))
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                .fill(
+                    isSelected
+                        ? HomeDashboardStyle.Palette.tintedPanel(color, for: colorScheme)
+                        : HomeDashboardStyle.Palette.field(for: colorScheme)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                .stroke(
+                    isSelected ? color.opacity(0.54) : HomeDashboardStyle.Palette.softBorder(for: colorScheme),
+                    lineWidth: 1
+                )
+        )
+    }
+}
+
+struct AuthFlowPrimaryButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let title: String
+    let systemImage: String
+    var isLoading = false
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if isLoading {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    Text(title)
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: .black))
+                }
+            }
+            .font(.system(size: 16, weight: .black, design: .rounded))
+            .foregroundStyle(isEnabled ? .white : .white.opacity(0.58))
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                    .fill(isEnabled ? HomeDashboardStyle.Palette.primaryDeep : HomeDashboardStyle.Palette.chrome(for: colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                    .stroke(.white.opacity(isEnabled ? 0.28 : 0.16), lineWidth: 1)
+            )
+            .shadow(color: isEnabled ? HomeDashboardStyle.Palette.primaryDeep.opacity(0.22) : .clear, radius: 14, x: 0, y: 8)
+        }
+        .buttonStyle(HomeDashboardPressButtonStyle())
+        .disabled(!isEnabled || isLoading)
+    }
+}
+
+struct AuthFlowSecondaryButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .black))
+
+                Text(title)
+            }
+            .font(.system(size: 15, weight: .black, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                    .fill(HomeDashboardStyle.Palette.chrome(for: colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
+        }
+        .buttonStyle(HomeDashboardPressButtonStyle())
+    }
+}
+
+struct AuthFlowErrorPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(HomeDashboardStyle.Palette.red)
+
+            Text(message)
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                .fill(HomeDashboardStyle.Palette.tintedPanel(HomeDashboardStyle.Palette.red, for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                .stroke(HomeDashboardStyle.Palette.red.opacity(0.24), lineWidth: 1)
+        )
+    }
+}
+
+struct AuthFlowPrefixField: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 18, weight: .black, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: 62, height: 56)
+            .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
+    }
+}
+
+struct AuthFlowMetricCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let value: String
+    let title: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Text(value)
+                .font(.system(size: 20, weight: .black, design: .rounded))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+
+            Text(title)
+                .font(.system(size: 10, weight: .black, design: .rounded))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 13)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(HomeDashboardStyle.Palette.tintedPanel(color, for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(color.opacity(0.18), lineWidth: 1)
+        )
     }
 }
 
