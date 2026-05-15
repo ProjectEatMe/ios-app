@@ -24,6 +24,11 @@ struct ManualMealEntryView: View {
 
     private let accentColor = HomeDashboardStyle.Palette.mint
 
+    init(initialDate: Date = Date(), onDismiss: @escaping () -> Void) {
+        self.onDismiss = onDismiss
+        _selectedDate = State(initialValue: MealEntryDateSelection.clampedNormalized(initialDate))
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
@@ -195,29 +200,7 @@ struct ManualMealEntryView: View {
     // MARK: - Date
 
     private var dateCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "calendar")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(accentColor)
-
-                Text("Date")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
-            }
-
-            DatePicker(
-                "",
-                selection: $selectedDate,
-                in: Calendar.current.date(byAdding: .day, value: -30, to: Date())!...Date(),
-                displayedComponents: .date
-            )
-            .datePickerStyle(.compact)
-            .labelsHidden()
-            .tint(accentColor)
-        }
-        .padding(18)
-        .background(cardBackground)
+        MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
     }
 
     // MARK: - Log Button
@@ -278,13 +261,14 @@ struct ManualMealEntryView: View {
         let carb = max(Double(carbs) ?? 0, 0)
         let f = max(Double(fat) ?? 0, 0)
         let fib = max(Double(fiber) ?? 0, 0)
+        let targetDate = MealEntryDateSelection.clampedNormalized(selectedDate)
 
         let meal = Meal(
             title: name,
             summary: "",
             totals: NutritionTotals(calories: cal, proteinGrams: prot, carbGrams: carb, fatGrams: f, fiberGrams: fib),
             detectedItems: [name],
-            createdAt: selectedDate
+            createdAt: targetDate
         )
 
         nutritionStore.meals.insert(meal, at: 0)
@@ -327,5 +311,97 @@ struct ManualMealEntryView: View {
 
         dismiss()
         onDismiss()
+    }
+}
+
+enum MealEntryDateSelection {
+    static func clampedNormalized(_ date: Date, calendar: Calendar = .current, now: Date = Date()) -> Date {
+        let normalizedDate = calendar.startOfDay(for: date)
+        let today = calendar.startOfDay(for: now)
+        let earliestDate = calendar.startOfDay(
+            for: calendar.date(byAdding: .day, value: -30, to: today) ?? today
+        )
+
+        if normalizedDate < earliestDate {
+            return earliestDate
+        }
+
+        if normalizedDate > today {
+            return today
+        }
+
+        return normalizedDate
+    }
+
+    static func selectableRange(calendar: Calendar = .current, now: Date = Date()) -> ClosedRange<Date> {
+        let today = calendar.startOfDay(for: now)
+        let earliestDate = calendar.startOfDay(
+            for: calendar.date(byAdding: .day, value: -30, to: today) ?? today
+        )
+
+        return earliestDate...now
+    }
+
+    static func longLabel(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE, MMM d"
+        return formatter.string(from: date)
+    }
+}
+
+struct MealEntryDateCard: View {
+    @Binding var selectedDate: Date
+    let accentColor: Color
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(accentColor)
+
+                Text("Date")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.9))
+
+                Spacer()
+
+                Text(MealEntryDateSelection.longLabel(for: selectedDate))
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.66))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+
+            DatePicker(
+                "",
+                selection: $selectedDate,
+                in: MealEntryDateSelection.selectableRange(),
+                displayedComponents: .date
+            )
+            .datePickerStyle(.compact)
+            .labelsHidden()
+            .tint(accentColor)
+            .onChange(of: selectedDate) { _, newValue in
+                let normalizedDate = MealEntryDateSelection.clampedNormalized(newValue)
+                if selectedDate != normalizedDate {
+                    selectedDate = normalizedDate
+                }
+            }
+        }
+        .padding(18)
+        .background(cardBackground)
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+            .shadow(color: HomeDashboardStyle.Shadow.panel(for: colorScheme), radius: 18, x: 0, y: 10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+            )
     }
 }

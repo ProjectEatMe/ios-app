@@ -14,6 +14,20 @@ private struct UserAlert: Identifiable {
     let message: String
 }
 
+private struct MealLoggingContext {
+    var targetDate: Date
+    var source: String
+    var showsWeightAction: Bool
+
+    static var today: MealLoggingContext {
+        MealLoggingContext(targetDate: Date(), source: "global_add", showsWeightAction: true)
+    }
+
+    var normalizedTargetDate: Date {
+        Calendar.current.startOfDay(for: targetDate)
+    }
+}
+
 struct AppRootView: View {
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.scenePhase) private var scenePhase
@@ -29,6 +43,7 @@ struct AppRootView: View {
     @State private var showBarcodeScanner = false
     @State private var showManualMealEntry = false
     @State private var isLoadingInitialData = false
+    @State private var mealLoggingContext = MealLoggingContext.today
 
     private let uploader = SupabaseMealService()
 
@@ -39,10 +54,26 @@ struct AppRootView: View {
             ZStack(alignment: .bottomTrailing) {
                 MainTabView(
                     onAddTapped: {
-                        showActionMenu.toggle()
+                        if showActionMenu {
+                            showActionMenu = false
+                        } else {
+                            presentMealActionMenu(
+                                targetDate: Date(),
+                                source: "tab_bar_add",
+                                showsWeightAction: true
+                            )
+                        }
+                    },
+                    onLogMealForDate: { date in
+                        presentMealActionMenu(
+                            targetDate: date,
+                            source: "stats_day_detail",
+                            showsWeightAction: false
+                        )
                     },
                     onCameraTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "camera", "source": "log_first_meal_pill"])
+                        mealLoggingContext = MealLoggingContext(targetDate: Date(), source: "log_first_meal_pill", showsWeightAction: true)
+                        trackMealEntryMethodSelected("camera")
                         startCameraFlow()
                     }
                 )
@@ -53,28 +84,29 @@ struct AppRootView: View {
                 AddMealMenuOverlay(
                     isExpanded: $showActionMenu,
                     bottomInset: proxy.safeAreaInsets.bottom,
+                    showsWeightAction: mealLoggingContext.showsWeightAction,
                     onCameraTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "camera"])
+                        trackMealEntryMethodSelected("camera")
                         showActionMenu = false
                         startCameraFlow()
                     },
                     onMicrophoneTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "voice"])
+                        trackMealEntryMethodSelected("voice")
                         showActionMenu = false
                         showAudioMealEntry = true
                     },
                     onNoteTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "text"])
+                        trackMealEntryMethodSelected("text")
                         showActionMenu = false
                         showTextMealEntry = true
                     },
                     onManualTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "manual"])
+                        trackMealEntryMethodSelected("manual")
                         showActionMenu = false
                         showManualMealEntry = true
                     },
                     onScaleTapped: {
-                        PostHogSDK.shared.capture("meal_entry_method_selected", properties: ["method": "weight"])
+                        trackMealEntryMethodSelected("weight")
                         showActionMenu = false
                         showWeightEntry = true
                     }
@@ -103,7 +135,11 @@ struct AppRootView: View {
             .ignoresSafeArea()
         }
         .sheet(item: $capturedPhoto, onDismiss: restartRetakeIfNeeded) { photo in
-            AIImageUploadFlowView(capturedPhoto: photo, uploader: uploader) {
+            AIImageUploadFlowView(
+                capturedPhoto: photo,
+                uploader: uploader,
+                initialDate: mealLoggingContext.normalizedTargetDate
+            ) {
                 pendingRetakeSession = CaptureSession(
                     sourceType: photo.sourceType,
                     sourceNote: photo.sourceNote
@@ -121,26 +157,26 @@ struct AppRootView: View {
             )
         }
         .sheet(isPresented: $showTextMealEntry) {
-            TextMealEntryView(analyzer: uploader) {
+            TextMealEntryView(analyzer: uploader, initialDate: mealLoggingContext.normalizedTargetDate) {
                 // onDismiss callback - nothing extra needed
             }
             .environmentObject(nutritionStore)
             .environmentObject(authManager)
         }
         .sheet(isPresented: $showAudioMealEntry) {
-            AudioMealEntryView(analyzer: uploader) {
+            AudioMealEntryView(analyzer: uploader, initialDate: mealLoggingContext.normalizedTargetDate) {
                 // onDismiss callback - nothing extra needed
             }
             .environmentObject(nutritionStore)
             .environmentObject(authManager)
         }
         .sheet(isPresented: $showBarcodeScanner) {
-            BarcodeScannerView()
+            BarcodeScannerView(initialDate: mealLoggingContext.normalizedTargetDate)
                 .environmentObject(nutritionStore)
                 .environmentObject(authManager)
         }
         .sheet(isPresented: $showManualMealEntry) {
-            ManualMealEntryView {
+            ManualMealEntryView(initialDate: mealLoggingContext.normalizedTargetDate) {
                 // onDismiss callback
             }
             .environmentObject(nutritionStore)
@@ -168,7 +204,11 @@ struct AppRootView: View {
         }
         .onChange(of: showActionMenu) { _, isOpen in
             if isOpen {
-                PostHogSDK.shared.capture("meal_add_menu_opened")
+                PostHogSDK.shared.capture("meal_add_menu_opened", properties: [
+                    "source": mealLoggingContext.source,
+                    "target_date": DatabaseDateCoding.string(from: mealLoggingContext.normalizedTargetDate),
+                    "shows_weight_action": mealLoggingContext.showsWeightAction
+                ])
             }
         }
     }
@@ -184,6 +224,22 @@ struct AppRootView: View {
         await nutritionStore.loadAllData(userId: userId)
     }
 
+    private func presentMealActionMenu(targetDate: Date, source: String, showsWeightAction: Bool) {
+        mealLoggingContext = MealLoggingContext(
+            targetDate: targetDate,
+            source: source,
+            showsWeightAction: showsWeightAction
+        )
+        showActionMenu = true
+    }
+
+    private func trackMealEntryMethodSelected(_ method: String) {
+        PostHogSDK.shared.capture("meal_entry_method_selected", properties: [
+            "method": method,
+            "source": mealLoggingContext.source,
+            "target_date": DatabaseDateCoding.string(from: mealLoggingContext.normalizedTargetDate)
+        ])
+    }
 
     private func startCameraFlow() {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {

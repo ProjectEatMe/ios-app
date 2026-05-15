@@ -5,12 +5,18 @@ import PostHog
 struct MainTabView: View {
     private let uploader = SupabaseMealService()
     let onAddTapped: () -> Void
+    let onLogMealForDate: (Date) -> Void
     var onCameraTapped: (() -> Void)?
 
     @State private var selectedTab: MainTab = .home
 
-    init(onAddTapped: @escaping () -> Void, onCameraTapped: (() -> Void)? = nil) {
+    init(
+        onAddTapped: @escaping () -> Void,
+        onLogMealForDate: @escaping (Date) -> Void = { _ in },
+        onCameraTapped: (() -> Void)? = nil
+    ) {
         self.onAddTapped = onAddTapped
+        self.onLogMealForDate = onLogMealForDate
         self.onCameraTapped = onCameraTapped
         configureTabBarAppearance()
     }
@@ -27,7 +33,7 @@ struct MainTabView: View {
 
             Tab(value: MainTab.stats) {
                 NavigationStack {
-                    StatsView(mealEditor: uploader)
+                    StatsView(mealEditor: uploader, onLogMealForDate: onLogMealForDate)
                 }
             } label: {
                 tabIcon(.stats)

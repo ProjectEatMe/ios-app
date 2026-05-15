@@ -662,6 +662,7 @@ final class NutritionStore: ObservableObject {
     func addPendingMeal(thumbnail: UIImage?, date: Date = Date()) -> UUID {
         let mealID = UUID()
         let thumbnailData = thumbnail?.jpegData(compressionQuality: 0.5)
+        let normalizedDate = Calendar.current.startOfDay(for: date)
 
         let meal = Meal(
             id: mealID,
@@ -669,7 +670,7 @@ final class NutritionStore: ObservableObject {
             summary: "",
             totals: .zero,
             detectedItems: [],
-            createdAt: date,
+            createdAt: normalizedDate,
             status: .analyzing,
             thumbnailData: thumbnailData
         )
@@ -684,19 +685,26 @@ final class NutritionStore: ObservableObject {
             return
         }
 
-        var meal = meals[index]
-        meal.title = resolvedTitle(from: analysis)
-        meal.summary = analysis.summary
-        meal.totals = NutritionTotals(
-            calories: analysis.totals.calories,
-            proteinGrams: analysis.totals.proteinGrams,
-            carbGrams: analysis.totals.carbGrams,
-            fatGrams: analysis.totals.fatGrams,
-            fiberGrams: analysis.totals.fiberGrams
+        let pendingMeal = meals[index]
+        let meal = Meal(
+            id: pendingMeal.id,
+            title: resolvedTitle(from: analysis),
+            summary: analysis.summary,
+            totals: NutritionTotals(
+                calories: analysis.totals.calories,
+                proteinGrams: analysis.totals.proteinGrams,
+                carbGrams: analysis.totals.carbGrams,
+                fatGrams: analysis.totals.fatGrams,
+                fiberGrams: analysis.totals.fiberGrams
+            ),
+            detectedItems: analysis.items.map(\.name),
+            createdAt: Calendar.current.startOfDay(for: createdAt),
+            status: .ready,
+            thumbnailData: pendingMeal.thumbnailData,
+            thumbnailUrl: pendingMeal.thumbnailUrl,
+            isPersisted: pendingMeal.isPersisted,
+            chatHistory: initialChatHistory
         )
-        meal.detectedItems = analysis.items.map(\.name)
-        meal.status = .ready
-        meal.chatHistory = initialChatHistory
 
         meals[index] = meal
         recalculateTotals()
@@ -870,7 +878,7 @@ final class NutritionStore: ObservableObject {
                 fiberGrams: analysis.totals.fiberGrams
             ),
             detectedItems: analysis.items.map(\.name),
-            createdAt: createdAt
+            createdAt: Calendar.current.startOfDay(for: createdAt)
         )
 
         meals.insert(meal, at: 0)
@@ -1154,7 +1162,9 @@ final class NutritionStore: ObservableObject {
     }
 
     func recalculateTotals() {
-        totals = meals.filter { !$0.isAnalyzing && !$0.isFailed }.reduce(.zero) { partialResult, meal in
+        totals = meals.filter {
+            !$0.isAnalyzing && !$0.isFailed && Calendar.current.isDateInToday($0.createdAt)
+        }.reduce(.zero) { partialResult, meal in
             partialResult + meal.totals
         }
     }

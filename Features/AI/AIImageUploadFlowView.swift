@@ -26,6 +26,18 @@ struct AIImageUploadFlowView: View {
 
     private let accentColor = HomeDashboardStyle.Palette.blue
 
+    init(
+        capturedPhoto: CapturedPhoto,
+        uploader: any AIImageUploading,
+        initialDate: Date = Date(),
+        onRetake: @escaping () -> Void
+    ) {
+        self.capturedPhoto = capturedPhoto
+        self.uploader = uploader
+        self.onRetake = onRetake
+        _selectedDate = State(initialValue: MealEntryDateSelection.clampedNormalized(initialDate))
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
@@ -169,31 +181,7 @@ struct AIImageUploadFlowView: View {
     // MARK: - Date Card
 
     private var dateCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "calendar")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(accentColor)
-
-                Text("Date")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
-
-                Spacer()
-            }
-
-            DatePicker(
-                "",
-                selection: $selectedDate,
-                in: Calendar.current.date(byAdding: .day, value: -30, to: Date())!...Date(),
-                displayedComponents: .date
-            )
-            .datePickerStyle(.compact)
-            .labelsHidden()
-            .tint(accentColor)
-        }
-        .padding(18)
-        .background(cardBackground)
+        MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
     }
 
     // MARK: - Upload Button
@@ -262,8 +250,10 @@ struct AIImageUploadFlowView: View {
             modelHint: nil
         )
 
+        let targetDate = MealEntryDateSelection.clampedNormalized(selectedDate)
+
         // Add pending meal immediately and get its ID
-        let mealID = nutritionStore.addPendingMeal(thumbnail: capturedPhoto.image, date: selectedDate)
+        let mealID = nutritionStore.addPendingMeal(thumbnail: capturedPhoto.image, date: targetDate)
         let userId = authManager.currentUserId
 
         // Dismiss the view right away
@@ -297,7 +287,7 @@ struct AIImageUploadFlowView: View {
                     nutritionStore.completePendingMeal(
                         id: mealID,
                         analysis: response.analysis,
-                        createdAt: response.createdAt,
+                        createdAt: targetDate,
                         initialChatHistory: initialChatHistory,
                         userId: userId
                     )

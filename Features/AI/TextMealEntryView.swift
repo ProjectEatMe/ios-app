@@ -11,16 +11,24 @@ struct TextMealEntryView: View {
     @EnvironmentObject private var authManager: AuthManager
 
     @State private var mealDescription = ""
+    @State private var selectedDate = Date()
     @State private var isSubmitting = false
     @FocusState private var isTextFieldFocused: Bool
 
     private let accentColor = HomeDashboardStyle.Palette.blue
+
+    init(analyzer: any AITextAnalyzing, initialDate: Date = Date(), onDismiss: @escaping () -> Void) {
+        self.analyzer = analyzer
+        self.onDismiss = onDismiss
+        _selectedDate = State(initialValue: MealEntryDateSelection.clampedNormalized(initialDate))
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
                     mealInputSection
+                    MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -136,8 +144,10 @@ struct TextMealEntryView: View {
             modelHint: nil
         )
 
+        let targetDate = MealEntryDateSelection.clampedNormalized(selectedDate)
+
         // Add pending meal immediately
-        let mealID = nutritionStore.addPendingMeal(thumbnail: nil)
+        let mealID = nutritionStore.addPendingMeal(thumbnail: nil, date: targetDate)
         let userId = authManager.currentUserId
 
         // Dismiss the view right away
@@ -182,7 +192,7 @@ struct TextMealEntryView: View {
                     nutritionStore.completePendingMeal(
                         id: mealID,
                         analysis: response.analysis,
-                        createdAt: response.createdAt,
+                        createdAt: targetDate,
                         initialChatHistory: initialChatHistory,
                         userId: userId
                     )

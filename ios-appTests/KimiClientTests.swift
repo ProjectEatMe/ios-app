@@ -491,7 +491,7 @@ final class MealPersistenceTests: XCTestCase {
             summary: "Existing summary",
             totals: NutritionTotals(calories: 300, proteinGrams: 15, carbGrams: 20, fatGrams: 8),
             detectedItems: ["toast"],
-            createdAt: Date(timeIntervalSince1970: 1_800_100_000),
+            createdAt: Date(),
             status: .ready,
             thumbnailData: thumbnailData,
             thumbnailUrl: "https://example.test/thumb.jpg",
@@ -517,6 +517,90 @@ final class MealPersistenceTests: XCTestCase {
         XCTAssertEqual(storedMeal.thumbnailUrl, "https://example.test/thumb.jpg")
         XCTAssertTrue(storedMeal.isPersisted)
         XCTAssertEqual(store.totals.calories, 450)
+    }
+
+    @MainActor
+    func testCompletingPendingMealUsesSelectedHistoricalDate() throws {
+        let calendar = testCalendar()
+        let selectedDate = testDate(year: 2026, month: 5, day: 13, hour: 18, calendar: calendar)
+        let responseTimestamp = testDate(year: 2026, month: 5, day: 15, hour: 9, calendar: calendar)
+        let store = NutritionStore()
+
+        let mealID = store.addPendingMeal(thumbnail: nil, date: selectedDate)
+        let analysis = try makeMealAnalysis(title: "Historical lunch", calories: 520)
+        let chatHistory = [
+            ChatMessage(role: .user, content: "Had this Wednesday", timestamp: responseTimestamp)
+        ]
+
+        store.completePendingMeal(
+            id: mealID,
+            analysis: analysis,
+            createdAt: selectedDate,
+            initialChatHistory: chatHistory,
+            userId: nil
+        )
+
+        let meal = try XCTUnwrap(store.meals.first)
+        XCTAssertEqual(meal.id, mealID)
+        XCTAssertTrue(calendar.isDate(meal.createdAt, inSameDayAs: selectedDate))
+        XCTAssertFalse(calendar.isDate(meal.createdAt, inSameDayAs: responseTimestamp))
+        XCTAssertEqual(DatabaseDateCoding.string(from: meal.createdAt), "2026-05-13")
+        XCTAssertEqual(meal.chatHistory.first?.timestamp, responseTimestamp)
+    }
+
+    func testReadyMealInsertUsesSelectedHistoricalDate() {
+        let calendar = testCalendar()
+        let selectedDate = testDate(year: 2026, month: 5, day: 13, hour: 21, calendar: calendar)
+        let normalizedDate = MealEntryDateSelection.clampedNormalized(
+            selectedDate,
+            calendar: calendar,
+            now: testDate(year: 2026, month: 5, day: 15, hour: 12, calendar: calendar)
+        )
+        let userId = UUID()
+        let meal = Meal(
+            title: "Manual or barcode meal",
+            summary: "",
+            totals: NutritionTotals(calories: 410, proteinGrams: 22, carbGrams: 44, fatGrams: 12, fiberGrams: 6),
+            detectedItems: ["logged item"],
+            createdAt: normalizedDate
+        )
+
+        let insert = meal.toDBMealInsert(userId: userId)
+
+        XCTAssertEqual(insert.userId, userId)
+        XCTAssertEqual(insert.date, "2026-05-13")
+        XCTAssertEqual(normalizedDate, calendar.startOfDay(for: selectedDate))
+    }
+
+    @MainActor
+    func testHistoricalMealDoesNotChangeTodayTotalsButAggregatesInStats() {
+        let calendar = testCalendar()
+        let today = Date()
+        let historicalDate = calendar.date(byAdding: .day, value: -2, to: today)!
+        let store = NutritionStore()
+        store.meals = [
+            Meal(
+                title: "Today",
+                summary: "",
+                totals: NutritionTotals(calories: 300, proteinGrams: 20, carbGrams: 25, fatGrams: 10),
+                detectedItems: [],
+                createdAt: today
+            ),
+            Meal(
+                title: "Historical",
+                summary: "",
+                totals: NutritionTotals(calories: 700, proteinGrams: 45, carbGrams: 65, fatGrams: 20),
+                detectedItems: [],
+                createdAt: historicalDate
+            )
+        ]
+
+        store.recalculateTotals()
+        let historicalStats = DayStats.stats(for: historicalDate, meals: store.meals, calendar: calendar)
+
+        XCTAssertEqual(store.totals.calories, 300)
+        XCTAssertEqual(historicalStats.totals.calories, 700)
+        XCTAssertEqual(historicalStats.mealCount, 1)
     }
 
     @MainActor
@@ -732,6 +816,36 @@ final class MealPersistenceTests: XCTestCase {
 
     private func testDate(year: Int, month: Int, day: Int, hour: Int, calendar: Calendar) -> Date {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+    }
+
+    private func makeMealAnalysis(title: String, calories: Int) throws -> MealAnalysis {
+        let json = """
+        {
+          "meal_title": "\(title)",
+          "summary": "\(title)",
+          "items": [
+            {
+              "name": "\(title)",
+              "portion_estimate": "1 serving",
+              "calories": \(calories),
+              "protein_g": 30,
+              "carbs_g": 45,
+              "fat_g": 14,
+              "fiber_g": 7
+            }
+          ],
+          "totals": {
+            "calories": \(calories),
+            "protein_g": 30,
+            "carbs_g": 45,
+            "fat_g": 14,
+            "fiber_g": 7
+          },
+          "confidence": "high",
+          "assumptions": []
+        }
+        """
+        return try JSONDecoder().decode(MealAnalysis.self, from: Data(json.utf8))
     }
 }
 
