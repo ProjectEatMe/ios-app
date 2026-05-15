@@ -8,6 +8,7 @@ struct BarcodeScannerView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
 
+    @State private var selectedDate = Date()
     @State private var scannedBarcode: String?
     @State private var product: OpenFoodFactsProduct?
     @State private var isLoading = false
@@ -19,6 +20,10 @@ struct BarcodeScannerView: View {
     @FocusState private var weightFieldFocused: Bool
 
     private let accentColor = HomeDashboardStyle.Palette.carbs
+
+    init(initialDate: Date = Date()) {
+        _selectedDate = State(initialValue: MealEntryDateSelection.clampedNormalized(initialDate))
+    }
 
     var body: some View {
         NavigationStack {
@@ -184,6 +189,7 @@ struct BarcodeScannerView: View {
             VStack(spacing: 20) {
                 productInfoCard(product)
                 servingsCard(product)
+                MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
                 nutritionSummaryCard(product)
             }
             .padding(.horizontal, 20)
@@ -470,6 +476,8 @@ struct BarcodeScannerView: View {
 
         let displayName = [product.name, product.brands].compactMap { $0 }.joined(separator: " - ")
 
+        let targetDate = MealEntryDateSelection.clampedNormalized(selectedDate)
+
         let meal = Meal(
             title: displayName,
             summary: product.servingSize.map { "Serving: \($0)" } ?? "",
@@ -481,7 +489,7 @@ struct BarcodeScannerView: View {
                 fiberGrams: fib
             ),
             detectedItems: [product.name],
-            createdAt: Date()
+            createdAt: targetDate
         )
 
         nutritionStore.meals.insert(meal, at: 0)

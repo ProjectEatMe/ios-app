@@ -5,12 +5,14 @@ import PostHog
 struct WeekDetailView: View {
     let weekStats: WeekStats
     let mealEditor: any AIMealEditing
+    let onLogMealForDate: (Date) -> Void
 
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State private var dailyStats: [DayStats] = []
+    @State private var persistedWeekMeals: [Meal] = []
     @State private var isLoading = true
 
     private let accentColor = HomeDashboardStyle.Palette.mint
@@ -50,6 +52,9 @@ struct WeekDetailView: View {
         .task {
             await loadDailyStats()
         }
+        .onReceive(nutritionStore.$meals) { _ in
+            rebuildDailyStats()
+        }
         .onAppear {
             let calendar = Calendar.current
             let weeksAgo = calendar.dateComponents([.weekOfYear], from: weekStats.startDate, to: Date()).weekOfYear ?? 0
@@ -60,7 +65,7 @@ struct WeekDetailView: View {
             ])
         }
         .navigationDestination(for: DayStats.self) { dayStats in
-            DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
+            DayDetailView(dayStats: dayStats, mealEditor: mealEditor, onLogMealForDate: onLogMealForDate)
         }
     }
 
@@ -167,6 +172,10 @@ struct WeekDetailView: View {
                                     isToday ? .primary : .tertiary
                                 )
 
+                            Text(dayNumber(for: day.date))
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundStyle(isToday ? .secondary : .tertiary)
+
                             Circle()
                                 .fill(isToday ? accentColor : .clear)
                                 .frame(width: 4, height: 4)
@@ -187,9 +196,9 @@ struct WeekDetailView: View {
         return formatter.string(from: date)
     }
 
-    private func fullDayName(for date: Date) -> String {
+    private func dayNumber(for date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "EEEE" // Full day name
+        formatter.dateFormat = "d"
         return formatter.string(from: date)
     }
 
@@ -202,9 +211,9 @@ struct WeekDetailView: View {
 
     private func barColor(isToday: Bool) -> Color {
         if isToday {
-            return accentColor
+            return HomeDashboardStyle.Palette.blue
         } else {
-            return HomeDashboardStyle.Palette.orange.opacity(0.64)
+            return HomeDashboardStyle.Palette.blue.opacity(0.68)
         }
     }
 
@@ -300,11 +309,11 @@ struct WeekDetailView: View {
             HStack {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(fullDayName(for: day.date))
+                        Text(day.longDate)
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                             .foregroundStyle(.primary)
 
-                        Text(day.shortDate)
+                        Text(day.mealCount == 1 ? "1 meal logged" : "\(day.mealCount) meals logged")
                             .font(.system(size: 13, weight: .medium, design: .rounded))
                             .foregroundStyle(.tertiary)
                     }
@@ -522,19 +531,10 @@ struct WeekDetailView: View {
                 startDate: weekStats.startDate,
                 endDate: weekStats.endDate
             )
-            let persistedMeals = dbMeals.map { Meal(from: $0) }
-            let meals = DayStats.mergedMealHistory(
-                persistedMeals: persistedMeals,
-                localMeals: nutritionStore.meals
-            )
-
-            dailyStats = DayStats.dailySeries(
-                from: meals,
-                startDate: weekStats.startDate,
-                dayCount: 7,
-                calendar: calendar
-            )
+            persistedWeekMeals = dbMeals.map { Meal(from: $0) }
+            rebuildDailyStats(calendar: calendar)
         } catch {
+            persistedWeekMeals = []
             dailyStats = DayStats.dailySeries(
                 from: [],
                 startDate: weekStats.startDate,
@@ -545,6 +545,20 @@ struct WeekDetailView: View {
         }
 
         isLoading = false
+    }
+
+    private func rebuildDailyStats(calendar: Calendar = .current) {
+        let meals = DayStats.mergedMealHistory(
+            persistedMeals: persistedWeekMeals,
+            localMeals: nutritionStore.meals
+        )
+
+        dailyStats = DayStats.dailySeries(
+            from: meals,
+            startDate: weekStats.startDate,
+            dayCount: 7,
+            calendar: calendar
+        )
     }
 
     // MARK: - Helpers
@@ -578,7 +592,8 @@ struct WeekDetailView_Previews: PreviewProvider {
                     daysWithData: 7,
                     totalMeals: 21
                 ),
-                mealEditor: SupabaseMealService()
+                mealEditor: SupabaseMealService(),
+                onLogMealForDate: { _ in }
             )
         }
         .environmentObject(NutritionStore.preview)

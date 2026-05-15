@@ -29,6 +29,22 @@ private struct MacroSummary: Identifiable {
     }
 }
 
+@MainActor
+private enum HomeMealThumbnailCache {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    static func image(for meal: Meal, data: Data) -> UIImage? {
+        let key = "\(meal.id.uuidString)-\(data.count)" as NSString
+        if let cachedImage = cache.object(forKey: key) {
+            return cachedImage
+        }
+
+        guard let image = UIImage(data: data) else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+}
+
 struct HomeView: View {
     let mealEditor: any AIMealEditing
     var onLogFirstMealTapped: (() -> Void)?
@@ -50,6 +66,7 @@ struct HomeView: View {
             .padding(.top, 20)
             .padding(.bottom, 120)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
         .background(homeDashboardBackground)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $selectedMeal) { meal in
@@ -118,7 +135,11 @@ struct HomeView: View {
     }
 
     private var readyMealsCount: Int {
-        nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }.count
+        todaysMeals.filter { !$0.isAnalyzing && !$0.isFailed }.count
+    }
+
+    private var todaysMeals: [Meal] {
+        nutritionStore.meals.filter { Calendar.current.isDateInToday($0.createdAt) }
     }
 
     private var calorieProgressLabel: String {
@@ -243,7 +264,7 @@ struct HomeView: View {
     }
 
     private var hasMeals: Bool {
-        !nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }.isEmpty
+        !todaysMeals.filter { !$0.isAnalyzing && !$0.isFailed }.isEmpty
     }
 
     private var insightPillContent: some View {
@@ -369,11 +390,11 @@ struct HomeView: View {
                 .accessibilityLabel("\(readyMealsCount) meals")
             }
 
-            VStack(spacing: 10) {
-                if nutritionStore.meals.isEmpty {
+            LazyVStack(spacing: 10) {
+                if todaysMeals.isEmpty {
                     emptyMealsCard
                 } else {
-                    ForEach(nutritionStore.meals) { meal in
+                    ForEach(todaysMeals) { meal in
                         if meal.isAnalyzing {
                             analyzingMealCard(meal)
                         } else if meal.isFailed {
@@ -434,7 +455,7 @@ struct HomeView: View {
     private func mealThumbnail(for meal: Meal, size: CGFloat = 52) -> some View {
         switch meal.imageSource {
         case .data(let data):
-            if let uiImage = UIImage(data: data) {
+            if let uiImage = HomeMealThumbnailCache.image(for: meal, data: data) {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFill()
@@ -584,61 +605,56 @@ struct HomeView: View {
     // MARK: - Regular Meal Card
 
     private func mealCard(_ meal: Meal) -> some View {
-        SwipeToDeleteWrapper {
-            HStack(spacing: 14) {
-                if hasMealImage(meal) {
-                    mealThumbnail(for: meal, size: 46)
-                }
+        HStack(spacing: 14) {
+            if hasMealImage(meal) {
+                mealThumbnail(for: meal, size: 46)
+            }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(meal.title)
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(meal.title)
+                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                if !meal.detectedItems.isEmpty {
+                    Text(meal.detectedItems.joined(separator: " · "))
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
-
-                    if !meal.detectedItems.isEmpty {
-                        Text(meal.detectedItems.joined(separator: " · "))
-                            .font(.system(size: 13, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(meal.totals.calories)")
-                        .font(.system(size: 22, weight: .black, design: .rounded))
-                        .foregroundStyle(.primary)
-
-                    Text("kcal")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
                 }
             }
-            .padding(16)
-            .homeDashboardPanel(
-                cornerRadius: HomeDashboardStyle.Radius.card,
-                fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                PostHogSDK.shared.capture("meal_card_tapped", properties: [
-                    "meal_calories": meal.totals.calories
-                ])
-                selectedMeal = meal
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(meal.totals.calories)")
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Text("kcal")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.tertiary)
             }
-            .contextMenu {
-                Button(role: .destructive) {
-                    PostHogSDK.shared.capture("meal_deleted")
-                    nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
+        }
+        .padding(16)
+        .homeDashboardPanel(
+            cornerRadius: HomeDashboardStyle.Radius.card,
+            fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            PostHogSDK.shared.capture("meal_card_tapped", properties: [
+                "meal_calories": meal.totals.calories
+            ])
+            selectedMeal = meal
+        }
+        .contextMenu {
+            Button(role: .destructive) {
+                PostHogSDK.shared.capture("meal_deleted")
+                nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
+            } label: {
+                Label("Delete", systemImage: "trash")
             }
-        } onDelete: {
-            PostHogSDK.shared.capture("meal_deleted")
-            nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
         }
     }
 
@@ -655,9 +671,7 @@ struct HomeView: View {
     }
 
     private var formattedDate: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d"
-        return formatter.string(from: Date())
+        Date().formatted(.dateTime.month(.abbreviated).day())
     }
 
     private var macroSummaries: [MacroSummary] {
@@ -706,7 +720,7 @@ struct HomeView: View {
     private var insightMessage: String {
         let baseRemaining = nutritionStore.goals.calories - nutritionStore.totals.calories
         let activityAdjustment = nutritionStore.todayActivityAdjustment
-        let readyMeals = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }
+        let readyMeals = todaysMeals.filter { !$0.isAnalyzing && !$0.isFailed }
 
         if readyMeals.isEmpty {
             return "Start scan"
@@ -735,7 +749,7 @@ struct HomeView: View {
     }
 
     private var insightIcon: String {
-        let readyMeals = nutritionStore.meals.filter { !$0.isAnalyzing && !$0.isFailed }
+        let readyMeals = todaysMeals.filter { !$0.isAnalyzing && !$0.isFailed }
         if readyMeals.isEmpty {
             return "camera"
         } else if nutritionStore.totals.calories > nutritionStore.goals.calories {

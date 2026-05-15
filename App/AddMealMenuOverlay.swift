@@ -24,6 +24,7 @@ private struct AddMealAction: Identifiable {
 struct AddMealMenuOverlay: View {
     @Binding var isExpanded: Bool
     let bottomInset: CGFloat
+    let showsWeightAction: Bool
     let onCameraTapped: () -> Void
     let onMicrophoneTapped: () -> Void
     let onNoteTapped: () -> Void
@@ -36,18 +37,24 @@ struct AddMealMenuOverlay: View {
     private let itemSize = AddMealMenuLayout.buttonSize
 
     private var actions: [AddMealAction] {
-        [
+        var actions = [
             AddMealAction(id: "camera", label: "Photo", icon: "camera.fill", color: HomeDashboardStyle.Palette.blue, action: onCameraTapped),
             AddMealAction(id: "note", label: "Describe", icon: "square.and.pencil", color: HomeDashboardStyle.Palette.primary, action: onNoteTapped),
             AddMealAction(id: "voice", label: "Voice", icon: "mic.fill", color: HomeDashboardStyle.Palette.orange, action: onMicrophoneTapped),
-            AddMealAction(id: "manual", label: "Manual", icon: "list.bullet.rectangle.portrait.fill", color: HomeDashboardStyle.Palette.mint, action: onManualTapped),
-            AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.excess, action: onScaleTapped)
+            AddMealAction(id: "manual", label: "Manual", icon: "list.bullet.rectangle.portrait.fill", color: HomeDashboardStyle.Palette.mint, action: onManualTapped)
         ]
+
+        if showsWeightAction {
+            actions.append(AddMealAction(id: "weight", label: "Weight", icon: "scalemass.fill", color: HomeDashboardStyle.Palette.excess, action: onScaleTapped))
+        }
+
+        return actions
     }
 
     init(
         isExpanded: Binding<Bool>,
         bottomInset: CGFloat,
+        showsWeightAction: Bool = true,
         onCameraTapped: @escaping () -> Void,
         onMicrophoneTapped: @escaping () -> Void,
         onNoteTapped: @escaping () -> Void,
@@ -56,6 +63,7 @@ struct AddMealMenuOverlay: View {
     ) {
         self._isExpanded = isExpanded
         self.bottomInset = bottomInset
+        self.showsWeightAction = showsWeightAction
         self.onCameraTapped = onCameraTapped
         self.onMicrophoneTapped = onMicrophoneTapped
         self.onNoteTapped = onNoteTapped

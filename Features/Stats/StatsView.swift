@@ -42,6 +42,12 @@ struct DayStats: Identifiable, Hashable {
         return formatter.string(from: date)
     }
 
+    var longDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE, MMM d"
+        return formatter.string(from: date)
+    }
+
     static func dailySeries(from meals: [Meal], startDate: Date, dayCount: Int, calendar: Calendar = .current) -> [DayStats] {
         let startOfRange = calendar.startOfDay(for: startDate)
 
@@ -163,6 +169,7 @@ struct WeekStats: Identifiable, Hashable {
 
 struct StatsView: View {
     let mealEditor: any AIMealEditing
+    let onLogMealForDate: (Date) -> Void
 
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
@@ -196,10 +203,10 @@ struct StatsView: View {
         .animation(.easeInOut(duration: 0.2), value: selectedTab)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: DayStats.self) { dayStats in
-            DayDetailView(dayStats: dayStats, mealEditor: mealEditor)
+            DayDetailView(dayStats: dayStats, mealEditor: mealEditor, onLogMealForDate: onLogMealForDate)
         }
         .navigationDestination(for: WeekStats.self) { weekStats in
-            WeekDetailView(weekStats: weekStats, mealEditor: mealEditor)
+            WeekDetailView(weekStats: weekStats, mealEditor: mealEditor, onLogMealForDate: onLogMealForDate)
         }
         .onAppear {
             trackStatsViewed()
@@ -396,6 +403,10 @@ struct StatsView: View {
                                 .foregroundStyle(
                                     isToday ? .primary : .tertiary
                                 )
+
+                            Text(dayNumber(for: day.date))
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundStyle(isToday ? .secondary : .tertiary)
 
                             Circle()
                                 .fill(isToday ? accentColor : .clear)
@@ -730,9 +741,9 @@ struct StatsView: View {
 
     private func barColor(isToday: Bool) -> Color {
         if isToday {
-            return accentColor
+            return HomeDashboardStyle.Palette.blue
         } else {
-            return HomeDashboardStyle.Palette.orange.opacity(0.64)
+            return HomeDashboardStyle.Palette.blue.opacity(0.68)
         }
     }
 
@@ -742,9 +753,9 @@ struct StatsView: View {
         return formatter.string(from: date)
     }
 
-    private func fullDayName(for date: Date) -> String {
+    private func dayNumber(for date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "EEEE" // Full day name
+        formatter.dateFormat = "d"
         return formatter.string(from: date)
     }
 
@@ -815,11 +826,11 @@ struct StatsView: View {
             HStack {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(fullDayName(for: day.date))
+                        Text(day.longDate)
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                             .foregroundStyle(.primary)
 
-                        Text(day.shortDate)
+                        Text(day.mealCount == 1 ? "1 meal logged" : "\(day.mealCount) meals logged")
                             .font(.system(size: 13, weight: .medium, design: .rounded))
                             .foregroundStyle(.tertiary)
                     }
@@ -1140,7 +1151,7 @@ struct StatsView: View {
 struct StatsView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationStack {
-            StatsView(mealEditor: SupabaseMealService())
+            StatsView(mealEditor: SupabaseMealService(), onLogMealForDate: { _ in })
         }
         .environmentObject(previewStore)
         .environmentObject(AuthManager.shared)

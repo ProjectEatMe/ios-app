@@ -5,6 +5,7 @@ import PostHog
 struct DayDetailView: View {
     let dayStats: DayStats
     let mealEditor: any AIMealEditing
+    let onLogMealForDate: (Date) -> Void
 
     @EnvironmentObject private var nutritionStore: NutritionStore
     @EnvironmentObject private var authManager: AuthManager
@@ -18,8 +19,21 @@ struct DayDetailView: View {
     private let accentColor = HomeDashboardStyle.Palette.mint
     private let overColor = HomeDashboardStyle.Palette.excess
 
+    private var displayedMeals: [Meal] {
+        let calendar = Calendar.current
+        let localMealsForDay = nutritionStore.meals.filter {
+            calendar.isDate($0.createdAt, inSameDayAs: dayStats.date)
+        }
+
+        return DayStats.mergedMealHistory(
+            persistedMeals: meals,
+            localMeals: localMealsForDay
+        )
+        .filter { calendar.isDate($0.createdAt, inSameDayAs: dayStats.date) }
+    }
+
     private var readyMeals: [Meal] {
-        meals.filter { !$0.isAnalyzing && !$0.isFailed }
+        displayedMeals.filter { !$0.isAnalyzing && !$0.isFailed }
     }
 
     private var displayedTotals: NutritionTotals {
@@ -100,29 +114,15 @@ struct DayDetailView: View {
         return HStack(spacing: 12) {
             backButton
 
-            HStack(spacing: 12) {
-                Text(dayStats.weekdayName)
-                    .font(.system(size: 36, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-
-                if isToday {
-                    Text("Today")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(
-                            Capsule()
-                                .fill(accentColor.opacity(0.32))
-                        )
-                }
-            }
+            Text(dayStats.longDate)
+                .font(.system(size: 32, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.66)
 
             Spacer()
 
-            Text(dayStats.shortDate)
+            Text(isToday ? "Today" : dayStats.shortDate)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
@@ -321,13 +321,17 @@ struct DayDetailView: View {
     // MARK: - Meals Section
 
     private var mealsSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let mealsToDisplay = displayedMeals
+
+        return VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("Meals")
                     .font(.system(size: 22, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
 
                 Spacer()
+
+                logMealButton
 
                 Text("\(displayedMealCount)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
@@ -344,13 +348,13 @@ struct DayDetailView: View {
                     )
             }
 
-            if isLoading {
+            if isLoading && mealsToDisplay.isEmpty {
                 loadingCard
-            } else if meals.isEmpty {
+            } else if mealsToDisplay.isEmpty {
                 emptyMealsCard
             } else {
                 VStack(spacing: 10) {
-                    ForEach(meals) { meal in
+                    ForEach(mealsToDisplay) { meal in
                         mealCard(meal)
                     }
                 }
@@ -366,6 +370,29 @@ struct DayDetailView: View {
         }
     }
 
+    private var logMealButton: some View {
+        Button {
+            onLogMealForDate(dayStats.date)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .heavy))
+
+                Text("Log Meal")
+                    .font(.system(size: 13, weight: .black, design: .rounded))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                Capsule()
+                    .fill(accentColor.opacity(0.32))
+            )
+        }
+        .buttonStyle(HomeDashboardPressButtonStyle())
+        .accessibilityLabel("Log meal for \(dayStats.longDate)")
+    }
+
     private var loadingCard: some View {
         HStack(spacing: 12) {
             ProgressView()
@@ -379,22 +406,27 @@ struct DayDetailView: View {
     }
 
     private var emptyMealsCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "fork.knife")
-                .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(.tertiary)
+        Button {
+            onLogMealForDate(dayStats.date)
+        } label: {
+            VStack(spacing: 12) {
+                Image(systemName: "fork.knife")
+                    .font(.system(size: 32, weight: .medium))
+                    .foregroundStyle(.tertiary)
 
-            Text("No meals logged")
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
+                Text("No meals logged")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
 
-            Text("No meals were recorded on this day")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundStyle(.tertiary)
+                Text("Log a meal for \(dayStats.shortDate)")
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(accentColor)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 40)
+            .background(cardBackground)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
-        .background(cardBackground)
+        .buttonStyle(.plain)
     }
 
     private func mealCard(_ meal: Meal) -> some View {
@@ -584,7 +616,8 @@ struct DayDetailView_Previews: PreviewProvider {
                     totals: NutritionTotals(calories: 1543, proteinGrams: 86, carbGrams: 81, fatGrams: 62, fiberGrams: 18),
                     mealCount: 3
                 ),
-                mealEditor: SupabaseMealService()
+                mealEditor: SupabaseMealService(),
+                onLogMealForDate: { _ in }
             )
         }
         .environmentObject(NutritionStore.preview)

@@ -21,6 +21,7 @@ struct AudioMealEntryView: View {
     @StateObject private var speechRecognizer = SpeechRecognizer()
     @State private var transcribedText = ""
     @State private var transcriptPrefix = ""
+    @State private var selectedDate = Date()
     @State private var permissionState: VoiceInputPermissionState = .checking
     @State private var showPermissionAlert = false
     @State private var recordingStartTime: Date?
@@ -39,11 +40,18 @@ struct AudioMealEntryView: View {
 
     private let accentColor = HomeDashboardStyle.Palette.orange
 
+    init(analyzer: any AITextAnalyzing, initialDate: Date = Date(), onDismiss: @escaping () -> Void) {
+        self.analyzer = analyzer
+        self.onDismiss = onDismiss
+        _selectedDate = State(initialValue: MealEntryDateSelection.clampedNormalized(initialDate))
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 24) {
                     transcriptSection
+                    MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
                     microphoneStage
                 }
                 .padding(.horizontal, 20)
@@ -518,8 +526,10 @@ struct AudioMealEntryView: View {
             modelHint: nil
         )
 
+        let targetDate = MealEntryDateSelection.clampedNormalized(selectedDate)
+
         // Add pending meal immediately
-        let mealID = nutritionStore.addPendingMeal(thumbnail: nil)
+        let mealID = nutritionStore.addPendingMeal(thumbnail: nil, date: targetDate)
         let userId = authManager.currentUserId
 
         // Dismiss the view right away
@@ -564,7 +574,7 @@ struct AudioMealEntryView: View {
                     nutritionStore.completePendingMeal(
                         id: mealID,
                         analysis: response.analysis,
-                        createdAt: response.createdAt,
+                        createdAt: targetDate,
                         initialChatHistory: initialChatHistory,
                         userId: userId
                     )
