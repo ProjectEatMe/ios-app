@@ -20,6 +20,7 @@ struct ProfileView: View {
     @EnvironmentObject private var nutritionStore: NutritionStore
     @ObservedObject private var authManager = AuthManager.shared
     @ObservedObject private var notificationService = NotificationService.shared
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showSignOutAlert = false
     @State private var showDeleteAccountAlert = false
     @State private var isDeletingAccount = false
@@ -90,7 +91,7 @@ struct ProfileView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 24) {
+            VStack(spacing: 18) {
                 profileHeader
                 goalsCard
                 weightGoalsCard
@@ -101,7 +102,8 @@ struct ProfileView: View {
             .padding(.top, 16)
             .padding(.bottom, 120)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .scrollContentBackground(.hidden)
+        .homeDashboardScreenBackground()
         .toolbar(.hidden, for: .navigationBar)
         .onTapGesture {
             // Dismiss keyboard when tapping outside
@@ -131,12 +133,12 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showHeightPicker) {
             heightPickerSheet
-                .presentationDetents([.height(280)])
+                .presentationDetents([.height(410)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showWeightPicker) {
             weightPickerSheet
-                .presentationDetents([.height(280)])
+                .presentationDetents([.height(410)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showActivityLevelPicker) {
@@ -146,22 +148,22 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showGoalWeightPicker) {
             goalWeightPickerSheet
-                .presentationDetents([.height(320)])
+                .presentationDetents([.height(410)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showRateOfChangePicker) {
             rateOfChangePickerSheet
-                .presentationDetents([.height(380)])
+                .presentationDetents([.height(410)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showAccountSheet) {
             accountManagementSheet
-                .presentationDetents([.height(280)])
+                .presentationDetents([.height(340)])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showFeedbackSheet) {
             feedbackSheet
-                .presentationDetents([.height(340)])
+                .presentationDetents([.height(460)])
                 .presentationDragIndicator(.visible)
         }
         .alert("Log Out", isPresented: $showSignOutAlert) {
@@ -207,22 +209,11 @@ struct ProfileView: View {
     // MARK: - Height Picker Sheet
 
     private var heightPickerSheet: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") {
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(title: "Height") {
                     showHeightPicker = false
-                }
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("Height")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                Button("Done") {
+                } done: {
                     let oldHeightFeet = heightFeet
                     let oldHeightInches = heightInches
                     nutritionStore.updateProfile(age: age, weightLbs: weightLbs, heightFeet: tempHeightFeet, heightInches: tempHeightInches)
@@ -240,55 +231,54 @@ struct ProfileView: View {
                         await saveProfileToDB()
                     }
                 }
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accentColor)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
 
-            HStack(spacing: 0) {
-                Picker("Feet", selection: $tempHeightFeet) {
-                    ForEach(3...8, id: \.self) { feet in
-                        Text("\(feet) ft")
-                            .tag(feet)
+                profileSheetPanel {
+                    VStack(spacing: 14) {
+                        Text("\(tempHeightFeet)'\(tempHeightInches)\"")
+                            .font(.system(size: 40, weight: .black, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+
+                        HStack(spacing: 0) {
+                            Picker("Feet", selection: $tempHeightFeet) {
+                                ForEach(3...8, id: \.self) { feet in
+                                    Text("\(feet) ft")
+                                        .tag(feet)
+                                }
+                            }
+                            .pickerStyle(.wheel)
+                            .frame(maxWidth: .infinity)
+
+                            Picker("Inches", selection: $tempHeightInches) {
+                                ForEach(0...11, id: \.self) { inches in
+                                    Text("\(inches) in")
+                                        .tag(inches)
+                                }
+                            }
+                            .pickerStyle(.wheel)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .frame(height: 158)
                     }
                 }
-                .pickerStyle(.wheel)
-                .frame(maxWidth: .infinity)
 
-                Picker("Inches", selection: $tempHeightInches) {
-                    ForEach(0...11, id: \.self) { inches in
-                        Text("\(inches) in")
-                            .tag(inches)
-                    }
-                }
-                .pickerStyle(.wheel)
-                .frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
         }
     }
 
     // MARK: - Weight Picker Sheet
 
     private var weightPickerSheet: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") {
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(title: "Weight") {
                     showWeightPicker = false
-                }
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("Weight")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                Button("Done") {
+                } done: {
                     let oldWeight = weightLbs
                     nutritionStore.updateProfile(age: age, weightLbs: tempWeight, heightFeet: heightFeet, heightInches: heightInches)
                     weightInput = String(tempWeight)
@@ -308,43 +298,45 @@ struct ProfileView: View {
                         }
                     }
                 }
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accentColor)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
 
-            Picker("Weight", selection: $tempWeight) {
-                ForEach(60...400, id: \.self) { lbs in
-                    Text("\(lbs) lbs").tag(lbs)
+                profileSheetPanel {
+                    VStack(spacing: 14) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("\(tempWeight)")
+                                .font(.system(size: 42, weight: .black, design: .rounded))
+                                .foregroundStyle(.primary)
+
+                            Text("lbs")
+                                .font(.system(size: 16, weight: .black, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Picker("Weight", selection: $tempWeight) {
+                            ForEach(60...400, id: \.self) { lbs in
+                                Text("\(lbs) lbs").tag(lbs)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                        .frame(height: 158)
+                    }
                 }
+
+                Spacer(minLength: 0)
             }
-            .pickerStyle(.wheel)
-            .frame(height: 180)
             .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
         }
     }
 
     // MARK: - Activity Level Picker Sheet
 
     private var activityLevelPickerSheet: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") {
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(title: "Activity Level") {
                     showActivityLevelPicker = false
-                }
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("Activity Level")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                Button("Done") {
+                } done: {
                     let oldActivityLevel = nutritionStore.activityLevel
                     nutritionStore.updateActivityLevel(tempActivityLevel.displayName)
                     showActivityLevelPicker = false
@@ -359,72 +351,66 @@ struct ProfileView: View {
                         await saveActivityLevelToDB(tempActivityLevel)
                     }
                 }
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accentColor)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 10) {
+                        ForEach(ActivityLevel.allCases, id: \.self) { level in
+                            Button {
+                                tempActivityLevel = level
+                            } label: {
+                                let isSelected = tempActivityLevel == level
+
+                                HStack(spacing: 13) {
+                                    Image(systemName: activityIcon(for: level))
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(isSelected ? accentColor : Color.secondary)
+                                        .frame(width: 26)
+
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(level.displayName)
+                                            .font(.system(size: 16, weight: .black, design: .rounded))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.78)
+
+                                        Text(level.description.capitalized)
+                                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                            .minimumScaleFactor(0.78)
+                                    }
+
+                                    Spacer(minLength: 10)
+
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(isSelected ? accentColor : Color.white.opacity(0.46))
+                                }
+                                .frame(minHeight: 58)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .homeDashboardField(cornerRadius: 18, isActive: isSelected)
+                            }
+                            .buttonStyle(HomeDashboardPressButtonStyle())
+                        }
+                    }
+                    .padding(.bottom, 18)
+                }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 24)
-
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(ActivityLevel.allCases, id: \.self) { level in
-                        Button {
-                            tempActivityLevel = level
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(level.displayName)
-                                        .font(.system(size: 16, weight: .medium, design: .rounded))
-                                        .foregroundStyle(.primary)
-                                    Text(level.description)
-                                        .font(.system(size: 13, weight: .regular, design: .rounded))
-                                        .foregroundStyle(.secondary)
-                                }
-
-                                Spacer()
-
-                                if tempActivityLevel == level {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(accentColor)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(tempActivityLevel == level ? accentColor.opacity(0.1) : Color(uiColor: .tertiarySystemGroupedBackground))
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
-            }
+            .padding(.top, 12)
+            .padding(.bottom, 22)
         }
     }
 
     // MARK: - Goal Weight Picker Sheet
 
     private var goalWeightPickerSheet: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") {
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(title: "Goal Weight") {
                     showGoalWeightPicker = false
-                }
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("Goal Weight")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                Button("Done") {
+                } done: {
                     let oldGoalWeight = nutritionStore.goalWeightLbs
                     nutritionStore.updateGoalWeight(tempGoalWeight)
                     showGoalWeightPicker = false
@@ -439,36 +425,42 @@ struct ProfileView: View {
                         await saveGoalWeightToDB()
                     }
                 }
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accentColor)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
 
-            Picker("Goal Weight", selection: $tempGoalWeight) {
-                ForEach(minimumHealthyWeight...400, id: \.self) { lbs in
-                    Text("\(lbs) lbs").tag(lbs)
+                profileSheetPanel {
+                    VStack(spacing: 14) {
+                        VStack(spacing: 3) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(tempGoalWeight)")
+                                    .font(.system(size: 42, weight: .black, design: .rounded))
+                                    .foregroundStyle(.primary)
+
+                                Text("lbs")
+                                    .font(.system(size: 16, weight: .black, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Text(goalWeightDeltaText(for: tempGoalWeight))
+                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .foregroundStyle(goalWeightDeltaColor(for: tempGoalWeight))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                        }
+
+                        Picker("Goal Weight", selection: $tempGoalWeight) {
+                            ForEach(minimumHealthyWeight...400, id: \.self) { lbs in
+                                Text("\(lbs) lbs").tag(lbs)
+                            }
+                        }
+                        .pickerStyle(.wheel)
+                        .frame(height: 152)
+                    }
                 }
-            }
-            .pickerStyle(.wheel)
-            .frame(height: 180)
-            .padding(.horizontal, 20)
 
-            // Show gain/lose message
-            if tempGoalWeight != weightLbs {
-                let difference = abs(tempGoalWeight - weightLbs)
-                let action = tempGoalWeight > weightLbs ? "Gain" : "Lose"
-                Text("\(action) \(difference) lbs")
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(tempGoalWeight > weightLbs ? .green : .blue)
-                    .padding(.bottom, 16)
-            } else {
-                Text("Maintain current weight")
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 16)
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
         }
     }
 
@@ -480,22 +472,11 @@ struct ProfileView: View {
         let weeksToGoal = tempWeeklyRate > 0 ? Double(weightDifference) / tempWeeklyRate : 0
         let daysToGoal = Int(weeksToGoal * 7)
 
-        return VStack(spacing: 16) {
-            HStack {
-                Button("Cancel") {
+        return profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(title: "Weekly Rate") {
                     showRateOfChangePicker = false
-                }
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("Weekly Rate")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                Button("Done") {
+                } done: {
                     let oldWeeklyRate = nutritionStore.weeklyWeightChangeRate
                     nutritionStore.updateWeeklyWeightChangeRate(tempWeeklyRate)
                     showRateOfChangePicker = false
@@ -510,282 +491,380 @@ struct ProfileView: View {
                         await saveWeeklyRateToDB()
                     }
                 }
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accentColor)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
 
-            Text(String(format: "%.1f lbs/week", tempWeeklyRate))
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .foregroundStyle(Color(red: 0.55, green: 0.35, blue: 0.85))
-
-            Slider(value: $tempWeeklyRate, in: 0.2...3.0, step: 0.1)
-                .tint(Color(red: 0.55, green: 0.35, blue: 0.85))
-                .padding(.horizontal, 32)
-
-            // Time estimate box
-            VStack(spacing: 4) {
-                Text("You will reach your goal in")
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary)
-
-                if daysToGoal < 30 {
-                    Text("\(daysToGoal) days")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                } else {
-                    let months = daysToGoal / 30
-                    let remainingDays = daysToGoal % 30
-                    if remainingDays == 0 {
-                        Text("\(months) month\(months == 1 ? "" : "s")")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                profileSheetPanel {
+                    VStack(spacing: 18) {
+                        Text(String(format: "%.1f lbs/week", tempWeeklyRate))
+                            .font(.system(size: 36, weight: .black, design: .rounded))
                             .foregroundStyle(.primary)
-                    } else {
-                        Text("\(months) month\(months == 1 ? "" : "s") \(remainingDays) days")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
-                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+
+                        Slider(value: $tempWeeklyRate, in: 0.2...3.0, step: 0.1)
+                            .tint(HomeDashboardStyle.Palette.berry)
+
+                        VStack(spacing: 4) {
+                            Text("Estimated time to goal")
+                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.secondary)
+
+                            Text(timeToGoalText(daysToGoal: daysToGoal))
+                                .font(.system(size: 22, weight: .black, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.78)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .homeDashboardField(cornerRadius: 15)
+
+                        if tempWeeklyRate > 2.0 {
+                            Text("Fast \(goalWeightLbs > weightLbs ? "gain" : "loss") pace")
+                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .foregroundStyle(HomeDashboardStyle.Palette.orange)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(HomeDashboardStyle.Palette.orange.opacity(0.13))
+                                )
+                        }
                     }
                 }
+
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(Color(uiColor: .tertiarySystemGroupedBackground))
-            .cornerRadius(12)
             .padding(.horizontal, 20)
-
-            // Warning for fast weight change
-            if tempWeeklyRate > 2.0 {
-                Text("Fast weight \(goalWeightLbs > weightLbs ? "gain" : "loss") may lead to \(goalWeightLbs > weightLbs ? "excess fat" : "muscle loss")")
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
-            Spacer()
+            .padding(.top, 12)
+            .padding(.bottom, 22)
         }
     }
 
     // MARK: - Profile Header
 
     private var profileHeader: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(red: 0.35, green: 0.78, blue: 0.48), Color(red: 0.28, green: 0.65, blue: 0.40)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Profile")
+                        .font(.system(size: 40, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+
+                    Text(profileSubtitle)
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
+
+                Spacer(minLength: 10)
+
+                profileAvatar
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(displayName.isEmpty ? "User" : displayName)
+                            .font(.system(size: 24, weight: .black, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+
+                        Text(weightGoalSummary)
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text(nutritionStore.activityLevel.isEmpty ? "Setup" : nutritionStore.activityLevel)
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(HomeDashboardStyle.Palette.field(for: colorScheme))
                         )
-                    )
-                    .frame(width: 88, height: 88)
+                }
 
-                Text(String(displayName.first ?? "?").uppercased())
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                Rectangle()
+                    .fill(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.24))
+                    .frame(height: 1)
+
+                HStack(spacing: 0) {
+                    profileMetricControl(
+                        title: "Age",
+                        value: age > 0 ? "\(age)" : "--",
+                        unit: "years",
+                        isEditing: editingProfileField == .age
+                    ) {
+                        beginEditingProfile(.age)
+                    }
+
+                    metricDivider
+
+                    profileMetricControl(
+                        title: "Weight",
+                        value: weightLbs > 0 ? "\(weightLbs)" : "--",
+                        unit: "lbs"
+                    ) {
+                        tempWeight = weightLbs > 0 ? weightLbs : tempWeight
+                        showWeightPicker = true
+                    }
+
+                    metricDivider
+
+                    profileMetricControl(
+                        title: "Height",
+                        value: heightFeet > 0 || heightInches > 0 ? "\(heightFeet)'\(heightInches)\"" : "--",
+                        unit: "profile"
+                    ) {
+                        tempHeightFeet = heightFeet
+                        tempHeightInches = heightInches
+                        showHeightPicker = true
+                    }
+                }
             }
-
-            Text(displayName.isEmpty ? "User" : displayName)
-                .font(.system(size: 24, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            HStack(spacing: 16) {
-                ageStatItem
-                statDivider
-                weightStatItem
-                statDivider
-                heightStatItem
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color(uiColor: .tertiarySystemGroupedBackground))
-            )
+            .padding(16)
+            .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
         }
         .frame(maxWidth: .infinity)
-        .padding(24)
-        .background(cardBackground)
     }
 
-    private func editableStatItem(field: ProfileField, value: Int, label: String, unit: String) -> some View {
-        VStack(spacing: 2) {
-            if editingProfileField == field {
-                TextField("", text: bindingForProfile(field))
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
-                    .keyboardType(.numberPad)
-                    .focused($focusedProfileField, equals: field)
-                    .frame(width: 50)
-            } else {
-                Text("\(value)\(unit)")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
+    private var profileAvatar: some View {
+        ZStack {
+            Circle()
+                .fill(Color.white.opacity(0.20))
+                .frame(width: 60, height: 60)
+                .overlay(
+                    Circle()
+                        .stroke(.white.opacity(0.32), lineWidth: 1)
+                )
+
+            Text(String(displayName.first ?? "?").uppercased())
+                .font(.system(size: 25, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+        }
+    }
+
+    private var metricDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.24))
+            .frame(width: 1, height: 56)
+    }
+
+    private func profileMetricControl(
+        title: String,
+        value: String,
+        unit: String,
+        isEditing: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text(title)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+
+                Image(systemName: isEditing ? "checkmark.circle.fill" : "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(isEditing ? accentColor : Color.secondary.opacity(0.72))
             }
 
-            Text(label)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundStyle(.tertiary)
+            if title == "Age", editingProfileField == .age {
+                TextField("Age", text: $ageInput)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .keyboardType(.numberPad)
+                    .focused($focusedProfileField, equals: .age)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        commitFocusedProfileField()
+                    }
+                    .frame(height: 28, alignment: .leading)
+            } else {
+                Text(value)
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
+                    .frame(height: 28, alignment: .leading)
+            }
+
+            Text(unit)
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
         }
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+        .padding(.horizontal, 12)
         .contentShape(Rectangle())
-        .onTapGesture {
-            beginEditingProfile(field)
-        }
-    }
-
-    private var ageStatItem: some View {
-        VStack(spacing: 2) {
-            Text("\(age)")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            Text("Age")
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundStyle(.tertiary)
-        }
-    }
-
-    private var weightStatItem: some View {
-        VStack(spacing: 2) {
-            Text("\(weightLbs)")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            Text("lbs")
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            tempWeight = weightLbs
-            showWeightPicker = true
-        }
-    }
-
-    private var heightStatItem: some View {
-        VStack(spacing: 2) {
-            Text("\(heightFeet)'\(heightInches)\"")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            Text("Height")
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            tempHeightFeet = heightFeet
-            tempHeightInches = heightInches
-            showHeightPicker = true
-        }
-    }
-
-    private var statDivider: some View {
-        Rectangle()
-            .fill(Color(uiColor: .separator))
-            .frame(width: 1, height: 32)
+        .onTapGesture(perform: action)
+        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - Goals Card
 
     private var goalsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Daily Goals")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
+        dashboardSection(
+            title: "Daily Goals",
+            subtitle: "Tap any target to tune your plan"
+        ) {
             VStack(spacing: 12) {
-                goalRow(
-                    icon: "flame.fill",
-                    iconColor: Color(red: 0.95, green: 0.45, blue: 0.35),
-                    title: "Calories",
-                    field: .calories,
-                    unit: "kcal"
-                )
+                calorieGoalHero
 
-                goalRow(
-                    icon: "bolt.fill",
-                    iconColor: Color(red: 0.95, green: 0.62, blue: 0.22),
-                    title: "Protein",
-                    field: .protein,
-                    unit: "g"
-                )
-
-                goalRow(
-                    icon: "leaf.fill",
-                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
-                    title: "Carbs",
-                    field: .carbs,
-                    unit: "g"
-                )
-
-                goalRow(
-                    icon: "drop.fill",
-                    iconColor: Color(red: 0.85, green: 0.35, blue: 0.45),
-                    title: "Fat",
-                    field: .fat,
-                    unit: "g"
-                )
-
-                goalRow(
-                    icon: "leaf.fill",
-                    iconColor: HomeDashboardStyle.Palette.fiber,
-                    title: "Fiber",
-                    field: .fiber,
-                    unit: "g"
-                )
+                VStack(spacing: 0) {
+                    goalRow(title: "Protein", field: .protein, unit: "g")
+                    rowDivider
+                    goalRow(title: "Carbs", field: .carbs, unit: "g")
+                    rowDivider
+                    goalRow(title: "Fat", field: .fat, unit: "g")
+                    rowDivider
+                    goalRow(title: "Fiber", field: .fiber, unit: "g")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .homeDashboardField(cornerRadius: 18)
             }
         }
-        .padding(20)
-        .background(cardBackground)
     }
 
-    private func goalRow(icon: String, iconColor: Color, title: String, field: GoalField, unit: String) -> some View {
-        HStack(spacing: 14) {
-            Circle()
-                .fill(iconColor.opacity(0.15))
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(iconColor)
-                )
+    private var calorieGoalHero: some View {
+        let field = GoalField.calories
+        let isEditing = editingGoalField == field
 
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Calories")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    if isEditing {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            TextField("Calories", text: binding(for: field))
+                                .font(.system(size: 36, weight: .black, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .keyboardType(.numberPad)
+                                .focused($focusedGoalField, equals: field)
+                                .submitLabel(.done)
+                                .onSubmit {
+                                    commitFocusedGoal()
+                                }
+                                .frame(minWidth: 86)
+
+                            Text(goalUnit(for: field))
+                                .font(.system(size: 15, weight: .black, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("\(currentValue(for: field))")
+                                .font(.system(size: 38, weight: .black, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
+
+                            Text(goalUnit(for: field))
+                                .font(.system(size: 15, weight: .black, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Text(isEditing ? "Editing" : "Daily")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(isEditing ? accentColor : Color.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(HomeDashboardStyle.Palette.field(for: colorScheme))
+                    )
+
+                Image(systemName: isEditing ? "checkmark.circle.fill" : "chevron.right")
+                    .font(.system(size: isEditing ? 16 : 11, weight: .semibold))
+                    .foregroundStyle(isEditing ? accentColor : Color.secondary.opacity(0.66))
+                    .frame(width: 18)
+            }
+
+            Text("Changing calories recalculates the rest of your weight plan.")
+                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .homeDashboardField(cornerRadius: 18, isActive: isEditing)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            beginEditing(field)
+        }
+    }
+
+    private func goalRow(title: String, field: GoalField, unit: String) -> some View {
+        let isEditing = editingGoalField == field
+
+        return HStack(spacing: 12) {
             Text(title)
-                .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.primary)
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
 
-            Spacer()
+            Spacer(minLength: 10)
 
-            if editingGoalField == field {
+            if isEditing {
                 HStack(spacing: 6) {
                     TextField(title, text: binding(for: field))
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .font(.system(size: 21, weight: .black, design: .rounded))
                         .foregroundStyle(.primary)
-                        .multilineTextAlignment(.trailing)
                         .keyboardType(.numberPad)
                         .focused($focusedGoalField, equals: field)
-                        .frame(minWidth: 56)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            commitFocusedGoal()
+                        }
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 72, alignment: .trailing)
 
                     Text(unit)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 12, weight: .black, design: .rounded))
+                        .foregroundStyle(.secondary)
                 }
             } else {
-                Text(displayValue(for: field, unit: unit))
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text("\(currentValue(for: field))")
+                        .font(.system(size: 22, weight: .black, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+
+                    Text(unit)
+                        .font(.system(size: 12, weight: .black, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
             }
+
+            Image(systemName: isEditing ? "checkmark.circle.fill" : "chevron.right")
+                .font(.system(size: isEditing ? 16 : 11, weight: .semibold))
+                .foregroundStyle(isEditing ? accentColor : Color.secondary.opacity(0.66))
+                .frame(width: 18)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(editingGoalField == field ? Color(uiColor: .tertiarySystemGroupedBackground) : .clear)
-        )
+        .frame(height: 54)
         .contentShape(Rectangle())
         .onTapGesture {
             beginEditing(field)
@@ -795,12 +874,11 @@ struct ProfileView: View {
     // MARK: - Weight Goals Card
 
     private var weightGoalsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Weight Goals")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            VStack(spacing: 4) {
+        dashboardSection(
+            title: "Weight Goals",
+            subtitle: weightGoalSummary
+        ) {
+            VStack(spacing: 10) {
                 activityLevelRow
 
                 goalWeightRow
@@ -811,8 +889,6 @@ struct ProfileView: View {
                 }
             }
         }
-        .padding(20)
-        .background(cardBackground)
     }
 
     // MARK: - Settings Card
@@ -869,16 +945,15 @@ struct ProfileView: View {
     }
 
     private var settingsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Settings")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            VStack(spacing: 4) {
+        dashboardSection(
+            title: "Settings",
+            subtitle: "Preferences, reminders, and account"
+        ) {
+            VStack(spacing: 10) {
                 if HealthKitService.shared.isHealthKitAvailable {
                     settingsToggleRow(
                         icon: "heart.fill",
-                        iconColor: .red,
+                        iconColor: HomeDashboardStyle.Palette.red,
                         title: "Apple Health",
                         isOn: healthKitBinding
                     )
@@ -886,7 +961,7 @@ struct ProfileView: View {
 
                 settingsToggleRow(
                     icon: "bell.fill",
-                    iconColor: Color(red: 0.95, green: 0.35, blue: 0.45),
+                    iconColor: HomeDashboardStyle.Palette.orange,
                     title: "Meal Reminders",
                     isOn: Binding(
                         get: { notificationService.remindersEnabled },
@@ -907,7 +982,7 @@ struct ProfileView: View {
 
                 settingsNavigationRow(
                     icon: "person.circle.fill",
-                    iconColor: Color(red: 0.55, green: 0.55, blue: 0.6),
+                    iconColor: HomeDashboardStyle.Palette.mint,
                     title: "Account"
                 ) {
                     showAccountSheet = true
@@ -915,15 +990,13 @@ struct ProfileView: View {
 
                 settingsNavigationRow(
                     icon: "envelope.fill",
-                    iconColor: Color(red: 0.35, green: 0.55, blue: 0.95),
+                    iconColor: HomeDashboardStyle.Palette.carbs,
                     title: "Send Feedback"
                 ) {
                     showFeedbackSheet = true
                 }
             }
         }
-        .padding(20)
-        .background(cardBackground)
     }
 
     private var goalWeightRow: some View {
@@ -934,34 +1007,16 @@ struct ProfileView: View {
             )
             showGoalWeightPicker = true
         } label: {
-            HStack(spacing: 14) {
-                Circle()
-                    .fill(Color.orange.opacity(0.15))
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: "target")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.orange)
-                    )
-
-                Text("Goal Weight")
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Spacer()
-
-                let goalWeight = nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : weightLbs
-                Text("\(goalWeight) lbs")
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.quaternary)
-            }
-            .padding(.vertical, 8)
+            dashboardRow(
+                icon: "target",
+                iconColor: HomeDashboardStyle.Palette.orange,
+                title: "Goal Weight",
+                subtitle: goalWeightDeltaText(for: currentGoalWeight),
+                value: "\(currentGoalWeight) lbs",
+                showsChevron: true
+            )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
     }
 
     private var weeklyRateRow: some View {
@@ -969,84 +1024,38 @@ struct ProfileView: View {
             tempWeeklyRate = nutritionStore.weeklyWeightChangeRate
             showRateOfChangePicker = true
         } label: {
-            HStack(spacing: 14) {
-                Circle()
-                    .fill(Color(red: 0.55, green: 0.35, blue: 0.85).opacity(0.15))
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: "speedometer")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.55, green: 0.35, blue: 0.85))
-                    )
-
-                Text("Weekly Rate")
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Spacer()
-
-                Text(String(format: "%.1f lbs/week", nutritionStore.weeklyWeightChangeRate))
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.quaternary)
-            }
-            .padding(.vertical, 8)
+            dashboardRow(
+                icon: "speedometer",
+                iconColor: HomeDashboardStyle.Palette.berry,
+                title: "Weekly Rate",
+                subtitle: "Plan pace",
+                value: String(format: "%.1f lbs/wk", nutritionStore.weeklyWeightChangeRate),
+                showsChevron: true
+            )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
     }
 
     private func settingsToggleRow(icon: String, iconColor: Color, title: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 14) {
-            Circle()
-                .fill(iconColor.opacity(0.15))
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(iconColor)
-                )
-
-            Text(title)
-                .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.primary)
-
-            Spacer()
-
+        dashboardRowShell(icon: icon, iconColor: iconColor, title: title, subtitle: "Toggle") {
             Toggle("", isOn: isOn)
                 .labelsHidden()
                 .tint(accentColor)
         }
-        .padding(.vertical, 8)
     }
 
     private func settingsNavigationRow(icon: String, iconColor: Color, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                Circle()
-                    .fill(iconColor.opacity(0.15))
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: icon)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(iconColor)
-                    )
-
-                Text(title)
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.quaternary)
-            }
-            .padding(.vertical, 8)
+            dashboardRow(
+                icon: icon,
+                iconColor: iconColor,
+                title: title,
+                subtitle: title == "Account" ? "Security" : "Share a note",
+                value: nil,
+                showsChevron: true
+            )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
     }
 
     private var activityLevelRow: some View {
@@ -1059,170 +1068,138 @@ struct ProfileView: View {
             }
             showActivityLevelPicker = true
         } label: {
-            HStack(spacing: 14) {
-                Circle()
-                    .fill(Color(red: 0.35, green: 0.55, blue: 0.95).opacity(0.15))
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.35, green: 0.55, blue: 0.95))
-                    )
-
-                Text("Activity Level")
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Spacer()
-
-                Text(nutritionStore.activityLevel.isEmpty ? "Not Set" : nutritionStore.activityLevel)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.quaternary)
-            }
-            .padding(.vertical, 8)
+            dashboardRow(
+                icon: "figure.walk",
+                iconColor: HomeDashboardStyle.Palette.blue,
+                title: "Activity Level",
+                subtitle: "Daily movement",
+                value: nutritionStore.activityLevel.isEmpty ? "Not Set" : nutritionStore.activityLevel,
+                showsChevron: true
+            )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeDashboardPressButtonStyle())
     }
 
     // MARK: - Account Section
 
     private var accountSection: some View {
         Text("Version 1.0.0")
-            .font(.system(size: 13, weight: .medium, design: .rounded))
-            .foregroundStyle(.quaternary)
-            .padding(.top, 8)
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
+            .foregroundStyle(.white.opacity(0.56))
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
     }
 
     // MARK: - Account Management Sheet
 
     private var accountManagementSheet: some View {
-        VStack(spacing: 16) {
-            Text("Account")
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .padding(.top, 20)
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetTitleBlock(
+                    title: "Account",
+                    subtitle: "Session and data controls"
+                )
 
-            VStack(spacing: 12) {
-                Button {
-                    showAccountSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        showSignOutAlert = true
-                    }
-                } label: {
-                    HStack {
-                        Spacer()
-
-                        Text("Log Out")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
-
-                        Spacer()
-                    }
-                    .padding(18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    showAccountSheet = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        showDeleteAccountAlert = true
-                    }
-                } label: {
-                    HStack {
-                        Spacer()
-
-                        if isDeletingAccount {
-                            ProgressView()
-                                .tint(Color(red: 0.95, green: 0.35, blue: 0.35))
-                        } else {
-                            Text("Delete Account")
-                                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color(red: 0.95, green: 0.35, blue: 0.35))
+                VStack(spacing: 10) {
+                    Button {
+                        showAccountSheet = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            showSignOutAlert = true
                         }
-
-                        Spacer()
+                    } label: {
+                        destructiveActionRow(
+                            title: "Log Out",
+                            subtitle: "End this session",
+                            icon: "rectangle.portrait.and.arrow.right",
+                            isLoading: false
+                        )
                     }
-                    .padding(18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color(red: 0.95, green: 0.35, blue: 0.35).opacity(0.1))
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(isDeletingAccount)
-            }
-            .padding(.horizontal, 20)
+                    .buttonStyle(HomeDashboardPressButtonStyle())
 
-            Spacer()
+                    Button {
+                        showAccountSheet = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            showDeleteAccountAlert = true
+                        }
+                    } label: {
+                        destructiveActionRow(
+                            title: "Delete Account",
+                            subtitle: "Remove all app data",
+                            icon: "trash.fill",
+                            isLoading: isDeletingAccount
+                        )
+                    }
+                    .buttonStyle(HomeDashboardPressButtonStyle())
+                    .disabled(isDeletingAccount)
+                }
+                .padding(.horizontal, 20)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 18)
+            .padding(.bottom, 22)
         }
     }
 
     // MARK: - Feedback Sheet
 
     private var feedbackSheet: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") {
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(
+                    title: "Send Feedback",
+                    doneTitle: "Send",
+                    isDoneDisabled: feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingFeedback
+                ) {
                     feedbackText = ""
                     showFeedbackSheet = false
-                }
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("Send Feedback")
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                Button("Send") {
+                } done: {
                     submitFeedback()
                 }
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accentColor)
-                .disabled(feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingFeedback)
-                .opacity(feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 16)
 
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $feedbackText)
-                    .font(.system(size: 16, design: .rounded))
-                    .focused($isFeedbackFocused)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(uiColor: .tertiarySystemGroupedBackground))
-                    )
+                profileSheetPanel {
+                    VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("What should improve?")
+                                .font(.system(size: 17, weight: .black, design: .rounded))
+                                .foregroundStyle(.primary)
 
-                if feedbackText.isEmpty {
-                    Text("Tell us what you think...")
-                        .font(.system(size: 16, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
-                        .allowsHitTesting(false)
+                            Text("\(feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).count) characters")
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        ZStack(alignment: .topLeading) {
+                            TextEditor(text: $feedbackText)
+                                .font(.system(size: 16, weight: .medium, design: .rounded))
+                                .focused($isFeedbackFocused)
+                                .scrollContentBackground(.hidden)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Color.clear)
+
+                            if feedbackText.isEmpty {
+                                Text("Tell us what you think...")
+                                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 16)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .frame(height: 186)
+                        .homeDashboardField(cornerRadius: 16, isActive: isFeedbackFocused)
+                    }
                 }
+
+                Spacer(minLength: 0)
             }
-            .frame(height: 200)
             .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
             .onAppear {
                 isFeedbackFocused = true
             }
-
-            Spacer()
         }
     }
 
@@ -1244,13 +1221,288 @@ struct ProfileView: View {
 
     // MARK: - Helpers
 
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+    private var accentColor: Color {
+        HomeDashboardStyle.Palette.mint
     }
 
-    private var accentColor: Color {
-        Color(red: 0.35, green: 0.78, blue: 0.48)
+    private var profileSubtitle: String {
+        memberSince.isEmpty ? "Nutrition plan and preferences" : memberSince
+    }
+
+    private var currentGoalWeight: Int {
+        nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : weightLbs
+    }
+
+    private var weightGoalSummary: String {
+        goalWeightDeltaText(for: currentGoalWeight)
+    }
+
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.20))
+            .frame(height: 1)
+            .padding(.leading, 0)
+    }
+
+    private func dashboardSection<Content: View>(
+        title: String,
+        subtitle: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 21, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Text(subtitle)
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+
+            content()
+        }
+        .padding(15)
+        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+    }
+
+    private func dashboardRow(
+        icon: String? = nil,
+        iconColor: Color,
+        title: String,
+        subtitle: String? = nil,
+        value: String?,
+        showsChevron: Bool
+    ) -> some View {
+        dashboardRowShell(icon: icon, iconColor: iconColor, title: title, subtitle: subtitle) {
+            HStack(spacing: 8) {
+                if let value {
+                    Text(value)
+                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.66)
+                }
+
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+    }
+
+    private func dashboardRowShell<Trailing: View>(
+        icon: String? = nil,
+        iconColor: Color,
+        title: String,
+        subtitle: String? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(spacing: 12) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 26)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            trailing()
+        }
+        .frame(minHeight: 52)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(HomeDashboardStyle.Palette.field(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
+        )
+    }
+
+    private func profileSheetContainer<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ZStack {
+            HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
+                .ignoresSafeArea()
+
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func profileSheetPanel<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .padding(16)
+            .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+    }
+
+    private func sheetHeader(
+        title: String,
+        doneTitle: String = "Done",
+        isDoneDisabled: Bool = false,
+        cancel: @escaping () -> Void,
+        done: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 12) {
+            Button("Cancel", action: cancel)
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+                .frame(width: 86, alignment: .leading)
+
+            Text(title)
+                .font(.system(size: 17, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+                .frame(maxWidth: .infinity)
+
+            Button(doneTitle, action: done)
+                .font(.system(size: 15, weight: .black, design: .rounded))
+                .foregroundStyle(isDoneDisabled ? .white.opacity(0.38) : accentColor)
+                .disabled(isDoneDisabled)
+                .frame(width: 86, alignment: .trailing)
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, 4)
+    }
+
+    private func sheetTitleBlock(title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 24, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+
+            Text(subtitle)
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+    }
+
+    private func destructiveActionRow(title: String, subtitle: String, icon: String, isLoading: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(HomeDashboardStyle.Palette.red)
+                .frame(width: 26)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .foregroundStyle(HomeDashboardStyle.Palette.red)
+
+                Text(subtitle)
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if isLoading {
+                ProgressView()
+                    .tint(HomeDashboardStyle.Palette.red)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(HomeDashboardStyle.Palette.red.opacity(0.72))
+            }
+        }
+        .frame(minHeight: 52)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(HomeDashboardStyle.Palette.tintedPanel(HomeDashboardStyle.Palette.red, for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(HomeDashboardStyle.Palette.red.opacity(0.22), lineWidth: 1)
+        )
+    }
+
+    private func goalUnit(for field: GoalField) -> String {
+        field == .calories ? "kcal" : "g"
+    }
+
+    private func goalWeightDeltaText(for targetWeight: Int) -> String {
+        guard weightLbs > 0, targetWeight > 0 else {
+            return "Set your goal weight"
+        }
+
+        if targetWeight == weightLbs {
+            return "Maintain current weight"
+        }
+
+        let difference = abs(targetWeight - weightLbs)
+        let action = targetWeight > weightLbs ? "Gain" : "Lose"
+        return "\(action) \(difference) lbs"
+    }
+
+    private func goalWeightDeltaColor(for targetWeight: Int) -> Color {
+        if targetWeight == weightLbs {
+            return accentColor
+        }
+
+        return targetWeight > weightLbs ? HomeDashboardStyle.Palette.orange : HomeDashboardStyle.Palette.blue
+    }
+
+    private func timeToGoalText(daysToGoal: Int) -> String {
+        if daysToGoal <= 0 {
+            return "Maintain current weight"
+        }
+
+        if daysToGoal < 30 {
+            return "\(daysToGoal) days"
+        }
+
+        let months = daysToGoal / 30
+        let remainingDays = daysToGoal % 30
+        if remainingDays == 0 {
+            return "\(months) month\(months == 1 ? "" : "s")"
+        }
+
+        return "\(months) month\(months == 1 ? "" : "s") \(remainingDays) days"
+    }
+
+    private func activityIcon(for level: ActivityLevel) -> String {
+        switch level {
+        case .sedentary: return "chair.fill"
+        case .light: return "figure.walk"
+        case .moderate: return "figure.strengthtraining.traditional"
+        case .active: return "figure.run"
+        case .veryActive: return "figure.highintensity.intervaltraining"
+        case .extraActive: return "bolt.heart.fill"
+        }
     }
 
     private func binding(for field: GoalField) -> Binding<String> {
