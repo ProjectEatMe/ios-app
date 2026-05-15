@@ -3,6 +3,7 @@ import PostHog
 
 struct AuthenticationView: View {
     @ObservedObject var authManager: AuthManager
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var phoneNumber = ""
     @State private var otpCode = ""
@@ -12,18 +13,14 @@ struct AuthenticationView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 32) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
                     headerSection
 
                     formSection
 
                     if let errorMessage {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
+                        AuthFlowErrorPanel(message: errorMessage)
                     }
 
                     actionButton
@@ -32,76 +29,119 @@ struct AuthenticationView: View {
                         resendButton
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 40)
+                .frame(maxWidth: 460)
+                .padding(.horizontal, 20)
+                .padding(.top, 58)
+                .padding(.bottom, 44)
+                .frame(maxWidth: .infinity)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationBarHidden(true)
+            .scrollDismissesKeyboard(.interactively)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded {
+                dismissKeyboard()
+            })
+            .homeDashboardScreenBackground()
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
     private var headerSection: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "fork.knife.circle.fill")
-                .font(.system(size: 72))
-                .foregroundStyle(accentColor)
+        VStack(spacing: 14) {
+            Image("AppBrandIcon")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 92, height: 92)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(.white.opacity(colorScheme == .dark ? 0.32 : 0.48), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 14)
 
-            Text("EatMe")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+            VStack(spacing: 5) {
+                Text("EatMe")
+                    .font(.system(size: 42, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
 
-            Text(isAwaitingOTP ? "Enter verification code" : "Enter your phone number")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.top, 20)
-    }
-
-    private var formSection: some View {
-        VStack(spacing: 16) {
-            if !isAwaitingOTP {
-                HStack(spacing: 12) {
-                    Text("+1")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .padding()
-                        .background(Color(.systemBackground))
-                        .cornerRadius(12)
-
-                    TextField("Phone Number", text: $phoneNumber)
-                        .textContentType(.telephoneNumber)
-                        .keyboardType(.phonePad)
-                        .padding()
-                        .background(Color(.systemBackground))
-                        .cornerRadius(12)
-                        .onChange(of: phoneNumber) { _, newValue in
-                            phoneNumber = formatPhoneNumber(newValue)
-                        }
-                }
-            } else {
-                VStack(spacing: 8) {
-                    Text("Code sent to +1 \(phoneNumber)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-
-                    TextField("6-digit code", text: $otpCode)
-                        .textContentType(.oneTimeCode)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .font(.system(size: 24, weight: .semibold, design: .rounded))
-                        .padding()
-                        .background(Color(.systemBackground))
-                        .cornerRadius(12)
-                        .onChange(of: otpCode) { _, newValue in
-                            otpCode = formatOTPCode(newValue)
-                        }
-                }
+                Text(isAwaitingOTP ? "Enter the code we sent you" : "Start with your phone number")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .multilineTextAlignment(.center)
             }
         }
     }
 
+    private var formSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if !isAwaitingOTP {
+                Text("Phone number")
+                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 10) {
+                    AuthFlowPrefixField(text: "+1")
+
+                    TextField(
+                        "",
+                        text: $phoneNumber,
+                        prompt: Text("555 123 4567").foregroundStyle(.white.opacity(0.54))
+                    )
+                    .textContentType(.telephoneNumber)
+                    .keyboardType(.phonePad)
+                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 15)
+                    .frame(height: 56)
+                    .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
+                    .onChange(of: phoneNumber) { _, newValue in
+                        phoneNumber = formatPhoneNumber(newValue)
+                    }
+                }
+            } else {
+                HStack {
+                    Text("Verification code")
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    Text("+1 \(phoneNumber)")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+
+                TextField(
+                    "",
+                    text: $otpCode,
+                    prompt: Text("000 000").foregroundStyle(.white.opacity(0.54))
+                )
+                .textContentType(.oneTimeCode)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.center)
+                .font(.system(size: 28, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .tracking(2)
+                .padding(.horizontal, 15)
+                .frame(height: 64)
+                .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
+                .onChange(of: otpCode) { _, newValue in
+                    otpCode = formatOTPCode(newValue)
+                }
+            }
+        }
+        .padding(18)
+        .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
+    }
+
     private var actionButton: some View {
-        Button {
+        AuthFlowPrimaryButton(
+            title: isAwaitingOTP ? "Verify" : "Continue",
+            systemImage: isAwaitingOTP ? "checkmark" : "arrow.right",
+            isLoading: isLoading,
+            isEnabled: isFormValid
+        ) {
             Task {
                 if isAwaitingOTP {
                     await verifyOTP()
@@ -109,36 +149,16 @@ struct AuthenticationView: View {
                     await sendOTP()
                 }
             }
-        } label: {
-            Group {
-                if isLoading {
-                    ProgressView()
-                        .tint(.white)
-                } else {
-                    Text(isAwaitingOTP ? "Verify" : "Continue")
-                        .fontWeight(.semibold)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(isFormValid ? accentColor : Color.gray.opacity(0.5))
-            .foregroundStyle(.white)
-            .cornerRadius(12)
         }
-        .disabled(!isFormValid || isLoading)
     }
 
     private var resendButton: some View {
-        Button {
+        AuthFlowSecondaryButton(title: "Use a different number", systemImage: "arrow.counterclockwise") {
             withAnimation {
                 isAwaitingOTP = false
                 otpCode = ""
                 errorMessage = nil
             }
-        } label: {
-            Text("Use a different number")
-                .font(.footnote)
-                .foregroundStyle(accentColor)
         }
     }
 
@@ -237,8 +257,8 @@ struct AuthenticationView: View {
         return result
     }
 
-    private var accentColor: Color {
-        Color(red: 0.35, green: 0.78, blue: 0.48)
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 

@@ -4,36 +4,23 @@ import PostHog
 struct HealthKitOnboardingStep: View {
     @Binding var isHealthKitEnabled: Bool
     var onAlreadyConnected: (() -> Void)? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var isRequesting = false
     @State private var hasCheckedAuthorization = false
 
     var body: some View {
-        VStack(spacing: 32) {
-            Spacer()
-
-            Image(systemName: "heart.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.red)
-
-            VStack(spacing: 8) {
-                Text("Connect Apple Health")
-                    .font(.title2)
-                    .fontWeight(.bold)
-
-                Text("Get personalized calorie adjustments based on your actual daily activity")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-
+        AuthFlowStepContainer(
+            systemImage: "heart.fill",
+            title: "Connect Apple Health",
+            subtitle: "Get personalized calorie adjustments based on your actual daily activity",
+            accent: HomeDashboardStyle.Palette.berry
+        ) {
             VStack(alignment: .leading, spacing: 16) {
-                benefitRow(icon: "flame.fill", color: .orange, text: "Track real calories burned")
-                benefitRow(icon: "figure.walk", color: .green, text: "Sync your daily steps")
-                benefitRow(icon: "target", color: .blue, text: "More accurate calorie goals")
+                benefitRow(icon: "flame.fill", color: HomeDashboardStyle.Palette.orange, text: "Track real calories burned")
+                benefitRow(icon: "figure.walk", color: HomeDashboardStyle.Palette.mint, text: "Sync your daily steps")
+                benefitRow(icon: "target", color: HomeDashboardStyle.Palette.blue, text: "More accurate calorie goals")
             }
-            .padding(.horizontal, 48)
 
             if HealthKitService.shared.isHealthKitAvailable {
                 Button {
@@ -51,25 +38,34 @@ struct HealthKitOnboardingStep: View {
                             Text("Connect Health")
                         }
                     }
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 16, weight: .black, design: .rounded))
                     .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(isHealthKitEnabled ? Color.green : Color.red)
+                    .frame(height: 56)
+                    .background(
+                        RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                            .fill(isHealthKitEnabled ? HomeDashboardStyle.Palette.mint : HomeDashboardStyle.Palette.berry)
+                    )
                     .foregroundStyle(.white)
-                    .cornerRadius(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
+                            .stroke(.white.opacity(0.28), lineWidth: 1)
+                    )
+                    .shadow(
+                        color: (isHealthKitEnabled ? HomeDashboardStyle.Palette.mint : HomeDashboardStyle.Palette.berry).opacity(0.22),
+                        radius: 14,
+                        x: 0,
+                        y: 8
+                    )
                 }
+                .buttonStyle(HomeDashboardPressButtonStyle())
                 .disabled(isRequesting || isHealthKitEnabled)
-                .padding(.horizontal, 48)
             } else {
-                Text("Apple Health is not available on this device")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
+                HomeDashboardStatusPill(
+                    text: "Apple Health is not available on this device",
+                    systemImage: "iphone.slash",
+                    color: HomeDashboardStyle.Palette.orange
+                )
             }
-
-            Spacer()
-            Spacer()
         }
         .onAppear {
             // Check if already authorized and skip this step
@@ -86,16 +82,24 @@ struct HealthKitOnboardingStep: View {
     private func benefitRow(icon: String, color: Color, text: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 16, weight: .heavy))
                 .foregroundStyle(color)
-                .frame(width: 24)
+                .frame(width: 34, height: 34)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(color.opacity(0.14))
+                )
 
             Text(text)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(.primary)
+                .lineLimit(2)
 
             Spacer()
         }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
+        .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
     }
 
     private func connectHealthKit() {

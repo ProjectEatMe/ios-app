@@ -333,19 +333,64 @@ struct AudioMealEntryView: View {
     }
 
     private func mergeSpeechTranscript(_ newValue: String) {
+        let candidate = mergedSpeechTranscript(from: newValue)
+        let current = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if shouldPreserveCurrentTranscript(current: current, candidate: candidate) {
+            return
+        }
+
+        transcribedText = candidate
+    }
+
+    private func mergedSpeechTranscript(from newValue: String) -> String {
         let spokenText = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = transcriptPrefix.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if spokenText.isEmpty {
-            guard !prefix.isEmpty else {
-                return
-            }
-            transcribedText = prefix
+            return prefix
         } else if prefix.isEmpty {
-            transcribedText = newValue
+            return spokenText
         } else {
-            transcribedText = "\(prefix) \(spokenText)"
+            return "\(prefix) \(spokenText)"
         }
+    }
+
+    private func shouldPreserveCurrentTranscript(current: String, candidate: String) -> Bool {
+        guard speechRecognizer.recordingState == .stopping, !current.isEmpty else {
+            return false
+        }
+
+        guard !candidate.isEmpty else {
+            return true
+        }
+
+        let currentWords = transcriptTokens(current)
+        let candidateWords = transcriptTokens(candidate)
+
+        if candidateWords.count < currentWords.count {
+            return currentWords.starts(with: candidateWords)
+        }
+
+        guard candidateWords.count == currentWords.count,
+              candidateWords.count > 1,
+              candidateWords.dropLast() == currentWords.dropLast(),
+              let candidateLastWord = candidateWords.last,
+              let currentLastWord = currentWords.last else {
+            return false
+        }
+
+        return currentLastWord.hasPrefix(candidateLastWord)
+            && candidateLastWord.count < currentLastWord.count
+    }
+
+    private func transcriptTokens(_ text: String) -> [String] {
+        text
+            .lowercased()
+            .split { character in
+                !character.isLetter && !character.isNumber
+            }
+            .map(String.init)
     }
 
     private func resetTranscript() {

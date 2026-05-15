@@ -167,17 +167,20 @@ final class AuthManager: ObservableObject {
             email: nil,
             phone: phone,
             displayName: nil,
+            gender: nil,
+            activityLevel: nil,
             age: nil,
             weightLbs: nil,
+            goalWeightLbs: nil,
+            weeklyWeightChangeRate: nil,
             heightFeet: nil,
             heightInches: nil,
+            unitsPreference: nil,
+            healthKitEnabled: nil,
             createdAt: nil,
             updatedAt: nil
         )
-        try await supabase
-            .from("profiles")
-            .insert(profile)
-            .execute()
+        try await DatabaseService.shared.insertProfile(profile)
 
         // Create default goals
         let goals = DBNutritionGoals(
@@ -189,9 +192,6 @@ final class AuthManager: ObservableObject {
             fiberGrams: Double(NutritionCalculator.recommendedFiberGrams(forCalories: 2000)),
             updatedAt: nil
         )
-        try await supabase
-            .from("nutrition_goals")
-            .insert(goals)
-            .execute()
+        try await DatabaseService.shared.upsertGoals(goals)
     }
 }

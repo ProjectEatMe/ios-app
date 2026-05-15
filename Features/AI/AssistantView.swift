@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PostHog
 
 private struct CoachPromptItem: Identifiable {
@@ -22,29 +23,53 @@ struct AssistantView: View {
     @State private var errorMessage: String = ""
     @State private var typingAnimationActive: Bool = false
     @State private var didWarmCoachScreen: Bool = false
+    @State private var keyboardLift: CGFloat = 0
+    @State private var keyboardAnimationDuration: Double = 0.25
     @FocusState private var isInputFocused: Bool
 
     private let coachService: AICoaching = SupabaseCoachService()
     private let accentColor = HomeDashboardStyle.Palette.mint
 
     var body: some View {
-        ZStack {
-            HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
-                .ignoresSafeArea()
+        GeometryReader { proxy in
+            ZStack {
+                HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
+                    .ignoresSafeArea()
 
-            Group {
-                if messages.isEmpty && pendingChange == nil {
-                    welcomeView
-                } else {
-                    chatView
+                Group {
+                    if messages.isEmpty && pendingChange == nil {
+                        welcomeView
+                    } else {
+                        chatView
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                inputBar
+                    .padding(.bottom, keyboardLift)
+                    .animation(
+                        .easeOut(duration: keyboardAnimationDuration),
+                        value: keyboardLift
+                    )
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { notification in
+                updateKeyboardLift(
+                    from: notification,
+                    bottomSafeArea: proxy.safeAreaInsets.bottom,
+                    containerBottom: proxy.frame(in: .global).maxY
+                )
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { notification in
+                updateKeyboardLift(
+                    from: notification,
+                    bottomSafeArea: proxy.safeAreaInsets.bottom,
+                    containerBottom: proxy.frame(in: .global).maxY
+                )
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            inputBar
-        }
         .alert("Error", isPresented: $showError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -505,6 +530,25 @@ struct AssistantView: View {
 
     private func dismissKeyboard() {
         isInputFocused = false
+    }
+
+    private func updateKeyboardLift(
+        from notification: Notification,
+        bottomSafeArea: CGFloat,
+        containerBottom: CGFloat
+    ) {
+        if let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double {
+            keyboardAnimationDuration = duration
+        }
+
+        guard notification.name != UIResponder.keyboardWillHideNotification,
+              let keyboardFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else {
+            keyboardLift = 0
+            return
+        }
+
+        let keyboardOverlap = max(0, containerBottom - keyboardFrame.minY)
+        keyboardLift = max(0, keyboardOverlap - bottomSafeArea)
     }
 
     private func prepareCoachScreenAfterAppear() {
