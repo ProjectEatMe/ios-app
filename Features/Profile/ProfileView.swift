@@ -950,6 +950,14 @@ struct ProfileView: View {
             subtitle: "Preferences, reminders, and account"
         ) {
             VStack(spacing: 10) {
+                settingsNavigationRow(
+                    icon: "envelope.fill",
+                    iconColor: HomeDashboardStyle.Palette.carbs,
+                    title: "Send Feedback"
+                ) {
+                    showFeedbackSheet = true
+                }
+
                 if HealthKitService.shared.isHealthKitAvailable {
                     settingsToggleRow(
                         icon: "heart.fill",
@@ -986,14 +994,6 @@ struct ProfileView: View {
                     title: "Account"
                 ) {
                     showAccountSheet = true
-                }
-
-                settingsNavigationRow(
-                    icon: "envelope.fill",
-                    iconColor: HomeDashboardStyle.Palette.carbs,
-                    title: "Send Feedback"
-                ) {
-                    showFeedbackSheet = true
                 }
             }
         }

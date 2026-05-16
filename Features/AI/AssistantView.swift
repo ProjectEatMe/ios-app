@@ -23,6 +23,7 @@ struct AssistantView: View {
     @State private var errorMessage: String = ""
     @State private var typingAnimationActive: Bool = false
     @State private var didWarmCoachScreen: Bool = false
+    @State private var animatingMessageId: UUID? = nil
     @State private var keyboardLift: CGFloat = 0
     @State private var keyboardAnimationDuration: Double = 0.25
     @FocusState private var isInputFocused: Bool
@@ -238,20 +239,29 @@ struct AssistantView: View {
             }
 
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
-                Text(message.content)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(message.role == .user ? .white : .primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(chatBubbleFill(for: message))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(chatBubbleBorder(for: message), lineWidth: 1)
-                    )
+                Group {
+                    if message.role == .assistant && animatingMessageId == message.id {
+                        TypewriterText(
+                            fullText: message.content,
+                            onComplete: { animatingMessageId = nil }
+                        )
+                    } else {
+                        Text(message.content)
+                    }
+                }
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(message.role == .user ? .white : .primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(chatBubbleFill(for: message))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(chatBubbleBorder(for: message), lineWidth: 1)
+                )
 
                 Text(message.timestamp, style: .time)
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
@@ -723,6 +733,7 @@ struct AssistantView: View {
 
                 await MainActor.run {
                     let assistantMessage = ChatMessage(role: .assistant, content: response.message)
+                    animatingMessageId = assistantMessage.id
                     messages.append(assistantMessage)
                     pendingChange = response.proposedChange
                     isProcessing = false
@@ -736,6 +747,7 @@ struct AssistantView: View {
             } catch {
                 await MainActor.run {
                     let errorMsg = ChatMessage(role: .assistant, content: fallbackCoachMessage(for: error))
+                    animatingMessageId = errorMsg.id
                     messages.append(errorMsg)
                     isProcessing = false
                     if shouldShowAlert(for: error) {
@@ -856,6 +868,7 @@ struct AssistantView: View {
 
         // Add confirmation message
         let confirmMessage = ChatMessage(role: .assistant, content: "Done! I've updated your \(change.type == .updateGoals ? "nutrition goals" : "profile"). Your changes are now active.")
+        animatingMessageId = confirmMessage.id
         messages.append(confirmMessage)
         pendingChange = nil
     }
@@ -943,8 +956,51 @@ struct AssistantView: View {
         }
 
         let rejectMessage = ChatMessage(role: .assistant, content: "No problem! Let me know if you'd like to make any other adjustments.")
+        animatingMessageId = rejectMessage.id
         messages.append(rejectMessage)
         pendingChange = nil
+    }
+}
+
+// MARK: - Typewriter Text
+
+private struct TypewriterText: View {
+    let fullText: String
+    var onComplete: (() -> Void)? = nil
+
+    @State private var displayedText: String = ""
+    @State private var currentIndex: Int = 0
+
+    private let charactersPerTick: Int = 3
+    private let tickInterval: TimeInterval = 0.015
+
+    var body: some View {
+        Text(displayedText)
+            .onAppear {
+                startTyping()
+            }
+    }
+
+    private func startTyping() {
+        displayedText = ""
+        currentIndex = 0
+        scheduleNextTick()
+    }
+
+    private func scheduleNextTick() {
+        guard currentIndex < fullText.count else {
+            onComplete?()
+            return
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + tickInterval) {
+            let endIndex = min(currentIndex + charactersPerTick, fullText.count)
+            let startIdx = fullText.index(fullText.startIndex, offsetBy: currentIndex)
+            let endIdx = fullText.index(fullText.startIndex, offsetBy: endIndex)
+            displayedText += String(fullText[startIdx..<endIdx])
+            currentIndex = endIndex
+            scheduleNextTick()
+        }
     }
 }
 
