@@ -1,14 +1,38 @@
 import Foundation
 import Supabase
 import PostHog
+import AuthenticationServices
+
+enum AuthError: LocalizedError {
+    case noIdentityToken
+    case invalidCredential
+    case userCancelled
+    case unknown(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .noIdentityToken:
+            return "Unable to get identity token from Apple"
+        case .invalidCredential:
+            return "Invalid Apple credential"
+        case .userCancelled:
+            return "Sign in was cancelled"
+        case .unknown(let error):
+            return error.localizedDescription
+        }
+    }
+}
 
 @MainActor
 final class AuthManager: ObservableObject {
     @Published private(set) var isAuthenticated = false
     @Published private(set) var currentUserId: UUID?
-    @Published private(set) var currentPhone: String?
+    @Published private(set) var currentEmail: String?
     @Published private(set) var isLoading = true
     @Published var needsOnboarding = false
+
+    /// Stores the given name from Apple Sign-In for pre-populating onboarding
+    @Published private(set) var appleProvidedGivenName: String?
 
     private var isSigningIn = false
 
@@ -26,6 +50,7 @@ final class AuthManager: ObservableObject {
         do {
             let session = try await supabase.auth.session
             currentUserId = session.user.id
+            currentEmail = session.user.email
 
             // Check if user has completed onboarding
             needsOnboarding = await checkIfNeedsOnboarding(userId: session.user.id)
@@ -63,9 +88,11 @@ final class AuthManager: ObservableObject {
             case .signedIn:
                 guard !isSigningIn else { continue }
                 currentUserId = session?.user.id
+                currentEmail = session?.user.email
                 isAuthenticated = true
             case .signedOut:
                 currentUserId = nil
+                currentEmail = nil
                 isAuthenticated = false
                 needsOnboarding = false
             default:
@@ -74,20 +101,31 @@ final class AuthManager: ObservableObject {
         }
     }
 
-    func sendOTP(phone: String) async throws {
-        print("Sending OTP to phone: \(phone)")
-        try await supabase.auth.signInWithOTP(phone: phone)
-        print("OTP sent successfully")
-    }
+    func signInWithApple(credential: ASAuthorizationAppleIDCredential) async throws {
+        guard let identityTokenData = credential.identityToken,
+              let identityToken = String(data: identityTokenData, encoding: .utf8) else {
+            throw AuthError.noIdentityToken
+        }
 
-    func verifyOTP(phone: String, code: String) async throws {
-        print("Verifying OTP for phone: \(phone)")
+        print("Signing in with Apple, user identifier: \(credential.user)")
         isSigningIn = true
         defer { isSigningIn = false }
-        let session = try await supabase.auth.verifyOTP(phone: phone, token: code, type: .sms)
-        print("OTP verified, user id: \(session.user.id)")
+
+        // Extract name from credential (only available on first sign-in)
+        if let givenName = credential.fullName?.givenName {
+            appleProvidedGivenName = givenName
+        }
+
+        let session = try await supabase.auth.signInWithIdToken(
+            credentials: .init(
+                provider: .apple,
+                idToken: identityToken
+            )
+        )
+
+        print("Apple Sign-In successful, user id: \(session.user.id)")
         currentUserId = session.user.id
-        currentPhone = phone
+        currentEmail = session.user.email ?? credential.email
 
         // Check if this is a new user (needs onboarding)
         let isNewUser = await checkIfNewUser(userId: session.user.id)
@@ -95,7 +133,7 @@ final class AuthManager: ObservableObject {
         if isNewUser {
             // Create initial profile and goals
             do {
-                try await createInitialUserData(userId: session.user.id, phone: phone)
+                try await createInitialUserData(userId: session.user.id, email: currentEmail)
                 print("Initial user data created successfully")
             } catch {
                 print("Failed to create initial user data: \(error)")
@@ -105,11 +143,15 @@ final class AuthManager: ObservableObject {
             PostHogSDK.shared.identify(session.user.id.uuidString, userProperties: [
                 "$set_once": ["first_seen_date": ISO8601DateFormatter().string(from: Date())]
             ])
-            PostHogSDK.shared.capture("user_signed_up")
+            PostHogSDK.shared.capture("user_signed_up", properties: [
+                "auth_method": "apple"
+            ])
         } else {
             // PostHog: Identify and track returning user sign-in
             PostHogSDK.shared.identify(session.user.id.uuidString)
-            PostHogSDK.shared.capture("user_signed_in")
+            PostHogSDK.shared.capture("user_signed_in", properties: [
+                "auth_method": "apple"
+            ])
         }
 
         isAuthenticated = true
@@ -137,6 +179,8 @@ final class AuthManager: ObservableObject {
         PostHogSDK.shared.reset()
         try await supabase.auth.signOut()
         currentUserId = nil
+        currentEmail = nil
+        appleProvidedGivenName = nil
         isAuthenticated = false
         needsOnboarding = false
     }
@@ -160,12 +204,12 @@ final class AuthManager: ObservableObject {
         needsOnboarding = false
     }
 
-    private func createInitialUserData(userId: UUID, phone: String) async throws {
-        // Create profile with phone number
+    private func createInitialUserData(userId: UUID, email: String?) async throws {
+        // Create profile with email
         let profile = DBProfile(
             id: userId,
-            email: nil,
-            phone: phone,
+            email: email,
+            phone: nil,
             displayName: nil,
             gender: nil,
             activityLevel: nil,

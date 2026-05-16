@@ -5,8 +5,9 @@ struct OnboardingGoalsView: View {
     @ObservedObject var authManager: AuthManager
     @Environment(\.colorScheme) private var colorScheme
 
-    // Profile info
+    // Profile info - pre-populated from Apple Sign-In if available
     @State private var firstName: String = ""
+    @State private var didInitializeFirstName = false
     @State private var birthday: Date = Calendar.current.date(byAdding: .year, value: -25, to: Date()) ?? Date()
     @State private var gender: Gender?
     @State private var activityLevel: ActivityLevel?
@@ -108,6 +109,12 @@ struct OnboardingGoalsView: View {
                 clampWeightsToMinimum()
             }
             .onAppear {
+                // Pre-populate first name from Apple Sign-In if available
+                if !didInitializeFirstName, let givenName = authManager.appleProvidedGivenName {
+                    firstName = givenName
+                    didInitializeFirstName = true
+                }
+
                 PostHogSDK.shared.capture("onboarding_step_viewed", properties: [
                     "step_number": 0,
                     "step_name": "name",
@@ -600,8 +607,8 @@ struct OnboardingGoalsView: View {
             // Save profile
             let profile = DBProfile(
                 id: userId,
-                email: nil,
-                phone: authManager.currentPhone,
+                email: authManager.currentEmail,
+                phone: nil,
                 displayName: firstName.trimmingCharacters(in: .whitespaces),
                 gender: gender,
                 activityLevel: activityLevel,

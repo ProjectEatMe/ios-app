@@ -102,17 +102,9 @@ struct AssistantView: View {
 
     private var promptSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Ask next")
-                    .font(.system(size: 20, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-
-                Spacer()
-
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 20, weight: .heavy))
-                    .foregroundStyle(.white.opacity(0.86))
-            }
+            Text("Ask next")
+                .font(.system(size: 20, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
 
             LazyVGrid(columns: promptGridColumns, spacing: 10) {
                 ForEach(coachPrompts) { prompt in

@@ -1,32 +1,24 @@
 import SwiftUI
+import AuthenticationServices
 import PostHog
 
 struct AuthenticationView: View {
     @ObservedObject var authManager: AuthManager
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var phoneNumber = ""
-    @State private var otpCode = ""
-    @State private var isAwaitingOTP = false
     @State private var isLoading = false
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
+                VStack(spacing: 24) {
                     headerSection
 
-                    formSection
+                    signInSection
 
                     if let errorMessage {
                         AuthFlowErrorPanel(message: errorMessage)
-                    }
-
-                    actionButton
-
-                    if isAwaitingOTP {
-                        resendButton
                     }
                 }
                 .frame(maxWidth: 460)
@@ -35,11 +27,6 @@ struct AuthenticationView: View {
                 .padding(.bottom, 44)
                 .frame(maxWidth: .infinity)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .contentShape(Rectangle())
-            .simultaneousGesture(TapGesture().onEnded {
-                dismissKeyboard()
-            })
             .homeDashboardScreenBackground()
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -58,152 +45,86 @@ struct AuthenticationView: View {
                 )
                 .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 14)
 
-            VStack(spacing: 5) {
-                Text("EatMe")
-                    .font(.system(size: 42, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-
-                Text(isAwaitingOTP ? "Enter the code we sent you" : "Start with your phone number")
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.72))
-                    .multilineTextAlignment(.center)
-            }
+            Text("Track your nutrition effortlessly")
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+                .multilineTextAlignment(.center)
         }
     }
 
-    private var formSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if !isAwaitingOTP {
-                Text("Phone number")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
-                    .foregroundStyle(.secondary)
+    private var signInSection: some View {
+        VStack(spacing: 16) {
+            Text("Get started")
+                .font(.system(size: 13, weight: .black, design: .rounded))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(spacing: 10) {
-                    AuthFlowPrefixField(text: "+1")
-
-                    TextField(
-                        "",
-                        text: $phoneNumber,
-                        prompt: Text("555 123 4567").foregroundStyle(.white.opacity(0.54))
-                    )
-                    .textContentType(.telephoneNumber)
-                    .keyboardType(.phonePad)
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 15)
+            if isLoading {
+                ProgressView()
+                    .tint(.white)
                     .frame(height: 56)
-                    .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
-                    .onChange(of: phoneNumber) { _, newValue in
-                        phoneNumber = formatPhoneNumber(newValue)
-                    }
-                }
+                    .frame(maxWidth: .infinity)
             } else {
-                HStack {
-                    Text("Verification code")
-                        .font(.system(size: 13, weight: .black, design: .rounded))
-                        .foregroundStyle(.secondary)
-
-                    Spacer()
-
-                    Text("+1 \(phoneNumber)")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                }
-
-                TextField(
-                    "",
-                    text: $otpCode,
-                    prompt: Text("000 000").foregroundStyle(.white.opacity(0.54))
-                )
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.center)
-                .font(.system(size: 28, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
-                .tracking(2)
-                .padding(.horizontal, 15)
-                .frame(height: 64)
-                .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
-                .onChange(of: otpCode) { _, newValue in
-                    otpCode = formatOTPCode(newValue)
-                }
+                SignInWithAppleButton(.signIn, onRequest: configureAppleSignIn, onCompletion: handleAppleSignIn)
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .frame(height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous))
             }
         }
         .padding(18)
         .homeDashboardPanel(fill: HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
     }
 
-    private var actionButton: some View {
-        AuthFlowPrimaryButton(
-            title: isAwaitingOTP ? "Verify" : "Continue",
-            systemImage: isAwaitingOTP ? "checkmark" : "arrow.right",
-            isLoading: isLoading,
-            isEnabled: isFormValid
-        ) {
+    private func configureAppleSignIn(_ request: ASAuthorizationAppleIDRequest) {
+        request.requestedScopes = [.fullName, .email]
+    }
+
+    private func handleAppleSignIn(_ result: Result<ASAuthorization, Error>) {
+        errorMessage = nil
+
+        switch result {
+        case .success(let authorization):
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential else {
+                errorMessage = "Invalid Apple credential received"
+                PostHogSDK.shared.capture("apple_sign_in_failed", properties: [
+                    "error": "invalid_credential"
+                ])
+                return
+            }
+
+            PostHogSDK.shared.capture("apple_sign_in_attempted")
+            isLoading = true
+
             Task {
-                if isAwaitingOTP {
-                    await verifyOTP()
-                } else {
-                    await sendOTP()
+                do {
+                    try await authManager.signInWithApple(credential: credential)
+                } catch let error as AuthError {
+                    errorMessage = error.localizedDescription
+                    PostHogSDK.shared.capture("apple_sign_in_failed", properties: [
+                        "error": error.localizedDescription
+                    ])
+                } catch {
+                    errorMessage = parseAuthError(error)
+                    PostHogSDK.shared.capture("apple_sign_in_failed", properties: [
+                        "error": error.localizedDescription
+                    ])
                 }
+                isLoading = false
             }
-        }
-    }
 
-    private var resendButton: some View {
-        AuthFlowSecondaryButton(title: "Use a different number", systemImage: "arrow.counterclockwise") {
-            withAnimation {
-                isAwaitingOTP = false
-                otpCode = ""
-                errorMessage = nil
+        case .failure(let error):
+            // Check if user cancelled
+            if let authError = error as? ASAuthorizationError,
+               authError.code == .canceled {
+                // User cancelled, don't show error
+                return
             }
-        }
-    }
 
-    private var isFormValid: Bool {
-        if isAwaitingOTP {
-            let digits = otpCode.filter { $0.isNumber }
-            return digits.count == 6
-        }
-        // Phone validation - exactly 10 digits
-        let digits = phoneNumber.filter { $0.isNumber }
-        return digits.count == 10
-    }
-
-    private func sendOTP() async {
-        errorMessage = nil
-        isLoading = true
-
-        do {
-            let digits = phoneNumber.filter { $0.isNumber }
-            try await authManager.sendOTP(phone: "+1\(digits)")
-            // PostHog: Track OTP request
-            PostHogSDK.shared.capture("otp_requested")
-            withAnimation {
-                isAwaitingOTP = true
-            }
-        } catch {
             errorMessage = parseAuthError(error)
+            PostHogSDK.shared.capture("apple_sign_in_failed", properties: [
+                "error": error.localizedDescription
+            ])
         }
-
-        isLoading = false
-    }
-
-    private func verifyOTP() async {
-        errorMessage = nil
-        isLoading = true
-
-        do {
-            let phoneDigits = phoneNumber.filter { $0.isNumber }
-            let otpDigits = otpCode.filter { $0.isNumber }
-            try await authManager.verifyOTP(phone: "+1\(phoneDigits)", code: otpDigits)
-        } catch {
-            errorMessage = parseAuthError(error)
-        }
-
-        isLoading = false
     }
 
     private func parseAuthError(_ error: Error) -> String {
@@ -213,52 +134,14 @@ struct AuthenticationView: View {
         if message.contains("rate limit") {
             return "Too many attempts. Please wait a few minutes."
         }
-        if message.contains("invalid") && message.contains("otp") {
-            return "Invalid code. Please try again."
-        }
-        if message.contains("expired") {
-            return "Code expired. Please request a new one."
-        }
-        if message.contains("phone") && message.contains("invalid") {
-            return "Please enter a valid phone number."
-        }
         if message.contains("network") || message.contains("connection") {
             return "Network error. Please check your connection."
         }
+        if message.contains("cancelled") || message.contains("canceled") {
+            return "Sign in was cancelled."
+        }
 
         return error.localizedDescription
-    }
-
-    private func formatPhoneNumber(_ input: String) -> String {
-        let digits = input.filter { $0.isNumber }
-        let limited = String(digits.prefix(10))
-
-        var result = ""
-        for (index, digit) in limited.enumerated() {
-            if index == 3 || index == 6 {
-                result += " "
-            }
-            result += String(digit)
-        }
-        return result
-    }
-
-    private func formatOTPCode(_ input: String) -> String {
-        let digits = input.filter { $0.isNumber }
-        let limited = String(digits.prefix(6))
-
-        var result = ""
-        for (index, digit) in limited.enumerated() {
-            if index == 3 {
-                result += " "
-            }
-            result += String(digit)
-        }
-        return result
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 
