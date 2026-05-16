@@ -20,30 +20,12 @@ enum HomeDashboardStyle {
         static let excess = Color(red: 1.00, green: 0.42, blue: 0.32)
 
         static func screenBackground(for colorScheme: ColorScheme) -> Color {
-            colorScheme == .dark
-                ? Color(red: 0.200, green: 0.122, blue: 1.000)
-                : Color(red: 0.200, green: 0.122, blue: 1.000)
+            Color(.systemBackground)
         }
 
         static func screenGradient(for colorScheme: ColorScheme) -> LinearGradient {
-            if colorScheme == .dark {
-                return LinearGradient(
-                    colors: [
-                        Color(red: 0.200, green: 0.122, blue: 1.000),
-                        Color(red: 0.235, green: 0.365, blue: 1.000),
-                        Color(red: 0.350, green: 0.690, blue: 1.000)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            }
-
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.200, green: 0.122, blue: 1.000),
-                    Color(red: 0.310, green: 0.560, blue: 1.000),
-                    Color(red: 0.660, green: 0.880, blue: 1.000)
-                ],
+            LinearGradient(
+                colors: [Color(.systemBackground)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

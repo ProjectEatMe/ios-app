@@ -726,13 +726,13 @@ struct ProfileView: View {
                 calorieGoalHero
 
                 VStack(spacing: 0) {
-                    goalRow(title: "Protein", field: .protein, unit: "g")
+                    goalRow(title: "Protein", field: .protein, unit: "g", color: HomeDashboardStyle.Palette.protein)
                     rowDivider
-                    goalRow(title: "Carbs", field: .carbs, unit: "g")
+                    goalRow(title: "Carbs", field: .carbs, unit: "g", color: HomeDashboardStyle.Palette.carbs)
                     rowDivider
-                    goalRow(title: "Fat", field: .fat, unit: "g")
+                    goalRow(title: "Fat", field: .fat, unit: "g", color: HomeDashboardStyle.Palette.fat)
                     rowDivider
-                    goalRow(title: "Fiber", field: .fiber, unit: "g")
+                    goalRow(title: "Fiber", field: .fiber, unit: "g", color: HomeDashboardStyle.Palette.fiber)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
@@ -756,7 +756,7 @@ struct ProfileView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             TextField("Calories", text: binding(for: field))
                                 .font(.system(size: 36, weight: .black, design: .rounded))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(HomeDashboardStyle.Palette.orange)
                                 .keyboardType(.numberPad)
                                 .focused($focusedGoalField, equals: field)
                                 .submitLabel(.done)
@@ -773,7 +773,7 @@ struct ProfileView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(currentValue(for: field))")
                                 .font(.system(size: 38, weight: .black, design: .rounded))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(HomeDashboardStyle.Palette.orange)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.72)
 
@@ -815,10 +815,14 @@ struct ProfileView: View {
         }
     }
 
-    private func goalRow(title: String, field: GoalField, unit: String) -> some View {
+    private func goalRow(title: String, field: GoalField, unit: String, color: Color) -> some View {
         let isEditing = editingGoalField == field
 
         return HStack(spacing: 12) {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+
             Text(title)
                 .font(.system(size: 13, weight: .heavy, design: .rounded))
                 .foregroundStyle(.secondary)
@@ -831,7 +835,7 @@ struct ProfileView: View {
                 HStack(spacing: 6) {
                     TextField(title, text: binding(for: field))
                         .font(.system(size: 21, weight: .black, design: .rounded))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(color)
                         .keyboardType(.numberPad)
                         .focused($focusedGoalField, equals: field)
                         .submitLabel(.done)
@@ -849,7 +853,7 @@ struct ProfileView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\(currentValue(for: field))")
                         .font(.system(size: 22, weight: .black, design: .rounded))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.68)
 
