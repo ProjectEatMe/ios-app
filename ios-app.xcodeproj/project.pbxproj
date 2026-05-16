@@ -592,7 +592,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = 2962RAC5RN;
+				DEVELOPMENT_TEAM = BMJ543ZCNX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
@@ -609,7 +609,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.maximivanov.eatme.cs377u;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eatme.cs377u;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
@@ -630,7 +630,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = 2962RAC5RN;
+				DEVELOPMENT_TEAM = BMJ543ZCNX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = EatMe;
 				INFOPLIST_KEY_NSCameraUsageDescription = "EatMe uses the camera so you can capture a meal photo and send it to AI analysis.";
@@ -647,7 +647,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.maximivanov.eatme.cs377u;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eatme.cs377u;
 				PRODUCT_MODULE_NAME = EatMe;
 				PRODUCT_NAME = EatMe;
 				SDKROOT = iphoneos;
