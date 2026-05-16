@@ -51,15 +51,9 @@ struct OnboardingGoalsView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                VStack(spacing: 10) {
-                    progressIndicator
-
-                    Text("Step \(currentStep + 1) of \(totalSteps)")
-                        .font(.system(size: 12, weight: .black, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.64))
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
+                progressIndicator
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
 
                 TabView(selection: $currentStep) {
                     nameStep.tag(0)
