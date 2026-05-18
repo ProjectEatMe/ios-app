@@ -608,6 +608,12 @@ struct StatsView: View {
 
             // Macros row - showing averages
             HStack(spacing: 0) {
+                Text("Avgs:")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+
+                Spacer()
+
                 weekMacroItem(
                     name: "Protein",
                     value: Int(week.avgProtein.rounded()),
@@ -642,21 +648,6 @@ struct StatsView: View {
                     color: HomeDashboardStyle.Palette.fiber
                 )
 
-                Spacer()
-
-                HStack(spacing: 4) {
-                    Image(systemName: "fork.knife")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-
-                    Text("\(week.totalMeals)")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-
-                    Text("meals")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                }
             }
         }
         .padding(16)
@@ -665,26 +656,15 @@ struct StatsView: View {
 
     private func weekMacroItem(name: String, value: Int, goal: Int, color: Color) -> some View {
         let isOver = value > goal
-        let overAmount = value - goal
 
-        return HStack(spacing: 6) {
+        return HStack(spacing: 4) {
             Circle()
                 .fill(color)
-                .frame(width: 8, height: 8)
+                .frame(width: 6, height: 6)
 
-            Text("\(value)")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            if isOver {
-                Text("+\(overAmount)")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(overColor)
-            } else {
-                Text("avg")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
+            Text("\(value) / \(goal)g")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(isOver ? overColor : .primary)
         }
     }
 
@@ -912,21 +892,6 @@ struct StatsView: View {
                     color: HomeDashboardStyle.Palette.fiber
                 )
 
-                Spacer()
-
-                HStack(spacing: 4) {
-                    Image(systemName: "fork.knife")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-
-                    Text("\(day.mealCount)")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-
-                    Text("meals")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                }
             }
         }
         .padding(16)
@@ -937,26 +902,15 @@ struct StatsView: View {
 
     private func macroItem(name: String, value: Int, goal: Int, color: Color) -> some View {
         let isOver = value > goal
-        let overAmount = value - goal
 
-        return HStack(spacing: 6) {
+        return HStack(spacing: 4) {
             Circle()
                 .fill(color)
-                .frame(width: 8, height: 8)
+                .frame(width: 6, height: 6)
 
-            Text("\(value)")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.primary)
-
-            if isOver {
-                Text("+\(overAmount)")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(overColor)
-            } else {
-                Text("/ \(goal)g")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
+            Text("\(value) / \(goal)g")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(isOver ? overColor : .primary)
         }
     }
 

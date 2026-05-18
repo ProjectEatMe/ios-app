@@ -5,9 +5,32 @@ enum PostHogEnv: String {
     case projectToken = "POSTHOG_PROJECT_TOKEN"
     case host = "POSTHOG_HOST"
 
+    private nonisolated(unsafe) static var bundledEnv: [String: String] = {
+        guard let url = Bundle.main.url(forResource: ".env", withExtension: nil)
+                ?? Bundle.main.url(forResource: "env", withExtension: nil),
+              let contents = try? String(contentsOf: url, encoding: .utf8) else {
+            return [:]
+        }
+        var env: [String: String] = [:]
+        for line in contents.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
+            let parts = trimmed.split(separator: "=", maxSplits: 1)
+            if parts.count == 2 {
+                env[String(parts[0]).trimmingCharacters(in: .whitespaces)] = String(parts[1]).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return env
+    }()
+
     var value: String {
-        guard let value = ProcessInfo.processInfo.environment[rawValue] else {
-            fatalError("Set \(rawValue) in the Xcode scheme environment variables.")
+        // First try environment variables (works when running from Xcode)
+        if let value = ProcessInfo.processInfo.environment[rawValue], !value.isEmpty {
+            return value
+        }
+        // Fall back to bundled .env file (works in TestFlight/App Store)
+        guard let value = Self.bundledEnv[rawValue] else {
+            fatalError("Set \(rawValue) in Xcode scheme OR include .env in bundle resources.")
         }
         return value
     }
@@ -18,7 +41,7 @@ struct EatMeApp: App {
     @ObservedObject private var authManager = AuthManager.shared
 
     init() {
-        let config = PostHogConfig(apiKey: PostHogEnv.projectToken.value, host: PostHogEnv.host.value)
+        let config = PostHogConfig(projectToken: PostHogEnv.projectToken.value, host: PostHogEnv.host.value)
         config.captureApplicationLifecycleEvents = true
         config.sessionReplay = true
         config.sessionReplayConfig.maskAllTextInputs = true  // Privacy: mask text inputs

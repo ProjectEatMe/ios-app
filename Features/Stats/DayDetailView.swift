@@ -331,8 +331,6 @@ struct DayDetailView: View {
 
                 Spacer()
 
-                logMealButton
-
                 Text("\(displayedMealCount)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
@@ -368,29 +366,6 @@ struct DayDetailView: View {
                 )
             }
         }
-    }
-
-    private var logMealButton: some View {
-        Button {
-            onLogMealForDate(dayStats.date)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .heavy))
-
-                Text("Log Meal")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(
-                Capsule()
-                    .fill(accentColor.opacity(0.32))
-            )
-        }
-        .buttonStyle(HomeDashboardPressButtonStyle())
-        .accessibilityLabel("Log meal for \(dayStats.longDate)")
     }
 
     private var loadingCard: some View {
