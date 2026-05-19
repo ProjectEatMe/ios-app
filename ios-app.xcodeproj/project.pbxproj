@@ -55,6 +55,7 @@
 		CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000001FAE10A0000000015 /* ManualMealEntryView.swift */; };
 		CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */; };
 		CC000002FAE20A0000000002 /* HomeDashboardStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000002FAE20A0000000012 /* HomeDashboardStyle.swift */; };
+		CC000002FAE20A0000000003 /* DayNutritionContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000002FAE20A0000000013 /* DayNutritionContentView.swift */; };
 		CC000003FAE30A0000000002 /* .env in Resources */ = {isa = PBXBuildFile; fileRef = CC000003FAE30A0000000001 /* .env */; };
 /* End PBXBuildFile section */
 
@@ -119,6 +120,7 @@
 		CC000001FAE10A0000000015 /* ManualMealEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualMealEntryView.swift; sourceTree = "<group>"; };
 		CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToDeleteWrapper.swift; sourceTree = "<group>"; };
 		CC000002FAE20A0000000012 /* HomeDashboardStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeDashboardStyle.swift; sourceTree = "<group>"; };
+		CC000002FAE20A0000000013 /* DayNutritionContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayNutritionContentView.swift; sourceTree = "<group>"; };
 		CC000003FAE30A0000000001 /* .env */ = {isa = PBXFileReference; lastKnownFileType = text; path = .env; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -313,6 +315,7 @@
 		CC000002FAE20A0000000021 /* Components */ = {
 			isa = PBXGroup;
 			children = (
+				CC000002FAE20A0000000013 /* DayNutritionContentView.swift */,
 				CC000002FAE20A0000000012 /* HomeDashboardStyle.swift */,
 				CC000002FAE20A0000000011 /* SwipeToDeleteWrapper.swift */,
 			);
@@ -470,6 +473,7 @@
 				CC000001FAE10A0000000005 /* ManualMealEntryView.swift in Sources */,
 				CC000002FAE20A0000000001 /* SwipeToDeleteWrapper.swift in Sources */,
 				CC000002FAE20A0000000002 /* HomeDashboardStyle.swift in Sources */,
+				CC000002FAE20A0000000003 /* DayNutritionContentView.swift in Sources */,
 				AD0FBE702FAE0A0000A61D5F /* HealthKitService.swift in Sources */,
 				AD0FBE722FAE0A0000A61D5F /* HealthKitOnboardingStep.swift in Sources */,
 			);
