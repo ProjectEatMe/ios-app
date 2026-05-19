@@ -194,6 +194,7 @@ struct DBMeal: Codable, Identifiable {
     var detectedItems: [String]
     var thumbnailUrl: String?
     var date: String  // DATE type returns "YYYY-MM-DD"
+    var localLoggedHour: Int?
     let createdAt: Date?
     var updatedAt: Date?
 
@@ -210,6 +211,7 @@ struct DBMeal: Codable, Identifiable {
         case detectedItems = "detected_items"
         case thumbnailUrl = "thumbnail_url"
         case date
+        case localLoggedHour = "local_logged_hour"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -227,6 +229,7 @@ struct DBMeal: Codable, Identifiable {
         detectedItems: [String],
         thumbnailUrl: String?,
         date: String,
+        localLoggedHour: Int? = nil,
         createdAt: Date?,
         updatedAt: Date?
     ) {
@@ -242,6 +245,7 @@ struct DBMeal: Codable, Identifiable {
         self.detectedItems = detectedItems
         self.thumbnailUrl = thumbnailUrl
         self.date = date
+        self.localLoggedHour = localLoggedHour
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -260,6 +264,7 @@ struct DBMeal: Codable, Identifiable {
         detectedItems = try container.decodeIfPresent([String].self, forKey: .detectedItems) ?? []
         thumbnailUrl = try container.decodeIfPresent(String.self, forKey: .thumbnailUrl)
         date = try container.decode(String.self, forKey: .date)
+        localLoggedHour = try container.decodeIfPresent(Int.self, forKey: .localLoggedHour)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
@@ -282,6 +287,7 @@ struct DBMealInsert: Codable {
     var detectedItems: [String]
     var thumbnailUrl: String?
     var date: String  // DATE type expects "YYYY-MM-DD"
+    var localLoggedHour: Int?
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
@@ -295,9 +301,10 @@ struct DBMealInsert: Codable {
         case detectedItems = "detected_items"
         case thumbnailUrl = "thumbnail_url"
         case date
+        case localLoggedHour = "local_logged_hour"
     }
 
-    init(userId: UUID, title: String, summary: String?, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0, detectedItems: [String], thumbnailUrl: String?, date: Date) {
+    init(userId: UUID, title: String, summary: String?, calories: Int, proteinGrams: Double, carbGrams: Double, fatGrams: Double, fiberGrams: Double = 0, detectedItems: [String], thumbnailUrl: String?, date: Date, localLoggedHour: Int? = nil) {
         self.userId = userId
         self.title = title
         self.summary = summary
@@ -308,8 +315,8 @@ struct DBMealInsert: Codable {
         self.fiberGrams = fiberGrams
         self.detectedItems = detectedItems
         self.thumbnailUrl = thumbnailUrl
-
         self.date = DatabaseDateCoding.string(from: date)
+        self.localLoggedHour = localLoggedHour
     }
 }
 

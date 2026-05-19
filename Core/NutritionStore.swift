@@ -97,6 +97,39 @@ enum MealImageSource {
     case none
 }
 
+enum MealCategory: String, CaseIterable, Sendable {
+    case breakfast, lunch, dinner, unknown
+
+    static func from(localHour: Int?) -> MealCategory {
+        guard let hour = localHour else { return .unknown }
+        switch hour {
+        case 0...2:   return .dinner
+        case 3...11:  return .breakfast
+        case 12...15: return .lunch
+        case 16...23: return .dinner
+        default:      return .unknown
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .breakfast: return "Breakfast"
+        case .lunch:     return "Lunch"
+        case .dinner:    return "Dinner"
+        case .unknown:   return "Other"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .breakfast: return "sunrise.fill"
+        case .lunch:     return "sun.max.fill"
+        case .dinner:    return "moon.stars.fill"
+        case .unknown:   return "fork.knife"
+        }
+    }
+}
+
 struct ChatMessage: Identifiable, Codable, Sendable {
     let id: UUID
     let role: ChatRole
@@ -128,6 +161,11 @@ struct Meal: Identifiable, Sendable {
     var thumbnailUrl: String?
     var isPersisted: Bool
     var chatHistory: [ChatMessage]
+    var localLoggedHour: Int?
+
+    var category: MealCategory {
+        MealCategory.from(localHour: localLoggedHour)
+    }
 
     init(
         id: UUID = UUID(),
@@ -140,7 +178,8 @@ struct Meal: Identifiable, Sendable {
         thumbnailData: Data? = nil,
         thumbnailUrl: String? = nil,
         isPersisted: Bool = false,
-        chatHistory: [ChatMessage] = []
+        chatHistory: [ChatMessage] = [],
+        localLoggedHour: Int? = nil
     ) {
         self.id = id
         self.title = title
@@ -153,6 +192,7 @@ struct Meal: Identifiable, Sendable {
         self.thumbnailUrl = thumbnailUrl
         self.isPersisted = isPersisted
         self.chatHistory = chatHistory
+        self.localLoggedHour = localLoggedHour
     }
 
     var imageSource: MealImageSource {
@@ -686,6 +726,7 @@ final class NutritionStore: ObservableObject {
         }
 
         let pendingMeal = meals[index]
+        let localHour = Calendar.current.component(.hour, from: createdAt)
         let meal = Meal(
             id: pendingMeal.id,
             title: resolvedTitle(from: analysis),
@@ -703,7 +744,8 @@ final class NutritionStore: ObservableObject {
             thumbnailData: pendingMeal.thumbnailData,
             thumbnailUrl: pendingMeal.thumbnailUrl,
             isPersisted: pendingMeal.isPersisted,
-            chatHistory: initialChatHistory
+            chatHistory: initialChatHistory,
+            localLoggedHour: localHour
         )
 
         meals[index] = meal
@@ -791,7 +833,8 @@ final class NutritionStore: ObservableObject {
             fiberGrams: meal.totals.fiberGrams,
             detectedItems: meal.detectedItems,
             thumbnailUrl: thumbnailUrl,
-            date: meal.createdAt
+            date: meal.createdAt,
+            localLoggedHour: meal.localLoggedHour
         )
 
         // Insert meal with specific ID to preserve local ID
@@ -867,6 +910,7 @@ final class NutritionStore: ObservableObject {
     }
 
     func addMeal(from analysis: MealAnalysis, createdAt: Date) {
+        let localHour = Calendar.current.component(.hour, from: createdAt)
         let meal = Meal(
             title: resolvedTitle(from: analysis),
             summary: analysis.summary,
@@ -878,7 +922,8 @@ final class NutritionStore: ObservableObject {
                 fiberGrams: analysis.totals.fiberGrams
             ),
             detectedItems: analysis.items.map(\.name),
-            createdAt: Calendar.current.startOfDay(for: createdAt)
+            createdAt: Calendar.current.startOfDay(for: createdAt),
+            localLoggedHour: localHour
         )
 
         meals.insert(meal, at: 0)
@@ -1208,7 +1253,8 @@ extension Meal {
             thumbnailData: nil,
             thumbnailUrl: dbMeal.thumbnailUrl,
             isPersisted: true,
-            chatHistory: chatHistory
+            chatHistory: chatHistory,
+            localLoggedHour: dbMeal.localLoggedHour
         )
     }
 
@@ -1260,7 +1306,8 @@ extension Meal {
             fiberGrams: totals.fiberGrams,
             detectedItems: detectedItems,
             thumbnailUrl: thumbnailUrl,
-            date: createdAt
+            date: createdAt,
+            localLoggedHour: localLoggedHour
         )
     }
 
@@ -1316,6 +1363,16 @@ extension ChatMessage {
             role: role.rawValue,
             content: content
         )
+    }
+}
+
+extension Array where Element == Meal {
+    func groupedByCategory() -> [(category: MealCategory, meals: [Meal])] {
+        let grouped = Dictionary(grouping: self) { $0.category }
+        return MealCategory.allCases.compactMap { category in
+            guard let meals = grouped[category], !meals.isEmpty else { return nil }
+            return (category: category, meals: meals)
+        }
     }
 }
 

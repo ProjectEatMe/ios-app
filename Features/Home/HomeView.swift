@@ -370,15 +370,9 @@ struct HomeView: View {
     private var mealsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Today's logs")
-                        .font(.system(size: 24, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-
-                    Text("Meals, scans, and logged weight")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.68))
-                }
+                Text("Today's logs")
+                    .font(.system(size: 24, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
 
                 Spacer()
 
@@ -394,26 +388,63 @@ struct HomeView: View {
                 if todaysMeals.isEmpty {
                     emptyMealsCard
                 } else {
-                    ForEach(todaysMeals) { meal in
+                    // Show analyzing/failed meals first (ungrouped)
+                    ForEach(todaysMeals.filter { $0.isAnalyzing || $0.isFailed }) { meal in
                         if meal.isAnalyzing {
                             analyzingMealCard(meal)
                         } else if meal.isFailed {
                             failedMealCard(meal)
-                        } else {
+                        }
+                    }
+
+                    // Group ready meals by category
+                    let readyMealsList = todaysMeals.filter { !$0.isAnalyzing && !$0.isFailed }
+                    let groupedMeals = readyMealsList.groupedByCategory()
+
+                    if groupedMeals.isEmpty {
+                        // No ready meals, nothing more to show
+                    } else if groupedMeals.count == 1 && groupedMeals.first?.category == .unknown {
+                        // All meals are unknown category - show flat list without headers
+                        ForEach(readyMealsList) { meal in
                             mealCard(meal)
+                        }
+                    } else {
+                        // Show grouped sections with headers
+                        ForEach(groupedMeals, id: \.category) { group in
+                            mealCategorySection(category: group.category, meals: group.meals)
                         }
                     }
                 }
 
                 if let todayWeight = nutritionStore.todayWeightEntry {
-                    WeightLoggedCard(
-                        weightEntry: todayWeight,
-                        goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil,
-                        onEdit: {
-                            isEditingTodayWeight = true
-                        }
-                    )
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Weight")
+                            .font(.system(size: 16, weight: .black, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.72))
+                            .padding(.top, 6)
+
+                        WeightLoggedCard(
+                            weightEntry: todayWeight,
+                            goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil,
+                            onEdit: {
+                                isEditingTodayWeight = true
+                            }
+                        )
+                    }
                 }
+            }
+        }
+    }
+
+    private func mealCategorySection(category: MealCategory, meals: [Meal]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(category.displayName)
+                .font(.system(size: 16, weight: .black, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+                .padding(.top, 6)
+
+            ForEach(meals) { meal in
+                mealCard(meal)
             }
         }
     }

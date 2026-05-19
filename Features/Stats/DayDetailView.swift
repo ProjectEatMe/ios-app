@@ -352,18 +352,57 @@ struct DayDetailView: View {
                 emptyMealsCard
             } else {
                 VStack(spacing: 10) {
-                    ForEach(mealsToDisplay) { meal in
+                    // Show analyzing/failed meals first (ungrouped)
+                    ForEach(mealsToDisplay.filter { $0.isAnalyzing || $0.isFailed }) { meal in
                         mealCard(meal)
+                    }
+
+                    // Group ready meals by category
+                    let readyMealsList = mealsToDisplay.filter { !$0.isAnalyzing && !$0.isFailed }
+                    let groupedMeals = readyMealsList.groupedByCategory()
+
+                    if groupedMeals.isEmpty {
+                        // No ready meals, nothing more to show
+                    } else if groupedMeals.count == 1 && groupedMeals.first?.category == .unknown {
+                        // All meals are unknown category - show flat list without headers
+                        ForEach(readyMealsList) { meal in
+                            mealCard(meal)
+                        }
+                    } else {
+                        // Show grouped sections with headers
+                        ForEach(groupedMeals, id: \.category) { group in
+                            mealCategorySection(category: group.category, meals: group.meals)
+                        }
                     }
                 }
             }
 
             // Weight logged card for this day
             if let weightEntry = nutritionStore.weightEntry(for: dayStats.date) {
-                WeightLoggedCard(
-                    weightEntry: weightEntry,
-                    goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil
-                )
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Weight")
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .padding(.top, 6)
+
+                    WeightLoggedCard(
+                        weightEntry: weightEntry,
+                        goalWeight: nutritionStore.goalWeightLbs > 0 ? nutritionStore.goalWeightLbs : nil
+                    )
+                }
+            }
+        }
+    }
+
+    private func mealCategorySection(category: MealCategory, meals: [Meal]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(category.displayName)
+                .font(.system(size: 16, weight: .black, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+                .padding(.top, 6)
+
+            ForEach(meals) { meal in
+                mealCard(meal)
             }
         }
     }
