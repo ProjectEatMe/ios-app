@@ -252,7 +252,7 @@ struct DayNutritionContentView: View {
                     Button(action: onBack) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                             .frame(width: 38, height: 38)
                             .background(.ultraThinMaterial, in: Circle())
                     }
@@ -263,11 +263,11 @@ struct DayNutritionContentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greeting)
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                     Text(dayName)
                         .font(.system(size: 42, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -282,16 +282,16 @@ struct DayNutritionContentView: View {
                 Text(formattedDate)
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(
                 Capsule(style: .continuous)
-                    .fill(.white.opacity(colorScheme == .dark ? 0.18 : 0.22))
+                    .fill(HomeDashboardStyle.Palette.panel(for: colorScheme))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .stroke(.white.opacity(colorScheme == .dark ? 0.18 : 0.34), lineWidth: 1)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
             )
             .padding(.top, 4)
         }
@@ -463,7 +463,7 @@ struct DayNutritionContentView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(.white.opacity(colorScheme == .dark ? 0.15 : 0.22))
+                        .fill(HomeDashboardStyle.Palette.chartTrack(for: colorScheme))
 
                     if macro.isTracked {
                         Capsule(style: .continuous)
@@ -501,14 +501,14 @@ struct DayNutritionContentView: View {
             HStack(alignment: .center) {
                 Text(sectionTitle)
                     .font(.system(size: 24, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
                 Spacer()
 
                 HomeDashboardStatusPill(
                     text: "\(readyMealsCount)",
                     systemImage: "fork.knife",
-                    color: .white
+                    color: HomeDashboardStyle.Palette.primaryText(for: colorScheme)
                 )
                 .accessibilityLabel("\(readyMealsCount) meals")
             }
@@ -545,7 +545,7 @@ struct DayNutritionContentView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Weight")
                             .font(.system(size: 16, weight: .black, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.72))
+                            .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                             .padding(.top, 6)
 
                         WeightLoggedCard(
@@ -563,7 +563,7 @@ struct DayNutritionContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(category.displayName)
                 .font(.system(size: 16, weight: .black, design: .rounded))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                 .padding(.top, 6)
 
             ForEach(meals) { meal in
@@ -588,11 +588,11 @@ struct DayNutritionContentView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("No logs yet")
                 .font(.system(size: 17, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             Text("Tap + to add one.")
                 .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.70))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)

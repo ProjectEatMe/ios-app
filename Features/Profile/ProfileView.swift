@@ -384,7 +384,7 @@ struct ProfileView: View {
 
                                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                                         .font(.system(size: 19, weight: .semibold))
-                                        .foregroundStyle(isSelected ? accentColor : Color.white.opacity(0.46))
+                                        .foregroundStyle(isSelected ? accentColor : Color.secondary)
                                 }
                                 .frame(minHeight: 58)
                                 .padding(.horizontal, 14)
@@ -549,13 +549,13 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Profile")
                         .font(.system(size: 40, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
 
                     Text(profileSubtitle)
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
                 }
@@ -597,7 +597,7 @@ struct ProfileView: View {
                 }
 
                 Rectangle()
-                    .fill(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.24))
+                    .fill(HomeDashboardStyle.Palette.softBorder(for: colorScheme))
                     .frame(height: 1)
 
                 HStack(spacing: 0) {
@@ -643,22 +643,22 @@ struct ProfileView: View {
     private var profileAvatar: some View {
         ZStack {
             Circle()
-                .fill(Color.white.opacity(0.20))
+                .fill(HomeDashboardStyle.Palette.chrome(for: colorScheme))
                 .frame(width: 60, height: 60)
                 .overlay(
                     Circle()
-                        .stroke(.white.opacity(0.32), lineWidth: 1)
+                        .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                 )
 
             Text(String(displayName.first ?? "?").uppercased())
                 .font(.system(size: 25, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
         }
     }
 
     private var metricDivider: some View {
         Rectangle()
-            .fill(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.24))
+            .fill(HomeDashboardStyle.Palette.softBorder(for: colorScheme))
             .frame(width: 1, height: 56)
     }
 
@@ -1089,7 +1089,7 @@ struct ProfileView: View {
     private var accountSection: some View {
         Text("Version 1.0.0")
             .font(.system(size: 13, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white.opacity(0.56))
+            .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             .frame(maxWidth: .infinity)
             .padding(.top, 4)
     }
@@ -1243,7 +1243,7 @@ struct ProfileView: View {
 
     private var rowDivider: some View {
         Rectangle()
-            .fill(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.20))
+            .fill(HomeDashboardStyle.Palette.softBorder(for: colorScheme))
             .frame(height: 1)
             .padding(.leading, 0)
     }
@@ -1379,12 +1379,12 @@ struct ProfileView: View {
         HStack(spacing: 12) {
             Button("Cancel", action: cancel)
                 .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                 .frame(width: 86, alignment: .leading)
 
             Text(title)
                 .font(.system(size: 17, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
                 .frame(maxWidth: .infinity)
@@ -1403,11 +1403,11 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 24, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             Text(subtitle)
                 .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)

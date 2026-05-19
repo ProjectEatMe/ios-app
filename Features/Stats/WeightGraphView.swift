@@ -141,7 +141,7 @@ struct WeightGraphView: View {
                     if isLatest {
                         Text("\(point.weight)")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
                             .background(
@@ -170,7 +170,7 @@ struct WeightGraphView: View {
                 path.addLine(to: CGPoint(x: max(size.width - horizontalInset, horizontalInset), y: y))
             }
             .stroke(
-                Color.white.opacity(colorScheme == .dark ? 0.72 : 0.84),
+                HomeDashboardStyle.Palette.primaryText(for: colorScheme).opacity(colorScheme == .dark ? 0.72 : 0.18),
                 style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [1, 7])
             )
 
@@ -186,7 +186,7 @@ struct WeightGraphView: View {
 
             Text("Goal")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(
@@ -215,7 +215,7 @@ struct WeightGraphView: View {
             }
         }
         .stroke(
-            Color.white.opacity(colorScheme == .dark ? 0.20 : 0.28),
+            HomeDashboardStyle.Palette.chartTrack(for: colorScheme),
             style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 6])
         )
     }

@@ -121,7 +121,7 @@ struct MealEditorView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Edit Meal")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -136,7 +136,7 @@ struct MealEditorView: View {
                     } label: {
                         Text("Save")
                             .font(.system(size: 16, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     }
                 }
 
@@ -164,12 +164,12 @@ struct MealEditorView: View {
 
                 Text("Meal Name")
                     .font(.system(size: 15, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             }
 
             TextField("Enter meal name", text: $title)
                 .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .focused($focusedField, equals: .title)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
@@ -191,7 +191,7 @@ struct MealEditorView: View {
 
                 Text("Nutrition")
                     .font(.system(size: 15, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             }
 
             VStack(spacing: 12) {
@@ -271,14 +271,14 @@ struct MealEditorView: View {
 
             Text(title)
                 .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.86))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
             Spacer()
 
             HStack(spacing: 6) {
                 TextField("0", text: value)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .keyboardType(keyboardType)
                     .multilineTextAlignment(.trailing)
                     .focused($focusedField, equals: field)
@@ -287,7 +287,7 @@ struct MealEditorView: View {
 
                 Text(unit)
                     .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.52))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                     .frame(width: 30, alignment: .leading)
             }
             .padding(.horizontal, 12)
@@ -307,7 +307,7 @@ struct MealEditorView: View {
 
                 Text("Edit with AI")
                     .font(.system(size: 15, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
                 Spacer(minLength: 12)
 
@@ -338,7 +338,7 @@ struct MealEditorView: View {
 
                 Text(statusMessage)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.86))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)
@@ -361,7 +361,7 @@ struct MealEditorView: View {
     private var aiEditInputBar: some View {
         TextField("Add a correction...", text: $chatInput, axis: .vertical)
             .font(.system(size: 15, weight: .medium, design: .rounded))
-            .foregroundStyle(.white)
+            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             .focused($focusedField, equals: .chatInput)
             .lineLimit(1...4)
             .padding(.horizontal, 16)
@@ -388,7 +388,7 @@ struct MealEditorView: View {
                 }
             }
             .frame(width: 40, height: 40)
-            .foregroundStyle(.white)
+            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             .background(
                 Circle()
                     .fill(canSendMessage ? accentColor : accentColor.opacity(0.4))

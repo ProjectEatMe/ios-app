@@ -106,7 +106,7 @@ struct FloatingActionMenu: View {
 
                 Image(systemName: "plus")
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .rotationEffect(.degrees(isExpanded ? 45 : 0))
             }
             .frame(width: 60, height: 60)

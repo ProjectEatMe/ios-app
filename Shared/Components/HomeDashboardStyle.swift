@@ -19,6 +19,20 @@ enum HomeDashboardStyle {
         static let danger = Color(red: 1.00, green: 0.22, blue: 0.18)
         static let excess = Color(red: 1.00, green: 0.42, blue: 0.32)
 
+        // MARK: - Semantic Text Colors
+        static func primaryText(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark ? .white : Color(.label)
+        }
+
+        static func secondaryText(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark ? .white.opacity(0.72) : Color(.secondaryLabel)
+        }
+
+        static func tertiaryText(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark ? .white.opacity(0.52) : Color(.tertiaryLabel)
+        }
+
+        // MARK: - Screen Backgrounds
         static func screenBackground(for colorScheme: ColorScheme) -> Color {
             Color(.systemBackground)
         }
@@ -34,59 +48,59 @@ enum HomeDashboardStyle {
         static func panel(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.16)
-                : Color.white.opacity(0.20)
+                : Color.black.opacity(0.06)
         }
 
         static func raisedPanel(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.18)
-                : Color.white.opacity(0.24)
+                : Color.black.opacity(0.08)
         }
 
         static func energyPanel(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.17)
-                : Color.white.opacity(0.22)
+                : Color.black.opacity(0.07)
         }
 
         static func tintedPanel(_ color: Color, for colorScheme: ColorScheme) -> Color {
-            color.opacity(colorScheme == .dark ? 0.24 : 0.19)
+            color.opacity(colorScheme == .dark ? 0.24 : 0.12)
         }
 
         static func recessed(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.18)
-                : Color.white.opacity(0.30)
+                : Color.black.opacity(0.05)
         }
 
         static func field(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.17)
-                : Color.white.opacity(0.28)
+                : Color.black.opacity(0.06)
         }
 
         static func chrome(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.20)
-                : Color.white.opacity(0.34)
+                : Color.black.opacity(0.08)
         }
 
         static func chartTrack(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.18)
-                : Color.white.opacity(0.26)
+                : Color.black.opacity(0.10)
         }
 
         static func softBorder(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? Color.white.opacity(0.26)
-                : Color.white.opacity(0.42)
+                : Color.black.opacity(0.12)
         }
 
         static func auraTint(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
                 ? blue.opacity(0.18)
-                : Color.white.opacity(0.20)
+                : blue.opacity(0.08)
         }
     }
 
@@ -159,7 +173,7 @@ struct HomeDashboardFieldModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .stroke(
                         isActive
-                            ? Color.white.opacity(0.72)
+                            ? HomeDashboardStyle.Palette.primaryText(for: colorScheme).opacity(0.72)
                             : HomeDashboardStyle.Palette.softBorder(for: colorScheme),
                         lineWidth: 1
                     )
@@ -216,13 +230,14 @@ struct HomeDashboardIconBadge: View {
 }
 
 struct HomeDashboardCloseButton: View {
+    @Environment(\.colorScheme) private var colorScheme
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .frame(width: 34, height: 34)
                 .contentShape(Rectangle())
         }

@@ -70,7 +70,7 @@ struct WeightLoggedCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Weight logged")
                     .font(.system(size: 17, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
                 HStack(spacing: 7) {
                     Image(systemName: statusIcon)
@@ -79,7 +79,7 @@ struct WeightLoggedCard: View {
                     Text(statusText)
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
                 .padding(.horizontal, 12)
@@ -88,6 +88,7 @@ struct WeightLoggedCard: View {
                     Capsule(style: .continuous)
                         .fill(statusColor)
                 )
+                .foregroundStyle(.white)
             }
 
             Spacer()

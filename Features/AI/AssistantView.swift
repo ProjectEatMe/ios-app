@@ -104,7 +104,7 @@ struct AssistantView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Ask next")
                 .font(.system(size: 20, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             LazyVGrid(columns: promptGridColumns, spacing: 10) {
                 ForEach(coachPrompts) { prompt in
@@ -257,7 +257,7 @@ struct AssistantView: View {
 
                 Text(message.timestamp, style: .time)
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.54))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             }
             .frame(maxWidth: 290, alignment: message.role == .user ? .trailing : .leading)
 
@@ -288,17 +288,17 @@ struct AssistantView: View {
 
                 Text("Coach is thinking...")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(.white.opacity(colorScheme == .dark ? 0.13 : 0.16))
+                    .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(.white.opacity(0.16), lineWidth: 1)
+                    .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
             )
             .onAppear {
                 typingAnimationActive = true
@@ -393,7 +393,7 @@ struct AssistantView: View {
                 } label: {
                     Text("Apply")
                         .font(.system(size: 15, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .background(
@@ -481,7 +481,7 @@ struct AssistantView: View {
             HStack(spacing: 12) {
                 TextField("Ask for a plan...", text: $inputText)
                     .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .focused($isInputFocused)
                     .submitLabel(.send)
                     .textInputAutocapitalization(.sentences)
@@ -506,14 +506,19 @@ struct AssistantView: View {
                         }
                     }
                     .frame(width: 40, height: 40)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(canSendMessage ? .white : HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                     .background(
                         Circle()
                             .fill(canSendMessage ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
                     )
                     .overlay(
                         Circle()
-                            .stroke(.white.opacity(canSendMessage ? 0.34 : 0.18), lineWidth: 1)
+                            .stroke(
+                                canSendMessage
+                                    ? .white.opacity(0.34)
+                                    : HomeDashboardStyle.Palette.softBorder(for: colorScheme),
+                                lineWidth: 1
+                            )
                     )
                 }
                 .disabled(!canSendMessage)
@@ -577,14 +582,14 @@ struct AssistantView: View {
             VStack(alignment: .leading, spacing: compact ? 3 : 5) {
                 Text(compact ? "Coach" : "AI Coach")
                     .font(.system(size: compact ? 34 : 40, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
 
                 if compact {
                     Text(coachStatusText)
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
                 }
@@ -598,7 +603,7 @@ struct AssistantView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 15, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         .overlay(Circle().stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1))

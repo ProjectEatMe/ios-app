@@ -65,7 +65,7 @@ struct AudioMealEntryView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Voice Log")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -124,7 +124,7 @@ struct AudioMealEntryView: View {
             HStack(spacing: 8) {
                 Text("Transcription")
                     .font(.system(size: 14, weight: .black, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.82))
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
                 Spacer()
 
@@ -134,7 +134,7 @@ struct AudioMealEntryView: View {
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 12, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                             .frame(width: 30, height: 30)
                             .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                     }
@@ -151,14 +151,14 @@ struct AudioMealEntryView: View {
             if transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text("Say what you ate. The transcript will appear here.")
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.52))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 16)
             }
 
             TextEditor(text: $transcribedText)
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .scrollContentBackground(.hidden)
                 .focused($isTranscriptFocused)
                 .frame(minHeight: 150, maxHeight: 190)
@@ -179,12 +179,12 @@ struct AudioMealEntryView: View {
             VStack(spacing: 8) {
                 Text(statusText)
                     .font(.system(size: 18, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .multilineTextAlignment(.center)
 
                 Text(supportingStatusText)
                     .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.66))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, 18)
@@ -221,7 +221,7 @@ struct AudioMealEntryView: View {
                     .frame(width: 178, height: 178)
 
                 Circle()
-                    .fill(.white.opacity(colorScheme == .dark ? 0.14 : 0.20))
+                    .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
                     .frame(width: 146, height: 146)
 
                 if isRecording {
@@ -283,7 +283,7 @@ struct AudioMealEntryView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .foregroundStyle(canAnalyze ? .white : .white.opacity(0.55))
+            .foregroundStyle(canAnalyze ? .white : HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(canAnalyze ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
@@ -1026,6 +1026,8 @@ private extension SpeechRecognizer {
 struct AudioLevelView: View {
     let level: Float
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private let barCount = 20
 
     var body: some View {
@@ -1056,7 +1058,7 @@ struct AudioLevelView: View {
         if level > normalizedIndex * 0.8 {
             return Color(red: 0.95, green: 0.62, blue: 0.22)
         } else {
-            return Color.white.opacity(0.2)
+            return HomeDashboardStyle.Palette.chartTrack(for: colorScheme)
         }
     }
 }

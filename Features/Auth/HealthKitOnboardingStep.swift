@@ -29,7 +29,7 @@ struct HealthKitOnboardingStep: View {
                     HStack(spacing: 8) {
                         if isRequesting {
                             ProgressView()
-                                .tint(.white)
+                                .tint(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         } else if isHealthKitEnabled {
                             Image(systemName: "checkmark.circle.fill")
                             Text("Connected")

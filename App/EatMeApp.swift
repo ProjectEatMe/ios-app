@@ -101,8 +101,8 @@ private struct AppLoadingView: View {
 
             LinearGradient(
                 colors: [
-                    .white.opacity(colorScheme == .dark ? 0.20 : 0.28),
-                    .white.opacity(0.05),
+                    HomeDashboardStyle.Palette.auraTint(for: colorScheme),
+                    HomeDashboardStyle.Palette.blue.opacity(colorScheme == .dark ? 0.05 : 0.03),
                     .clear
                 ],
                 startPoint: .topLeading,
@@ -118,7 +118,7 @@ private struct AppLoadingView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 32, style: .continuous)
-                            .stroke(.white.opacity(colorScheme == .dark ? 0.32 : 0.46), lineWidth: 1)
+                            .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                     )
                     .shadow(color: .black.opacity(0.22), radius: 24, x: 0, y: 18)
                     .shadow(
@@ -144,6 +144,8 @@ private struct AppLoadingView: View {
 }
 
 private struct AppLoadingIndicator: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         HStack(spacing: 7) {
             ForEach(0..<3, id: \.self) { index in
@@ -154,23 +156,24 @@ private struct AppLoadingIndicator: View {
         .padding(.vertical, 11)
         .background(
             Capsule(style: .continuous)
-                .fill(.white.opacity(0.18))
+                .fill(HomeDashboardStyle.Palette.panel(for: colorScheme))
         )
         .overlay(
             Capsule(style: .continuous)
-                .stroke(.white.opacity(0.34), lineWidth: 1)
+                .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
         )
     }
 }
 
 private struct AppLoadingPulse: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isExpanded = false
     let delay: Double
 
     var body: some View {
         Capsule(style: .continuous)
-            .fill(.white.opacity(isExpanded ? 0.96 : 0.42))
+            .fill(HomeDashboardStyle.Palette.primaryText(for: colorScheme).opacity(isExpanded ? 0.96 : 0.42))
             .frame(width: isExpanded ? 22 : 8, height: 6)
             .animation(
                 reduceMotion ? nil : .easeInOut(duration: 0.72).repeatForever(autoreverses: true).delay(delay),

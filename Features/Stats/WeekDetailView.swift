@@ -77,7 +77,7 @@ struct WeekDetailView: View {
 
             Text(weekStats.isCurrentWeek ? "This Week" : "Week \(weekStats.weekNumber)")
                 .font(.system(size: 36, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
 
@@ -85,7 +85,7 @@ struct WeekDetailView: View {
 
             Text(weekStats.dateRange)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(
@@ -105,7 +105,7 @@ struct WeekDetailView: View {
         } label: {
             Image(systemName: "chevron.left")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .frame(width: 38, height: 38)
                 .background(.ultraThinMaterial, in: Circle())
         }
@@ -227,7 +227,7 @@ struct WeekDetailView: View {
         return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
                 .font(.system(size: 22, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             if isLoading {
                 loadingCard
@@ -236,7 +236,7 @@ struct WeekDetailView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Today")
                             .font(.system(size: 13, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.72))
+                            .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                         NavigationLink(value: todayStats) {
                             dayCard(todayStats)
@@ -249,7 +249,7 @@ struct WeekDetailView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(weekStats.isCurrentWeek ? "Earlier This Week" : "Days")
                             .font(.system(size: 13, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.72))
+                            .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                         VStack(spacing: 12) {
                             ForEach(earlierStats) { day in

@@ -276,7 +276,7 @@ struct StatsView: View {
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 15, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         .overlay(Circle().stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1))
@@ -287,13 +287,13 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 36, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
 
                 Text(subtitle)
                     .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
             }
 
             Spacer()
@@ -306,7 +306,7 @@ struct StatsView: View {
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 15, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         .overlay(Circle().stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1))
@@ -548,7 +548,7 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Weekly Breakdown")
                 .font(.system(size: 22, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             VStack(spacing: 12) {
                 ForEach(weeklyBreakdownStats.reversed()) { week in
@@ -753,13 +753,13 @@ struct StatsView: View {
         return VStack(alignment: .leading, spacing: 16) {
             Text("Daily Breakdown")
                 .font(.system(size: 22, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             if let todayStats {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Today")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                     NavigationLink(value: todayStats) {
                         dayCard(todayStats)
@@ -772,7 +772,7 @@ struct StatsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Earlier This Week")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                     VStack(spacing: 12) {
                         ForEach(earlierStats) { day in

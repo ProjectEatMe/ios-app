@@ -39,7 +39,7 @@ struct BarcodeScannerView: View {
                 ToolbarItem(placement: .principal) {
                     Text(product != nil ? "Scanned Product" : "Scan Barcode")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -62,14 +62,14 @@ struct BarcodeScannerView: View {
                                 Text("Rescan")
                                     .font(.system(size: 15, weight: .black, design: .rounded))
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
                             .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
                         } else {
                             Image(systemName: "xmark")
                                 .font(.system(size: 15, weight: .heavy))
-                                .foregroundStyle(.white.opacity(0.92))
+                                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                                 .frame(width: 34, height: 34)
                                 .contentShape(Rectangle())
                         }
@@ -112,13 +112,13 @@ struct BarcodeScannerView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Scan barcode")
                         .font(.system(size: 26, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
 
                     Text("Packaged foods")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                 }
 
                 Spacer(minLength: 0)
@@ -146,7 +146,7 @@ struct BarcodeScannerView: View {
                         .tint(accentColor)
                     Text("Looking up product...")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                 }
             } else if let errorMessage {
                 VStack(spacing: 12) {
@@ -156,7 +156,7 @@ struct BarcodeScannerView: View {
 
                     Text(errorMessage)
                         .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                         .multilineTextAlignment(.center)
 
                     Button("Scan Again") {
@@ -215,19 +215,19 @@ struct BarcodeScannerView: View {
 
             Text(product.name)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .multilineTextAlignment(.center)
 
             if let brands = product.brands, !brands.isEmpty {
                 Text(brands)
                     .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
             }
 
             if let servingSize = product.servingSize, !servingSize.isEmpty {
                 Text("Serving: \(servingSize)")
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             }
         }
         .frame(maxWidth: .infinity)
@@ -241,12 +241,12 @@ struct BarcodeScannerView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Number of Servings")
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                 TextField("1", text: $servingsText)
                     .keyboardType(.decimalPad)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                     .homeDashboardField(cornerRadius: 14, isActive: servingsFieldFocused)
@@ -261,12 +261,12 @@ struct BarcodeScannerView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Weight (grams)")
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
                 TextField("0", text: $weightGramsText)
                     .keyboardType(.decimalPad)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                     .homeDashboardField(cornerRadius: 14, isActive: weightFieldFocused)
@@ -278,7 +278,7 @@ struct BarcodeScannerView: View {
 
                 Text("1 serving = \(Int(product.servingSizeGrams))g")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             }
         }
         .padding(18)
@@ -341,7 +341,7 @@ struct BarcodeScannerView: View {
 
                 Text("Nutrition")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             }
 
             HStack(spacing: 0) {
@@ -360,7 +360,7 @@ struct BarcodeScannerView: View {
         VStack(spacing: 4) {
             Text(value)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
             Text(label)
                 .font(.system(size: 12, weight: .medium, design: .rounded))

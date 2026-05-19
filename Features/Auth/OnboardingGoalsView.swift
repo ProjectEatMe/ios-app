@@ -148,7 +148,7 @@ struct OnboardingGoalsView: View {
             TextField("First name", text: $firstName)
                 .font(.system(size: 24, weight: .black, design: .rounded))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .padding(.horizontal, 16)
                 .frame(height: 62)
                 .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
@@ -827,14 +827,14 @@ struct AuthFlowStepContainer<Content: View>: View {
                     VStack(spacing: 6) {
                         Text(title)
                             .font(.system(size: 28, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                             .minimumScaleFactor(0.78)
 
                         Text(subtitle)
                             .font(.system(size: 15, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.72))
+                            .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                             .multilineTextAlignment(.center)
                             .lineLimit(3)
                             .minimumScaleFactor(0.82)
@@ -942,7 +942,7 @@ struct AuthFlowPrimaryButton: View {
                 }
             }
             .font(.system(size: 16, weight: .black, design: .rounded))
-            .foregroundStyle(isEnabled ? .white : .white.opacity(0.58))
+            .foregroundStyle(isEnabled ? .white : HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             .frame(maxWidth: .infinity)
             .frame(height: 56)
             .background(
@@ -951,7 +951,12 @@ struct AuthFlowPrimaryButton: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: HomeDashboardStyle.Radius.control, style: .continuous)
-                    .stroke(.white.opacity(isEnabled ? 0.28 : 0.16), lineWidth: 1)
+                    .stroke(
+                        isEnabled
+                            ? .white.opacity(0.28)
+                            : HomeDashboardStyle.Palette.softBorder(for: colorScheme),
+                        lineWidth: 1
+                    )
             )
             .shadow(color: isEnabled ? HomeDashboardStyle.Palette.primaryDeep.opacity(0.22) : .clear, radius: 14, x: 0, y: 8)
         }
@@ -976,7 +981,7 @@ struct AuthFlowSecondaryButton: View {
                 Text(title)
             }
             .font(.system(size: 15, weight: .black, design: .rounded))
-            .foregroundStyle(.white)
+            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             .frame(maxWidth: .infinity)
             .frame(height: 56)
             .background(
@@ -1024,12 +1029,14 @@ struct AuthFlowErrorPanel: View {
 }
 
 struct AuthFlowPrefixField: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let text: String
 
     var body: some View {
         Text(text)
             .font(.system(size: 18, weight: .black, design: .rounded))
-            .foregroundStyle(.white)
+            .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             .frame(width: 62, height: 56)
             .homeDashboardField(cornerRadius: HomeDashboardStyle.Radius.control)
     }

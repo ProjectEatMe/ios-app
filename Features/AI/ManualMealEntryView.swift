@@ -49,7 +49,7 @@ struct ManualMealEntryView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Manual Entry")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -90,13 +90,13 @@ struct ManualMealEntryView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Manual nutrition")
                     .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
 
                 Text("Enter exact numbers")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
             }
 
             Spacer(minLength: 0)
@@ -117,12 +117,12 @@ struct ManualMealEntryView: View {
 
                 Text("Meal Name")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             }
 
             TextField("e.g., Chicken and rice", text: $mealName)
                 .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .focused($focusedField, equals: .name)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
@@ -144,7 +144,7 @@ struct ManualMealEntryView: View {
 
                 Text("Nutrition")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
             }
 
             VStack(spacing: 12) {
@@ -172,14 +172,14 @@ struct ManualMealEntryView: View {
 
             Text(title)
                 .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
 
             Spacer()
 
             HStack(spacing: 6) {
                 TextField("0", text: value)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .keyboardType(keyboard)
                     .multilineTextAlignment(.trailing)
                     .focused($focusedField, equals: field)
@@ -188,7 +188,7 @@ struct ManualMealEntryView: View {
 
                 Text(unit)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                     .frame(width: 30, alignment: .leading)
             }
             .padding(.horizontal, 10)
@@ -221,7 +221,7 @@ struct ManualMealEntryView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .foregroundStyle(canLog ? .white : .white.opacity(0.55))
+            .foregroundStyle(canLog ? .white : HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(canLog ? accentColor : HomeDashboardStyle.Palette.chrome(for: colorScheme))
@@ -364,13 +364,13 @@ struct MealEntryDateCard: View {
 
                 Text("Date")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
                 Spacer()
 
                 Text(MealEntryDateSelection.longLabel(for: selectedDate))
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.66))
+                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }

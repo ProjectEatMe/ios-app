@@ -57,7 +57,7 @@ struct AIImageUploadFlowView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Review Photo")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -70,7 +70,7 @@ struct AIImageUploadFlowView: View {
                             Text("Retake")
                                 .font(.system(size: 15, weight: .black, design: .rounded))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(Capsule(style: .continuous).fill(HomeDashboardStyle.Palette.chrome(for: colorScheme)))
@@ -127,7 +127,7 @@ struct AIImageUploadFlowView: View {
                     Text(sourceNote)
                         .font(.system(size: 13, weight: .medium, design: .rounded))
                 }
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                 .padding(.top, 12)
             }
         }
@@ -144,27 +144,27 @@ struct AIImageUploadFlowView: View {
 
                 Text("Notes")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
 
                 Spacer()
 
                 Text("Optional")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
             }
 
             ZStack(alignment: .topLeading) {
                 if prompt.isEmpty {
                     Text("Add details like portion size, ingredients...")
                         .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.52))
+                        .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)
                 }
 
                 TextEditor(text: $prompt)
                     .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .scrollContentBackground(.hidden)
                     .focused($isTextFieldFocused)
                     .frame(minHeight: 44, maxHeight: 100)

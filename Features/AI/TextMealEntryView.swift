@@ -41,7 +41,7 @@ struct TextMealEntryView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Describe Meal")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 }
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -77,14 +77,14 @@ struct TextMealEntryView: View {
                 if mealDescription.isEmpty {
                     Text("What did you eat? Add foods and portions...")
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.52))
+                        .foregroundStyle(HomeDashboardStyle.Palette.tertiaryText(for: colorScheme))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 16)
                 }
 
                 TextEditor(text: $mealDescription)
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .scrollContentBackground(.hidden)
                     .focused($isTextFieldFocused)
                     .frame(minHeight: 165, maxHeight: 210)

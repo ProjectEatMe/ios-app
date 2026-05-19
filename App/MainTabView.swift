@@ -3,6 +3,7 @@ import UIKit
 import PostHog
 
 struct MainTabView: View {
+    @Environment(\.colorScheme) private var colorScheme
     private let uploader = SupabaseMealService()
     let onAddTapped: () -> Void
     let onLogMealForDate: (Date) -> Void
@@ -63,10 +64,10 @@ struct MainTabView: View {
                 tabIcon(.add, size: 30, weight: .black)
             }
         }
-        .tint(.white)
+        .tint(colorScheme == .dark ? .white : Color(.label))
         .toolbarBackground(.visible, for: .tabBar)
         .modifier(StableTabBarBehaviorModifier())
-        .background(TabBarAppearanceUpdater())
+        .background(TabBarAppearanceUpdater(colorScheme: colorScheme))
         .background(TextInputWarmupView())
     }
 
@@ -103,9 +104,16 @@ struct MainTabView: View {
         AppTabBarStyle.configureAppearanceProxy()
     }
 
-    fileprivate static func selectionIndicatorImage() -> UIImage {
+    fileprivate static func selectionIndicatorImage(isDark: Bool) -> UIImage {
         let size = CGSize(width: 64, height: 38)
         let renderer = UIGraphicsImageRenderer(size: size)
+
+        let fillColor = isDark
+            ? UIColor.white.withAlphaComponent(0.68)
+            : UIColor.black.withAlphaComponent(0.08)
+        let strokeColor = isDark
+            ? UIColor.white.withAlphaComponent(0.92)
+            : UIColor.black.withAlphaComponent(0.12)
 
         return renderer.image { context in
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
@@ -114,10 +122,10 @@ struct MainTabView: View {
                 cornerRadius: rect.height / 2
             )
 
-            UIColor.white.withAlphaComponent(0.68).setFill()
+            fillColor.setFill()
             path.fill()
 
-            UIColor.white.withAlphaComponent(0.92).setStroke()
+            strokeColor.setStroke()
             path.lineWidth = 1
             path.stroke()
 
@@ -133,62 +141,64 @@ struct MainTabView: View {
 private enum AppTabBarStyle {
     @MainActor
     static func configureAppearanceProxy() {
-        let appearance = makeAppearance()
-        let selectedColor = UIColor.white
-        let normalColor = UIColor.white.withAlphaComponent(0.68)
-
+        // Initial appearance - will be updated by TabBarAppearanceUpdater with actual color scheme
+        let appearance = makeAppearance(isDark: true)
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
         UITabBar.appearance().barStyle = .default
         UITabBar.appearance().isTranslucent = true
-        UITabBar.appearance().overrideUserInterfaceStyle = .light
-        UITabBar.appearance().tintColor = selectedColor
-        UITabBar.appearance().unselectedItemTintColor = normalColor
     }
 
     @MainActor
-    static func apply(to tabBar: UITabBar) {
-        let appearance = makeAppearance()
+    static func apply(to tabBar: UITabBar, isDark: Bool) {
+        let appearance = makeAppearance(isDark: isDark)
+        let selectedColor = isDark ? UIColor.white : UIColor.label
+        let normalColor = isDark ? UIColor.white.withAlphaComponent(0.68) : UIColor.secondaryLabel
 
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance
         tabBar.barStyle = .default
         tabBar.isTranslucent = true
-        tabBar.overrideUserInterfaceStyle = .light
-        tabBar.tintColor = .white
-        tabBar.unselectedItemTintColor = UIColor.white.withAlphaComponent(0.68)
+        tabBar.tintColor = selectedColor
+        tabBar.unselectedItemTintColor = normalColor
     }
 
     @MainActor
-    private static func makeAppearance() -> UITabBarAppearance {
+    private static func makeAppearance(isDark: Bool) -> UITabBarAppearance {
         let appearance = UITabBarAppearance()
+        let selectedColor = isDark ? UIColor.white : UIColor.label
+        let normalColor = isDark ? UIColor.white.withAlphaComponent(0.68) : UIColor.secondaryLabel
 
         if #available(iOS 26.0, *) {
             appearance.configureWithDefaultBackground()
-            appearance.backgroundColor = UIColor.white.withAlphaComponent(0.24)
+            appearance.backgroundColor = isDark
+                ? UIColor.white.withAlphaComponent(0.24)
+                : UIColor.black.withAlphaComponent(0.06)
         } else {
             appearance.configureWithTransparentBackground()
-            appearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialLight)
-            appearance.backgroundColor = UIColor.white.withAlphaComponent(0.46)
+            appearance.backgroundEffect = UIBlurEffect(style: isDark ? .systemUltraThinMaterialDark : .systemUltraThinMaterialLight)
+            appearance.backgroundColor = isDark
+                ? UIColor.white.withAlphaComponent(0.46)
+                : UIColor.black.withAlphaComponent(0.04)
         }
 
         appearance.shadowColor = UIColor(red: 0.44, green: 0.70, blue: 1.00, alpha: 0.16)
-        appearance.selectionIndicatorImage = MainTabView.selectionIndicatorImage()
+        appearance.selectionIndicatorImage = MainTabView.selectionIndicatorImage(isDark: isDark)
 
         [
             appearance.stackedLayoutAppearance,
             appearance.inlineLayoutAppearance,
             appearance.compactInlineLayoutAppearance
         ].forEach { itemAppearance in
-            itemAppearance.selected.iconColor = .white
+            itemAppearance.selected.iconColor = selectedColor
             itemAppearance.selected.titleTextAttributes = [
-                .foregroundColor: UIColor.white,
+                .foregroundColor: selectedColor,
                 .font: UIFont.systemFont(ofSize: 11, weight: .heavy)
             ]
 
-            itemAppearance.normal.iconColor = UIColor.white.withAlphaComponent(0.68)
+            itemAppearance.normal.iconColor = normalColor
             itemAppearance.normal.titleTextAttributes = [
-                .foregroundColor: UIColor.white.withAlphaComponent(0.68),
+                .foregroundColor: normalColor,
                 .font: UIFont.systemFont(ofSize: 11, weight: .semibold)
             ]
         }
@@ -210,6 +220,8 @@ private struct StableTabBarBehaviorModifier: ViewModifier {
 }
 
 private struct TabBarAppearanceUpdater: UIViewRepresentable {
+    let colorScheme: ColorScheme
+
     func makeUIView(context: Context) -> UIView {
         let view = UIView(frame: .zero)
         view.isUserInteractionEnabled = false
@@ -222,13 +234,14 @@ private struct TabBarAppearanceUpdater: UIViewRepresentable {
     }
 
     private func applyWhenReady(from view: UIView) {
+        let isDark = colorScheme == .dark
         DispatchQueue.main.async { [weak view] in
             guard let window = view?.window,
                   let tabBar = window.firstSubview(of: UITabBar.self) else {
                 return
             }
 
-            AppTabBarStyle.apply(to: tabBar)
+            AppTabBarStyle.apply(to: tabBar, isDark: isDark)
         }
     }
 }

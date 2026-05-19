@@ -41,13 +41,13 @@ struct AuthenticationView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(.white.opacity(colorScheme == .dark ? 0.32 : 0.48), lineWidth: 1)
+                        .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
                 )
                 .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 14)
 
             Text("Track your nutrition effortlessly")
                 .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
                 .multilineTextAlignment(.center)
         }
     }
@@ -61,7 +61,7 @@ struct AuthenticationView: View {
 
             if isLoading {
                 ProgressView()
-                    .tint(.white)
+                    .tint(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                     .frame(height: 56)
                     .frame(maxWidth: .infinity)
             } else {
