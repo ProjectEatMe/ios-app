@@ -351,12 +351,14 @@ struct StatsView: View {
         VStack(spacing: 20) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Weekly Calories")
+                    Text("Daily Avg")
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
 
+                    let daysWithData = weeklyStats.filter { $0.totals.calories > 0 }.count
+                    let avg = daysWithData > 0 ? weeklyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(weeklyStats.map(\.totals.calories).reduce(0, +))")
+                        Text("\(avg)")
                             .font(.system(size: 34, weight: .black, design: .rounded))
                             .foregroundStyle(.primary)
 
@@ -369,13 +371,11 @@ struct StatsView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("Daily Avg")
+                    Text("Weekly Calories")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(.tertiary)
 
-                    let daysWithData = weeklyStats.filter { $0.totals.calories > 0 }.count
-                    let avg = daysWithData > 0 ? weeklyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
-                    Text("\(avg) kcal")
+                    Text("\(weeklyStats.map(\.totals.calories).reduce(0, +)) kcal")
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
@@ -447,12 +447,14 @@ struct StatsView: View {
         return VStack(spacing: 20) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Monthly Calories")
+                    Text("Daily Avg")
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
 
+                    let daysWithData = monthlyStats.filter { $0.totals.calories > 0 }.count
+                    let avg = daysWithData > 0 ? monthlyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(monthlyStats.map(\.totals.calories).reduce(0, +))")
+                        Text("\(avg)")
                             .font(.system(size: 34, weight: .black, design: .rounded))
                             .foregroundStyle(.primary)
 
@@ -465,13 +467,11 @@ struct StatsView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("Daily Avg")
+                    Text("Monthly Calories")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(.tertiary)
 
-                    let daysWithData = monthlyStats.filter { $0.totals.calories > 0 }.count
-                    let avg = daysWithData > 0 ? monthlyStats.map(\.totals.calories).reduce(0, +) / daysWithData : 0
-                    Text("\(avg) kcal")
+                    Text("\(monthlyStats.map(\.totals.calories).reduce(0, +)) kcal")
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
