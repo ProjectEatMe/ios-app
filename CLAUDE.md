@@ -87,6 +87,7 @@ Swift Package Manager (defined in Xcode project):
 | `meal_deleted` | User deletes a meal | `Features/Home/HomeView.swift` |
 | `weight_logged` | User logs weight | `Features/Weight/WeightEntryView.swift` |
 | `goals_updated` | User saves nutrition goals | `Features/Profile/ProfileView.swift` |
+| `meal_reminder_time_changed` | User changes meal reminder time (meal, time) | `Features/Profile/ProfileView.swift` |
 | `tab_switched` | User switches tabs (with from_tab/to_tab) | `App/MainTabView.swift` |
 | `app_error` | Error with category and context | via `AnalyticsService.trackError()` |
 

@@ -89,6 +89,14 @@ struct ProfileView: View {
     // Goal contradiction alert
     @State private var showGoalContradictionAlert = false
 
+    // Meal time pickers
+    @State private var showBreakfastTimePicker = false
+    @State private var showLunchTimePicker = false
+    @State private var showDinnerTimePicker = false
+    @State private var pickerHour: Int = 8
+    @State private var pickerMinute: Int = 0
+    @State private var pickerIsPM: Bool = false
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
@@ -165,6 +173,75 @@ struct ProfileView: View {
             feedbackSheet
                 .presentationDetents([.height(460)])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showBreakfastTimePicker) {
+            mealTimePickerSheet(
+                title: "Breakfast",
+                hour: $pickerHour,
+                minute: $pickerMinute,
+                isPM: $pickerIsPM
+            ) {
+                showBreakfastTimePicker = false
+            } done: {
+                let newTime = buildTime(hour: pickerHour, minute: pickerMinute, isPM: pickerIsPM)
+                notificationService.breakfastTime = newTime
+                PostHogSDK.shared.capture("meal_reminder_time_changed", properties: [
+                    "meal": "breakfast",
+                    "time": notificationService.formattedTime(for: newTime)
+                ])
+                showBreakfastTimePicker = false
+            }
+            .onAppear {
+                initPickerState(from: notificationService.breakfastTime)
+            }
+            .presentationDetents([.height(320)])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showLunchTimePicker) {
+            mealTimePickerSheet(
+                title: "Lunch",
+                hour: $pickerHour,
+                minute: $pickerMinute,
+                isPM: $pickerIsPM
+            ) {
+                showLunchTimePicker = false
+            } done: {
+                let newTime = buildTime(hour: pickerHour, minute: pickerMinute, isPM: pickerIsPM)
+                notificationService.lunchTime = newTime
+                PostHogSDK.shared.capture("meal_reminder_time_changed", properties: [
+                    "meal": "lunch",
+                    "time": notificationService.formattedTime(for: newTime)
+                ])
+                showLunchTimePicker = false
+            }
+            .onAppear {
+                initPickerState(from: notificationService.lunchTime)
+            }
+            .presentationDetents([.height(320)])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showDinnerTimePicker) {
+            mealTimePickerSheet(
+                title: "Dinner",
+                hour: $pickerHour,
+                minute: $pickerMinute,
+                isPM: $pickerIsPM
+            ) {
+                showDinnerTimePicker = false
+            } done: {
+                let newTime = buildTime(hour: pickerHour, minute: pickerMinute, isPM: pickerIsPM)
+                notificationService.dinnerTime = newTime
+                PostHogSDK.shared.capture("meal_reminder_time_changed", properties: [
+                    "meal": "dinner",
+                    "time": notificationService.formattedTime(for: newTime)
+                ])
+                showDinnerTimePicker = false
+            }
+            .onAppear {
+                initPickerState(from: notificationService.dinnerTime)
+            }
+            .presentationDetents([.height(320)])
+            .presentationDragIndicator(.visible)
         }
         .alert("Log Out", isPresented: $showSignOutAlert) {
             Button("Cancel", role: .cancel) { }
@@ -992,6 +1069,36 @@ struct ProfileView: View {
                     )
                 )
 
+                // Meal time settings (visible when reminders are enabled)
+                if notificationService.remindersEnabled {
+                    mealTimeNavigationRow(
+                        icon: "sun.horizon.fill",
+                        iconColor: Color.yellow,
+                        title: "Breakfast",
+                        time: notificationService.breakfastTime
+                    ) {
+                        showBreakfastTimePicker = true
+                    }
+
+                    mealTimeNavigationRow(
+                        icon: "sun.max.fill",
+                        iconColor: HomeDashboardStyle.Palette.orange,
+                        title: "Lunch",
+                        time: notificationService.lunchTime
+                    ) {
+                        showLunchTimePicker = true
+                    }
+
+                    mealTimeNavigationRow(
+                        icon: "moon.fill",
+                        iconColor: HomeDashboardStyle.Palette.blue,
+                        title: "Dinner",
+                        time: notificationService.dinnerTime
+                    ) {
+                        showDinnerTimePicker = true
+                    }
+                }
+
                 settingsNavigationRow(
                     icon: "person.circle.fill",
                     iconColor: HomeDashboardStyle.Palette.mint,
@@ -1061,6 +1168,105 @@ struct ProfileView: View {
         }
         .buttonStyle(HomeDashboardPressButtonStyle())
     }
+
+    private func mealTimeNavigationRow(icon: String, iconColor: Color, title: String, time: Date, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            dashboardRow(
+                icon: icon,
+                iconColor: iconColor,
+                title: title,
+                subtitle: "Reminder time",
+                value: notificationService.formattedTime(for: time),
+                showsChevron: true
+            )
+        }
+        .buttonStyle(HomeDashboardPressButtonStyle())
+    }
+
+    private func mealTimePickerSheet(
+        title: String,
+        hour: Binding<Int>,
+        minute: Binding<Int>,
+        isPM: Binding<Bool>,
+        cancel: @escaping () -> Void,
+        done: @escaping () -> Void
+    ) -> some View {
+        profileSheetContainer {
+            VStack(spacing: 16) {
+                sheetHeader(title: "\(title) Reminder", cancel: cancel, done: done)
+
+                profileSheetPanel {
+                    VStack(spacing: 14) {
+                        Text(formatPickerTime(hour: hour.wrappedValue, minute: minute.wrappedValue, isPM: isPM.wrappedValue))
+                            .font(.system(size: 40, weight: .black, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+
+                        HStack(spacing: 0) {
+                            // Hour picker (1-12)
+                            Picker("Hour", selection: hour) {
+                                ForEach(1...12, id: \.self) { h in
+                                    Text("\(h)").tag(h)
+                                }
+                            }
+                            .pickerStyle(.wheel)
+                            .frame(maxWidth: .infinity)
+
+                            // Minute picker (15-min increments)
+                            Picker("Minute", selection: minute) {
+                                ForEach([0, 15, 30, 45], id: \.self) { m in
+                                    Text(String(format: "%02d", m)).tag(m)
+                                }
+                            }
+                            .pickerStyle(.wheel)
+                            .frame(maxWidth: .infinity)
+
+                            // AM/PM picker
+                            Picker("AM/PM", selection: isPM) {
+                                Text("AM").tag(false)
+                                Text("PM").tag(true)
+                            }
+                            .pickerStyle(.wheel)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .frame(height: 158)
+                    }
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
+        }
+    }
+
+    private func formatPickerTime(hour: Int, minute: Int, isPM: Bool) -> String {
+        let period = isPM ? "PM" : "AM"
+        return String(format: "%d:%02d %@", hour, minute, period)
+    }
+
+    private func initPickerState(from date: Date) {
+        let calendar = Calendar.current
+        let hour24 = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+
+        pickerIsPM = hour24 >= 12
+        pickerHour = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24)
+        pickerMinute = (minute / 15) * 15
+    }
+
+    private func buildTime(hour: Int, minute: Int, isPM: Bool) -> Date {
+        var hour24 = hour
+        if isPM {
+            hour24 = hour == 12 ? 12 : hour + 12
+        } else {
+            hour24 = hour == 12 ? 0 : hour
+        }
+        return Calendar.current.date(from: DateComponents(hour: hour24, minute: minute)) ?? Date()
+    }
+
 
     private var activityLevelRow: some View {
         Button {

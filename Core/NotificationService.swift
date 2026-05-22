@@ -54,7 +54,38 @@ final class NotificationService: ObservableObject {
     )
 
     func scheduleMealReminders() {
-        let allReminders = Self.defaultReminders + [Self.endOfDayReminder]
+        let calendar = Calendar.current
+
+        // Build dynamic reminders from stored times
+        let breakfastComponents = calendar.dateComponents([.hour, .minute], from: breakfastTime)
+        let lunchComponents = calendar.dateComponents([.hour, .minute], from: lunchTime)
+        let dinnerComponents = calendar.dateComponents([.hour, .minute], from: dinnerTime)
+
+        let dynamicReminders: [MealReminder] = [
+            MealReminder(
+                identifier: "reminder.breakfast",
+                title: "Good morning!",
+                body: "Don't forget to log your breakfast.",
+                hour: breakfastComponents.hour ?? 8,
+                minute: breakfastComponents.minute ?? 30
+            ),
+            MealReminder(
+                identifier: "reminder.lunch",
+                title: "Lunchtime!",
+                body: "Remember to log what you're eating.",
+                hour: lunchComponents.hour ?? 12,
+                minute: lunchComponents.minute ?? 30
+            ),
+            MealReminder(
+                identifier: "reminder.dinner",
+                title: "Dinner time!",
+                body: "Log your dinner to stay on track.",
+                hour: dinnerComponents.hour ?? 18,
+                minute: dinnerComponents.minute ?? 30
+            ),
+        ]
+
+        let allReminders = dynamicReminders + [Self.endOfDayReminder]
 
         for reminder in allReminders {
             var dateComponents = DateComponents()
@@ -86,6 +117,69 @@ final class NotificationService: ObservableObject {
     // MARK: - Reminder Preferences
 
     private static let remindersEnabledKey = "notificationService.remindersEnabled"
+    private static let breakfastTimeKey = "notificationService.breakfastTime"
+    private static let lunchTimeKey = "notificationService.lunchTime"
+    private static let dinnerTimeKey = "notificationService.dinnerTime"
+
+    // Default times: 8:30 AM, 12:30 PM, 6:30 PM
+    private static let defaultBreakfastTime: Date = {
+        Calendar.current.date(from: DateComponents(hour: 8, minute: 30)) ?? Date()
+    }()
+    private static let defaultLunchTime: Date = {
+        Calendar.current.date(from: DateComponents(hour: 12, minute: 30)) ?? Date()
+    }()
+    private static let defaultDinnerTime: Date = {
+        Calendar.current.date(from: DateComponents(hour: 18, minute: 30)) ?? Date()
+    }()
+
+    var breakfastTime: Date {
+        get { loadTime(forKey: Self.breakfastTimeKey) ?? Self.defaultBreakfastTime }
+        set {
+            saveTime(newValue, forKey: Self.breakfastTimeKey)
+            rescheduleIfEnabled()
+        }
+    }
+
+    var lunchTime: Date {
+        get { loadTime(forKey: Self.lunchTimeKey) ?? Self.defaultLunchTime }
+        set {
+            saveTime(newValue, forKey: Self.lunchTimeKey)
+            rescheduleIfEnabled()
+        }
+    }
+
+    var dinnerTime: Date {
+        get { loadTime(forKey: Self.dinnerTimeKey) ?? Self.defaultDinnerTime }
+        set {
+            saveTime(newValue, forKey: Self.dinnerTimeKey)
+            rescheduleIfEnabled()
+        }
+    }
+
+    private func loadTime(forKey key: String) -> Date? {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(Date.self, from: data)
+    }
+
+    private func saveTime(_ date: Date, forKey key: String) {
+        if let data = try? JSONEncoder().encode(date) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+        objectWillChange.send()
+    }
+
+    private func rescheduleIfEnabled() {
+        if remindersEnabled {
+            cancelAllReminders()
+            scheduleMealReminders()
+        }
+    }
+
+    func formattedTime(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "h:mm a"
+        return formatter.string(from: date)
+    }
 
     var remindersEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: Self.remindersEnabledKey) }
