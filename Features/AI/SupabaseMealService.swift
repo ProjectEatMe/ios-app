@@ -41,6 +41,7 @@ struct SupabaseMealService: AIImageUploading, AITextAnalyzing, AIMealEditing {
         - Fiber: \(request.currentMeal.totals.fiberGrams)g
 
         The user will provide corrections or clarifications. Update the nutrition analysis accordingly.
+        IMPORTANT: If the user's correction changes what the meal actually is (e.g., "that's milk not water"), you MUST update the meal_title to reflect the corrected food items.
         """
 
         var messages: [KimiChatMessage] = [
