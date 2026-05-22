@@ -532,7 +532,7 @@ struct DayNutritionContentView: View {
                         // No ready meals, nothing more to show
                     } else if groupedMeals.count == 1 && groupedMeals.first?.category == .unknown {
                         ForEach(readyMealsList) { meal in
-                            mealCard(meal)
+                            swipeableMealCard(meal)
                         }
                     } else {
                         ForEach(groupedMeals, id: \.category) { group in
@@ -567,8 +567,21 @@ struct DayNutritionContentView: View {
                 .padding(.top, 6)
 
             ForEach(meals) { meal in
-                mealCard(meal)
+                swipeableMealCard(meal)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func swipeableMealCard(_ meal: Meal) -> some View {
+        if let onMealDeleted {
+            SwipeToDeleteWrapper {
+                mealCard(meal)
+            } onDelete: {
+                onMealDeleted(meal)
+            }
+        } else {
+            mealCard(meal)
         }
     }
 
@@ -800,15 +813,6 @@ struct DayNutritionContentView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             onMealTapped?(meal)
-        }
-        .contextMenu {
-            if let onMealDeleted {
-                Button(role: .destructive) {
-                    onMealDeleted(meal)
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-            }
         }
     }
 

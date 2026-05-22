@@ -58,7 +58,9 @@ struct DayDetailView: View {
                     onMealTapped: { meal in
                         selectedMeal = meal
                     },
-                    onMealDeleted: nil,
+                    onMealDeleted: { meal in
+                        deleteMeal(meal)
+                    },
                     onLogFirstMealTapped: { onLogMealForDate(dayStats.date) }
                 )
             }
@@ -105,6 +107,21 @@ struct DayDetailView: View {
     private var homeDashboardBackground: some View {
         HomeDashboardStyle.Palette.screenGradient(for: colorScheme)
             .ignoresSafeArea()
+    }
+
+    // MARK: - Actions
+
+    private func deleteMeal(_ meal: Meal) {
+        // Remove from local state
+        meals.removeAll { $0.id == meal.id }
+
+        // Remove from nutrition store and database
+        nutritionStore.deleteMeal(id: meal.id, userId: authManager.currentUserId)
+
+        PostHogSDK.shared.capture("meal_deleted", properties: [
+            "meal_id": meal.id.uuidString,
+            "source": "stats_day_detail"
+        ])
     }
 
     // MARK: - Data Loading
