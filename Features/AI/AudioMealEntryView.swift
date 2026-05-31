@@ -48,17 +48,17 @@ struct AudioMealEntryView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 24) {
-                    transcriptSection
-                    MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
-                    microphoneStage
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
-                .padding(.bottom, 112)
+            VStack(spacing: 16) {
+                transcriptSection
+                MealEntryDateCard(selectedDate: $selectedDate, accentColor: accentColor)
+                Spacer(minLength: 0)
+                microphoneStage
+                analyzeButton
             }
-            .scrollDismissesKeyboard(.interactively)
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .homeDashboardScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -87,9 +87,6 @@ struct AudioMealEntryView: View {
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) {
-                stickyAnalyzeBar
-            }
             .onAppear {
                 PostHogSDK.shared.capture("meal_voice_entry_opened")
                 checkPermissions()
@@ -161,7 +158,7 @@ struct AudioMealEntryView: View {
                 .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
                 .scrollContentBackground(.hidden)
                 .focused($isTranscriptFocused)
-                .frame(minHeight: 150, maxHeight: 190)
+                .frame(height: 132)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .tint(accentColor)
@@ -173,40 +170,17 @@ struct AudioMealEntryView: View {
     // MARK: - Microphone
 
     private var microphoneStage: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             micButton
 
-            VStack(spacing: 8) {
-                Text(statusText)
-                    .font(.system(size: 18, weight: .black, design: .rounded))
-                    .foregroundStyle(HomeDashboardStyle.Palette.primaryText(for: colorScheme))
-                    .multilineTextAlignment(.center)
-
-                Text(supportingStatusText)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(HomeDashboardStyle.Palette.secondaryText(for: colorScheme))
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.horizontal, 18)
-
-            if isRecording {
-                AudioLevelView(level: speechRecognizer.audioLevel)
-                    .frame(height: 42)
-                    .padding(.top, 2)
-                    .padding(.horizontal, 18)
-            }
-
-            if let errorMessage = speechRecognizer.errorMessage {
-                Text(errorMessage)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(HomeDashboardStyle.Palette.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 18)
-            }
+            AudioLevelView(level: speechRecognizer.audioLevel)
+                .frame(height: 36)
+                .padding(.horizontal, 18)
+                .opacity(isRecording ? 1 : 0)
+                .accessibilityHidden(!isRecording)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
+        .padding(.vertical, 8)
     }
 
     private var micButton: some View {
@@ -218,22 +192,22 @@ struct AudioMealEntryView: View {
             ZStack {
                 Circle()
                     .fill(activeMicColor.opacity(colorScheme == .dark ? 0.20 : 0.24))
-                    .frame(width: 178, height: 178)
+                    .frame(width: 154, height: 154)
 
                 Circle()
                     .fill(HomeDashboardStyle.Palette.raisedPanel(for: colorScheme))
-                    .frame(width: 146, height: 146)
+                    .frame(width: 126, height: 126)
 
                 if isRecording {
                     Circle()
                         .stroke(activeMicColor.opacity(0.36), lineWidth: 4)
-                        .frame(width: 142, height: 142)
+                        .frame(width: 122, height: 122)
                         .scaleEffect(1.12)
                 }
 
                 Circle()
                     .fill(activeMicColor)
-                    .frame(width: 118, height: 118)
+                    .frame(width: 102, height: 102)
                     .shadow(color: activeMicColor.opacity(0.42), radius: 24, x: 0, y: 12)
 
                 if isTransitioning {
@@ -242,11 +216,11 @@ struct AudioMealEntryView: View {
                         .scaleEffect(1.25)
                 } else {
                     Image(systemName: isRecording ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 44, weight: .heavy))
+                        .font(.system(size: 38, weight: .heavy))
                         .foregroundStyle(.white)
                 }
             }
-            .frame(width: 188, height: 188)
+            .frame(width: 164, height: 164)
             .contentShape(Circle())
         }
         .buttonStyle(HomeDashboardPressButtonStyle())
@@ -255,15 +229,6 @@ struct AudioMealEntryView: View {
     }
 
     // MARK: - Analyze Button
-
-    private var stickyAnalyzeBar: some View {
-        VStack(spacing: 0) {
-            analyzeButton
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 10)
-        }
-    }
 
     private var analyzeButton: some View {
         Button {
@@ -294,37 +259,6 @@ struct AudioMealEntryView: View {
     }
 
     // MARK: - Helpers
-
-    private var statusText: String {
-        if permissionState == .checking {
-            return "Checking voice access..."
-        } else if permissionState == .denied {
-            return "Voice access denied"
-        }
-
-        switch speechRecognizer.recordingState {
-        case .preparing:
-            return "Getting ready..."
-        case .recording:
-            return "Listening..."
-        case .stopping:
-            return "Saving transcript..."
-        case .idle:
-            return transcribedText.isEmpty ? "Tap to start recording" : "Tap to add more"
-        }
-    }
-
-    private var supportingStatusText: String {
-        if permissionState == .denied {
-            return "Enable microphone and speech recognition to use voice log."
-        } else if isRecording {
-            return "Tap the button again when you are done."
-        } else if transcribedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "Describe your meal naturally."
-        } else {
-            return "Review the transcript, then analyze it."
-        }
-    }
 
     private var activeMicColor: Color {
         if permissionState == .denied {
