@@ -11,23 +11,25 @@ struct AuthenticationView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 24) {
-                    headerSection
+            GeometryReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 24) {
+                        headerSection
 
-                    signInSection
+                        signInSection
 
-                    if let errorMessage {
-                        AuthFlowErrorPanel(message: errorMessage)
+                        if let errorMessage {
+                            AuthFlowErrorPanel(message: errorMessage)
+                        }
                     }
+                    .frame(maxWidth: 460)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 44)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: proxy.size.height, alignment: .center)
                 }
-                .frame(maxWidth: 460)
-                .padding(.horizontal, 20)
-                .padding(.top, 58)
-                .padding(.bottom, 44)
-                .frame(maxWidth: .infinity)
+                .homeDashboardScreenBackground()
             }
-            .homeDashboardScreenBackground()
             .toolbar(.hidden, for: .navigationBar)
         }
     }
