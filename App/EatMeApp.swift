@@ -147,41 +147,26 @@ private struct AppLoadingIndicator: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 7) {
-            ForEach(0..<3, id: \.self) { index in
-                AppLoadingPulse(delay: Double(index) * 0.14)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        ProgressView()
+            .progressViewStyle(.circular)
+            .tint(indicatorTint)
+            .controlSize(.regular)
+            .padding(12)
         .background(
-            Capsule(style: .continuous)
+            Circle()
                 .fill(HomeDashboardStyle.Palette.panel(for: colorScheme))
         )
         .overlay(
-            Capsule(style: .continuous)
+            Circle()
                 .stroke(HomeDashboardStyle.Palette.softBorder(for: colorScheme), lineWidth: 1)
         )
     }
-}
 
-private struct AppLoadingPulse: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isExpanded = false
-    let delay: Double
-
-    var body: some View {
-        Capsule(style: .continuous)
-            .fill(HomeDashboardStyle.Palette.primaryText(for: colorScheme).opacity(isExpanded ? 0.96 : 0.42))
-            .frame(width: isExpanded ? 22 : 8, height: 6)
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: 0.72).repeatForever(autoreverses: true).delay(delay),
-                value: isExpanded
-            )
-            .onAppear {
-                guard !reduceMotion else { return }
-                isExpanded = true
-            }
+    private var indicatorTint: Color {
+        if colorScheme == .dark {
+            return HomeDashboardStyle.Palette.blue
+        } else {
+            return HomeDashboardStyle.Palette.primaryDeep
+        }
     }
 }
